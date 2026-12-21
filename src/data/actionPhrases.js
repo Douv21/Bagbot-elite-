@@ -12,6 +12,22 @@
  */
 
 const AMBIANCES = {
+  cru: [
+    '',
+    'Sans aucune pudeur,',
+    'Le souffle déjà court,',
+    'Complètement nu{a:|e},',
+    'Sans perdre une seconde,',
+    'Affamé{a:|e},',
+    'Dans les draps froissés,',
+    'Contre le mur du couloir,',
+    'Sans {t:le|la} quitter des yeux,',
+    'La porte à peine refermée,',
+    'Excité{a:|e} comme jamais,',
+    'Les vêtements déjà par terre,',
+    'Avec un sourire vicieux,',
+    'Incapable d\'attendre plus longtemps,'
+  ],
   doux: [
     '', 'Sans un mot,', 'Avec un sourire tendre,', 'Au milieu du salon,', 'Comme si le temps s\'arrêtait,',
     'Sur un coup de cœur,', 'Profitant d\'un moment de calme,', 'Mine de rien,', 'Avec toute la douceur du monde,',
@@ -39,6 +55,22 @@ const AMBIANCES = {
 };
 
 const REACTIONS = {
+  cru: [
+    '{T} gémit sans aucune retenue.',
+    '{T} en redemande, {t:la queue raide|la chatte trempée}.',
+    '{T} jouit en criant le prénom de {A}.',
+    'Les draps sont bons pour la machine.',
+    '« Plus fort », supplie {T}.',
+    '{T} tremble de partout, au bord de jouir.',
+    '{T} ne retient plus ses gémissements.',
+    '{T} se cambre et en réclame encore.',
+    'Les voisins ont tout entendu, et {T} s\'en fiche.',
+    '{T} en a les jambes qui tremblent.',
+    '{t:Sa queue palpite|Sa chatte se contracte} : {T} est à deux doigts de jouir.',
+    '« Continue, je vais jouir », halète {T}.',
+    '{T} est {t:au bord de l\'explosion|trempée jusqu\'aux cuisses}.',
+    '{T} perd complètement la tête.'
+  ],
   doux: [
     '{T} en a le cœur qui fond.', 'Le sourire de {T} en dit long.', 'Difficile de faire plus tendre.',
     '{T} n\'a aucune envie que ça s\'arrête.', 'Tout le salon trouve ça adorable.', '{T} ferme les yeux et savoure.',
@@ -72,13 +104,12 @@ const REACTIONS = {
 
 const ACTIONS = {
   // ─── Actions réservées aux salons NSFW ─────────────────────────────────────
-  '69': { ton: 'torride', theme: 'plaisir oral réciproque, tête-bêche', base: [
-    '{A} et {T} s\'installent tête-bêche et se dévorent mutuellement de la bouche.',
-    '{A} bascule {T} tête-bêche : chacun lèche le sexe de l\'autre en même temps.',
-    '{A} prend le sexe de {T} en bouche pendant que {T} lui rend exactement la pareille.',
-    '{A} et {T} s\'emmêlent à l\'envers, langue contre sexe, soupir pour soupir.',
-    '{A} propose à {T} un 69 où personne ne veut jouir le premier.',
-    '{A} et {T} se goûtent tête-bêche, chacun guidé par les gémissements de l\'autre.' ] },
+  '69': { ton: 'cru', theme: '69 : sexe oral réciproque, tête-bêche', base: [
+    '{A} et {T} se mettent tête-bêche, chacun la bouche sur le sexe de l\'autre.',
+    '{A} {t:suce la queue|lèche la chatte} de {T} pendant que {T} {a:lui suce la queue|lui lèche la chatte} en retour.',
+    '{A} grimpe sur {T} en 69 : bouches pleines, gémissements étouffés.',
+    '{A} et {T} se dévorent tête-bêche, à qui fera jouir l\'autre en premier.',
+    '{A} {t:avale la bite|dévore la chatte} de {T}, qui {a:pompe sa queue|lèche sa chatte} avec la même faim.' ] },
   attrape: { ton: 'torride', theme: 'saisir la personne et la plaquer contre soi', base: [
     '{A} attrape {T} par la taille et supprime la distance qui les séparait.',
     '{A} saisit {T} par le poignet et l\'attire tout contre son corps.',
@@ -92,19 +123,18 @@ const ACTIONS = {
     '{A} fait voler les plumes, puis cloue {T} au matelas pour réclamer sa victoire.',
     '{A} abandonne son oreiller en plein combat : le corps à corps avec {T} est bien plus intéressant.',
     '{A} vise, tire, et tombe avec {T} dans un enchevêtrement de draps et de rires essoufflés.' ] },
-  biffle: { ton: 'torride', theme: 'donner un petit coup de son sexe sur la joue, par provocation', base: [
-    '{A} sort son sexe et en donne un coup insolent sur la joue de {T}.',
-    '{A} tapote la joue de {T} avec son sexe, un sourire provocant aux lèvres.',
-    '{A} gifle doucement {T} avec son sexe dressé, juste pour voir sa réaction.',
-    '{A} pose son sexe contre la joue de {T}, puis lui en donne une petite claque.',
-    '{A} rappelle à {T} qui mène la danse d\'un coup de sexe sur la joue.' ] },
-  branler: { ton: 'torride', theme: 'masturber l\'autre avec la main', base: [
-    '{A} referme sa main sur le sexe de {T} et commence un lent va-et-vient.',
-    '{A} glisse la main dans le pantalon de {T} et {t:le|la} caresse jusqu\'à sentir son sexe palpiter.',
-    '{A} masturbe {T} d\'une main experte, en accélérant au rythme de ses soupirs.',
-    '{A} fait coulisser ses doigts sur le sexe de {T} et ralentit juste avant qu\'{t:il|elle} ne craque.',
-    '{A} branle {T} sans {t:le|la} quitter des yeux, savourant chaque frisson.',
-    '{A} alterne caresses lentes et va-et-vient rapides sur le sexe de {T}, juste pour l\'entendre supplier.' ] },
+  biffle: { ton: 'cru', theme: 'biffle : donner un coup de bite sur le visage de l\'autre', base: [
+    '{A} sort {a:sa queue|son gode-ceinture} et en colle une claque sur la joue de {T}.',
+    '{A} tapote le visage de {T} avec {a:sa bite dure|son gode-ceinture}, un sourire vicieux aux lèvres.',
+    '{A} gifle {T} avec {a:sa queue|son gode-ceinture} avant de {a:la|le} lui glisser entre les lèvres.',
+    '{A} frotte {a:sa bite|son gode-ceinture} contre les lèvres de {T}, puis lui en met une petite claque.' ] },
+  branler: { ton: 'cru', theme: 'branler la bite ou masturber la chatte de l\'autre avec la main', base: [
+    '{A} empoigne {t:la queue|la chatte} de {T} et {t:la branle|la masse} sans ralentir.',
+    '{A} glisse la main dans le {t:boxer|string} de {T} et {t:lui branle la bite|lui caresse la chatte} jusqu\'à {t:le|la} faire gémir.',
+    '{A} {t:fait coulisser sa main sur la bite dure|fait tourner ses doigts sur le clito} de {T}, de plus en plus vite.',
+    '{A} {t:branle|masturbe} {T} sans {t:le|la} quitter des yeux, {t:sa queue palpitant dans sa main|sa chatte trempée sous ses doigts}.',
+    '{A} crache dans sa main et {t:branle la queue|caresse la chatte} de {T} avec une lenteur cruelle.',
+    '{A} {t:branle la bite|frotte la chatte} de {T} et ralentit chaque fois qu\'{t:il|elle} est sur le point de jouir.' ] },
   collier: { ton: 'domination', theme: 'passer un collier au cou, symbole d\'appartenance consentie', base: [
     '{A} referme un collier de cuir autour du cou de {T} et vérifie qu\'un doigt passe encore dessous.',
     '{A} fait cliqueter la boucle du collier sur la nuque de {T}.',
@@ -118,26 +148,26 @@ const ACTIONS = {
     '{A} retire le dernier rempart de tissu de {T} du bout des dents.',
     '{A} sème les vêtements de {T} de la porte d\'entrée jusqu\'au lit.',
     '{A} déballe {T} comme un cadeau attendu depuis des mois.' ] },
-  doigter: { ton: 'torride', theme: 'pénétrer l\'autre avec les doigts', base: [
-    '{A} glisse deux doigts en {T} et cherche, {a:patient|patiente}, l\'endroit qui {t:le|la} fait céder.',
-    '{A} écarte doucement les cuisses de {T} et {t:le|la} pénètre du bout des doigts.',
-    '{A} caresse l\'intimité de {T}, puis y glisse un doigt, puis un deuxième.',
-    '{A} va et vient en {T} avec ses doigts, au rythme exact de ses soupirs.',
-    '{A} masse le point le plus sensible de {T} pendant que ses doigts s\'enfoncent en {t:lui|elle}.' ] },
-  fuck: { ton: 'torride', theme: 'rapport sexuel avec pénétration', base: [
-    '{A} pénètre {T} lentement, puis de plus en plus fort, jusqu\'à faire trembler la tête de lit.',
-    '{A} soulève {T}, {t:le|la} plaque contre le mur et {t:le|la} prend sans attendre.',
-    '{A} allonge {T} sur le lit et s\'enfonce en {t:lui|elle}, peau contre peau.',
+  doigter: { ton: 'cru', theme: 'doigter la chatte ou le cul de l\'autre', base: [
+    '{A} enfonce deux doigts dans {t:le cul|la chatte trempée} de {T} et cherche l\'endroit qui {t:le|la} fait craquer.',
+    '{A} écarte les cuisses de {T} et {t:lui doigte le cul|lui doigte la chatte} lentement, puis plus fort.',
+    '{A} va et vient avec ses doigts en {T}, le pouce sur {t:sa bite|son clito}.',
+    '{A} {t:masse la prostate|fouille la chatte} de {T} du bout des doigts jusqu\'à {t:le|la} faire gémir.',
+    '{A} glisse un doigt, puis deux, dans {t:le cul|la chatte} de {T}, sans {t:le|la} quitter des yeux.' ] },
+  fuck: { ton: 'cru', theme: 'baiser l\'autre, rapport sexuel avec pénétration', base: [
+    '{A} baise {T} sans retenue, jusqu\'à faire trembler la tête de lit.',
+    '{A} plaque {T} contre le mur et {t:le|la} baise sans attendre.',
+    '{A} {a:pilonne|chevauche} {T} à un rythme qui {t:le|la} laisse à bout de souffle.',
+    '{A} met {T} à quatre pattes et {t:le|la} prend en levrette, une main sur ses hanches.',
     '{A} renverse {T} sur la table et {t:le|la} baise sans se soucier du bruit.',
-    '{A} chevauche {T} à un rythme qui {t:le|la} laisse à bout de souffle.',
-    '{A} fait l\'amour à {T} avec une fougue qui ne laisse aucune place au sommeil.',
-    '{A} prend {T} en levrette, une main fermement posée sur ses hanches.' ] },
-  lecher: { ton: 'torride', theme: 'lécher le corps et le sexe de l\'autre', base: [
-    '{A} descend le long du ventre de {T} et lèche son sexe à petits coups de langue.',
-    '{A} parcourt de la langue l\'intimité de {T}, sans rien laisser de côté.',
-    '{A} lèche lentement l\'intérieur des cuisses de {T}, puis remonte là où {t:il|elle} l\'attend.',
-    '{A} goûte la peau de {T} du cou jusqu\'au sexe, sans s\'arrêter en chemin.',
-    '{A} s\'attarde de la langue sur le point le plus sensible de {T}, et y reste.' ] },
+    '{A} {a:enfonce sa queue en|frotte sa chatte contre} {T}, de plus en plus fort.',
+    '{A} écarte les jambes de {T} et {t:le|la} baise à fond, peau contre peau.' ] },
+  lecher: { ton: 'cru', theme: 'lécher la bite, la chatte ou le cul de l\'autre', base: [
+    '{A} descend entre les cuisses de {T} et {t:lui lèche les couilles et la bite|lui lèche la chatte} à grands coups de langue.',
+    '{A} fait tourner sa langue sur {t:le gland|le clito} de {T}, sans s\'arrêter.',
+    '{A} lèche {T} du cou jusqu\'{t:à la bite|à la chatte}, sans rien oublier.',
+    '{A} écarte les fesses de {T} et lui lèche le cul, lentement.',
+    '{A} passe la langue sur {t:la queue|la chatte} de {T}, de bas en haut, encore et encore.' ] },
   mordre: { ton: 'torride', theme: 'morsure sensuelle, dans le cou ou sur la lèvre', base: [
     '{A} plante doucement ses dents dans le cou de {T} et y laisse une signature.',
     '{A} mordille le lobe de l\'oreille de {T} en y glissant une promesse indécente.',
@@ -145,12 +175,11 @@ const ACTIONS = {
     '{A} mord l\'épaule de {T} pour étouffer un gémissement.',
     '{A} marque la hanche de {T} d\'une morsure qui se verra encore demain.',
     '{A} croque la nuque de {T} avec l\'appétit de quelqu\'un qui a trop attendu.' ] },
-  mouiller: { ton: 'torride', theme: 'exciter l\'autre jusqu\'à ce que son désir se voie', base: [
-    '{A} caresse le sexe de {T} à travers le tissu jusqu\'à le sentir {t:durcir|devenir humide}.',
-    '{A} excite {T} jusqu\'à ce que son {t:boxer|string} soit trempé.',
-    '{A} murmure trois mots à l\'oreille de {T}, et son {t:érection|désir} ne peut plus se cacher.',
-    '{A} prend tout son temps, et {T} finit {t:dur et trempé|trempée} d\'excitation.',
-    '{A} frôle l\'entrejambe de {T} et constate, {a:ravi|ravie}, l\'effet produit.' ] },
+  mouiller: { ton: 'cru', theme: 'exciter l\'autre jusqu\'à le faire bander ou mouiller', base: [
+    '{A} chauffe {T} jusqu\'à ce que {t:sa queue soit raide comme jamais|sa chatte soit trempée}.',
+    '{A} frotte l\'entrejambe de {T} à travers le tissu jusqu\'à {t:le sentir bander|la sentir mouiller}.',
+    '{A} murmure trois mots crus à l\'oreille de {T}, et {t:sa bite se dresse aussitôt|sa culotte est déjà trempée}.',
+    '{A} excite {T} jusqu\'à ce que {t:son boxer soit tendu à craquer|son string soit trempé}.' ] },
   ordonner: { ton: 'domination', theme: 'donner un ordre sensuel dans un jeu de pouvoir consenti', base: [
     '{A} ordonne à {T} de s\'approcher, lentement, et de ne parler que si on l\'y invite.',
     '{A} désigne le sol du doigt, et {T} comprend sans explication.',
@@ -158,12 +187,12 @@ const ACTIONS = {
     '{A} dicte à {T} ce qu\'il faut retirer, et dans quel ordre.',
     '{A} commande à {T} de garder les mains dans le dos, quoi qu\'il arrive.',
     '{A} interdit à {T} de détourner les yeux, puis rend la consigne très difficile à respecter.' ] },
-  orgasme: { ton: 'torride', theme: 'faire jouir l\'autre', base: [
-    '{A} mène {T} au bord de l\'orgasme, une fois, deux fois, puis {t:le|la} laisse enfin jouir.',
-    '{A} ne s\'arrête qu\'une fois {T} secoué{t:|e} par un orgasme qui réveille tout l\'immeuble.',
-    '{A} accélère au bon moment, et {T} jouit en criant son prénom.',
-    '{A} murmure « maintenant », et le corps entier de {T} explose de plaisir.',
-    '{A} fait jouir {T} jusqu\'à ce que ses jambes ne répondent plus.' ] },
+  orgasme: { ton: 'cru', theme: 'faire jouir l\'autre', base: [
+    '{A} fait jouir {T} si fort qu\'{t:il|elle} en crie.',
+    '{A} accélère et {T} jouit, {t:la queue secouée de spasmes|la chatte contractée de plaisir}.',
+    '{A} amène {T} au bord de l\'orgasme trois fois avant de {t:le|la} laisser enfin jouir.',
+    '{A} ne s\'arrête que lorsque {T} jouit en tremblant de partout.',
+    '{A} {t:branle|lèche} {T} jusqu\'à {t:le faire gicler|la faire jouir} en hurlant.' ] },
   orgie: { ton: 'torride', theme: 'soirée libertine à plusieurs entre adultes', base: [
     '{A} ouvre les portes d\'une soirée très privée et tend à {T} un masque de velours.',
     '{A} entraîne {T} dans une pièce où plus personne ne sait à qui appartient quelle main.',
@@ -177,12 +206,12 @@ const ACTIONS = {
     '{A} condamne {T} à rester immobile pendant que ses mains, elles, ne le sont pas.',
     '{A} prive {T} de ce qu\'{t:il|elle} désire le plus, et savoure chaque protestation.',
     '{A} rappelle à {T} que l\'insolence se paie, et toujours avec intérêts.' ] },
-  sodo: { ton: 'torride', theme: 'sodomie, pénétration anale', base: [
-    '{A} pénètre {T} par derrière, une main sur sa hanche, l\'autre dans ses cheveux.',
-    '{A} prépare {T} longuement avant de s\'enfoncer doucement entre ses fesses.',
-    '{A} cambre {T} sur le lit et {t:le|la} sodomise lentement, puis plus franchement.',
-    '{A} murmure « détends-toi » contre la nuque de {T} avant de {t:le|la} prendre par derrière.',
-    '{A} écarte les fesses de {T} et prend tout son temps pour entrer.' ] },
+  sodo: { ton: 'cru', theme: 'sodomie, prendre l\'autre par le cul', base: [
+    '{A} écarte les fesses de {T} et {a:lui enfonce sa queue dans le cul|lui glisse un gode dans le cul}, lentement.',
+    '{A} cambre {T} sur le lit et {t:le|la} sodomise, d\'abord doucement, puis à fond.',
+    '{A} murmure « détends-toi » à l\'oreille de {T} avant de lui prendre le cul.',
+    '{A} {a:encule|prend par derrière} {T}, une main fermement agrippée à ses cheveux.',
+    '{A} lubrifie le cul de {T} et l\'encule sans {t:le|la} lâcher des yeux dans le miroir.' ] },
   spank: { ton: 'domination', theme: 'fessée coquine et claquante', base: [
     '{A} fait claquer sa paume sur les fesses de {T}, et l\'écho fait le tour de la pièce.',
     '{A} laisse sur {T} l\'empreinte bien nette de ses cinq doigts.',
@@ -190,25 +219,24 @@ const ACTIONS = {
     '{A} retrousse le tissu et fait rosir {T} d\'une main très sûre d\'elle.',
     '{A} donne une claque, puis marque une pause : {T} ne sait jamais quand tombera la suivante.',
     '{A} demande à {T} de compter, et fait exprès de {t:le|la} faire recommencer à zéro.' ] },
-  sucer: { ton: 'torride', theme: 'sexe oral : fellation ou cunnilingus', base: [
-    '{A} s\'agenouille devant {T} et prend son sexe en bouche, lentement.',
-    '{A} fait glisser ses lèvres le long du sexe de {T}, en levant les yeux vers {t:lui|elle}.',
-    '{A} offre à {T} {t:une fellation appliquée|un cunnilingus appliqué}, sans se presser.',
-    '{A} disparaît entre les cuisses de {T} et ne remonte qu\'en {t:le|la} sentant trembler.',
-    '{A} suce {T} avec gourmandise, alternant langue et lèvres jusqu\'à {t:le|la} faire gémir.',
-    '{A} fait courir sa langue sur le sexe de {T} avant de s\'y attarder longuement.' ] },
+  sucer: { ton: 'cru', theme: 'sucer la bite (fellation) ou lécher la chatte (cunnilingus) de l\'autre', base: [
+    '{A} s\'agenouille devant {T} et {t:lui prend la bite au fond de la gorge|lui dévore la chatte à pleine bouche}.',
+    '{A} {t:suce la queue|lèche la chatte} de {T} avec gourmandise, en levant les yeux vers {t:lui|elle}.',
+    '{A} fait glisser ses lèvres {t:le long de la bite|sur la chatte} de {T}, sans se presser.',
+    '{A} {t:avale la queue|aspire le clito} de {T} jusqu\'à {t:le|la} faire trembler.',
+    '{A} {t:pompe la bite|lèche la chatte} de {T} jusqu\'à ce qu\'{t:il|elle} ne puisse plus parler.',
+    '{A} écarte les cuisses de {T} et {t:lui suce le gland|lui lèche le clito} à petits coups de langue.' ] },
   tirercheveux: { ton: 'domination', theme: 'empoigner les cheveux pour guider et dominer', base: [
     '{A} enroule les cheveux de {T} autour de son poing et lui renverse la tête en arrière.',
     '{A} tire les cheveux de {T} juste assez pour dégager son cou, et s\'y perdre.',
     '{A} empoigne la crinière de {T} et dirige la suite des opérations.',
     '{A} glisse ses doigts dans les cheveux de {T}, puis referme la main d\'un coup sec.',
     '{A} attire {T} à ses lèvres par les cheveux, sans demander l\'heure.' ] },
-  touche: { ton: 'torride', theme: 'toucher le corps et l\'intimité de l\'autre', base: [
-    '{A} glisse une main entre les cuisses de {T} et la pose sur son sexe.',
-    '{A} laisse ses mains voyager sous les vêtements de {T}, jusqu\'à son intimité.',
-    '{A} effleure l\'intérieur de la cuisse de {T} et remonte jusqu\'à son entrejambe.',
-    '{A} caresse les fesses de {T}, puis passe la main devant.',
-    '{A} frôle tous les points sensibles de {T}, et finit par le plus intime.' ] },
+  touche: { ton: 'cru', theme: 'peloter l\'autre, toucher sa bite, sa chatte, ses fesses', base: [
+    '{A} glisse une main dans le pantalon de {T} et empoigne {t:sa queue|sa chatte}.',
+    '{A} pelote les fesses de {T}, puis passe la main devant, sur {t:sa bite|sa chatte}.',
+    '{A} frôle l\'entrejambe de {T} et sent {t:sa queue durcir|sa chatte mouiller} sous ses doigts.',
+    '{A} caresse {t:les couilles|les seins} de {T}, puis descend beaucoup plus bas.' ] },
   tromper: { ton: 'torride', theme: 'liaison secrète et interdite', base: [
     '{A} retrouve {T} dans une chambre d\'hôtel réservée sous un faux nom.',
     '{A} efface ses messages, enfile son manteau et file rejoindre {T}.',
