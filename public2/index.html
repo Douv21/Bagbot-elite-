@@ -2,15 +2,17 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a14">
   <title>Bagbot Elite - Dashboard</title>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=75.0.0">
+  <link rel="stylesheet" href="style.css?v=76.0.0">
+  <link rel="stylesheet" href="theme.css?v=1.0.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -30,288 +32,228 @@
 </head>
 <body>
 
-  <!-- Background Glows -->
-  <div class="glow-1"></div>
-  <div class="glow-2"></div>
+  <!-- Bandeau lumineux : s'accélère pendant les chargements -->
+  <div class="neon" aria-hidden="true"></div>
 
-  <!-- Login Section (Non Authenticated) -->
-  <div id="login-container" class="card glass">
-    <div class="login-status-pill">
-      <span class="status-dot online"></span>
-      <span class="login-status-text">Système en ligne</span>
-    </div>
+  <!-- Connexion -->
+  <main id="login-container" class="card glass" style="display: none;">
     <div class="brand">
-      <div class="logo-badge">
-        <i class="fa-solid fa-crown logo-icon"></i>
-      </div>
+      <span class="brand-mark"><i class="fa-solid fa-crown" aria-hidden="true"></i></span>
       <h1>Bagbot Elite</h1>
-      <p>Configurez et gérez votre bot Discord en toute simplicité.</p>
+      <p>Tout votre serveur Discord se règle ici.</p>
     </div>
-    <a href="/login" class="btn btn-discord">
-      <i class="fa-brands fa-discord"></i> Se connecter avec Discord
-    </a>
-    <div class="login-features">
-      <div class="login-feature"><i class="fa-solid fa-shield-halved"></i> Sécurité &amp; modération avancée</div>
-      <div class="login-feature"><i class="fa-solid fa-chart-line"></i> Niveaux, économie &amp; quêtes</div>
-      <div class="login-feature"><i class="fa-solid fa-robot"></i> Assistant IA d'administration</div>
-    </div>
-  </div>
+    <p id="login-error" class="login-error" role="alert" hidden></p>
+    <a href="/login" class="btn btn-discord"><i class="fa-brands fa-discord" aria-hidden="true"></i> Se connecter avec Discord</a>
+    <p class="login-hint">La connexion Discord échoue&nbsp;? Tapez <code>/dashboard</code> sur votre serveur&nbsp;: le bot vous donne un lien personnel.</p>
+  </main>
 
-  <!-- Dashboard Container (Authenticated) -->
+  <!-- Dashboard -->
   <div id="dashboard-container" style="display: none;">
-    <!-- Mobile Sidebar Overlay Backdrop -->
     <div id="sidebar-overlay" class="sidebar-overlay"></div>
 
-    <!-- Navigation Bar -->
-    <header class="navbar glass">
-      <div class="navbar-left">
-        <button id="mobile-hamburger" class="mobile-toggle-btn"><i class="fa-solid fa-bars"></i></button>
-        <div class="nav-brand">
-          <span class="nav-brand-icon"><i class="fa-solid fa-crown"></i></span>
-          <span>Bagbot Elite</span>
-        </div>
-      </div>
-
-      <div class="navbar-right">
-        <!-- Bouton d'icône de serveur cliquable -->
-        <div id="active-guild-trigger" class="active-guild-trigger" style="display: none;">
-          <div class="active-guild-icon-wrapper">
-            <img id="active-guild-icon" src="" alt="Serveur" class="active-guild-icon-img">
-            <div id="active-guild-initials" class="active-guild-initials-placeholder" style="display: none;"></div>
-          </div>
-          <div class="active-guild-tooltip">Changer de serveur</div>
-        </div>
-
-        <!-- Select conservé masqué pour la compatibilité JS -->
-        <select id="guild-select" style="display: none;">
-          <option value="">-- Choisir un serveur --</option>
-        </select>
-
-        <div class="user-profile">
-          <img id="user-avatar" src="" alt="Avatar">
-          <span id="user-name">Username</span>
-          <a href="/logout" class="btn btn-logout" title="Se déconnecter"><i class="fa-solid fa-right-from-bracket"></i></a>
+    <header class="topbar">
+      <button type="button" class="topbar-brand" data-action="home"><span class="brand-mark"><i class="fa-solid fa-crown" aria-hidden="true"></i></span><span>Bagbot Elite</span></button>
+      <button type="button" class="topbar-search" data-action="search">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Rechercher une fonction</span><kbd>Ctrl K</kbd>
+      </button>
+      <div class="topbar-right">
+        <button type="button" id="active-guild-trigger" class="guild-chip" style="display: none;" title="Changer de serveur">
+          <span class="guild-chip-icon">
+            <img id="active-guild-icon" src="data:," alt="">
+            <span id="active-guild-initials" style="display: none;"></span>
+          </span>
+          <span id="active-guild-name-banner" class="guild-chip-name"></span>
+          <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+        </button>
+        <select id="guild-select" style="display: none;" aria-hidden="true"><option value=""></option></select>
+        <div class="user-chip">
+          <img id="user-avatar" src="data:," alt="">
+          <span id="user-name"></span>
+          <a href="/logout" title="Se déconnecter" aria-label="Se déconnecter"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></a>
         </div>
       </div>
     </header>
 
-    <!-- Main Content Area -->
-    <main class="dashboard-main">
-      <!-- Sidebar Tabs -->
-      <aside class="sidebar glass">
-        <!-- Close button for mobile sidebar -->
-        <button id="mobile-sidebar-close" class="mobile-sidebar-close-btn"><i class="fa-solid fa-xmark"></i></button>
-
-        <!-- En-tête du menu -->
-        <div class="sidebar-header">
-          <div class="sidebar-header-icon"><i class="fa-solid fa-layer-group"></i></div>
-          <div class="sidebar-header-text">
-            <span class="sidebar-header-title">Navigation</span>
-            <span class="sidebar-header-sub">Modules de configuration</span>
-          </div>
-          <button type="button" id="sidebar-collapse-toggle" class="sidebar-collapse-toggle" title="Réduire le menu">
-            <i class="fa-solid fa-chevron-left"></i>
-          </button>
-        </div>
-
-        <!-- Retour vers le hub de catégories (page complète) -->
-        <button type="button" id="sidebar-back-btn" class="sidebar-back-btn" title="Retour aux catégories">
-          <i class="fa-solid fa-arrow-left"></i>
-          <span class="sidebar-back-label">Catégories</span>
-        </button>
-
-        <!-- Recherche rapide d'onglet -->
-        <div class="sidebar-search-wrapper">
-          <div style="position: relative;">
-            <i class="fa-solid fa-magnifying-glass sidebar-search-icon"></i>
-            <input type="text" id="sidebar-tab-search" placeholder="Rechercher une fonction...">
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="accueil">
-          <div class="category-title"><i class="fa-solid fa-door-open" style="color: #5865F2;"></i> ACCUEIL & COMMUNICATION</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Messages & Embeds</div>
-            <button class="tab-btn active" data-tab="tab-welcome"><i class="fa-solid fa-door-open"></i> Arrivées & Départs</button>
-            <button class="tab-btn" data-tab="tab-boost"><i class="fa-solid fa-rocket" style="color: #F47FFF;"></i> Remerciements Boost <span class="nav-badge badge-purple">VIP</span></button>
-            <button class="tab-btn" data-tab="tab-embed-sender"><i class="fa-solid fa-file-code" style="color: #9b59b6;"></i> Message / Embed <span class="nav-badge badge-purple">NOUVEAU</span></button>
-            <button class="tab-btn" data-tab="tab-custom-commands"><i class="fa-solid fa-terminal" style="color: #00b894;"></i> Commandes Personnalisées <span class="nav-badge badge-green">NEW</span></button>
-            <button class="tab-btn" data-tab="tab-word-reactions"><i class="fa-solid fa-icons" style="color: #e17055;"></i> Réactions aux Mots <span class="nav-badge badge-orange">NEW</span></button>
-            <button class="tab-btn" data-tab="tab-server-bot-logo"><i class="fa-solid fa-image" style="color: #6c5ce7;"></i> Logo Bot Serveur <span class="nav-badge badge-purple">NEW</span></button>
-            <button class="tab-btn" data-tab="tab-modules"><i class="fa-solid fa-toggle-on" style="color: #00d2d3;"></i> Gestion des Modules <span class="nav-badge badge-blue">GLOBAL</span></button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Engagement</div>
-            <button class="tab-btn" data-tab="tab-announcements"><i class="fa-solid fa-bullhorn" style="color: #e74c3c;"></i> Annonces & Guides <span class="nav-badge badge-gold">VIP</span></button>
-            <button class="tab-btn" data-tab="tab-sondage"><i class="fa-solid fa-file-signature" style="color: #f1c40f;"></i> Formulaire <span class="nav-badge badge-gold">FORM</span></button>
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="roles">
-          <div class="category-title"><i class="fa-solid fa-sitemap" style="color: #1abc9c;"></i> RÔLES & STRUCTURE</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Attribution des Rôles</div>
-            <button class="tab-btn" data-tab="tab-autoroles"><i class="fa-solid fa-user-plus"></i> Auto-Rôles à l'Arrivée</button>
-            <button class="tab-btn" data-tab="tab-reactionroles"><i class="fa-solid fa-rectangle-list"></i> Rôles Réaction</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Organisation des Salons</div>
-            <button class="tab-btn" data-tab="tab-autothread"><i class="fa-solid fa-hashtag"></i> Auto-Thread</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Suivi & Historique</div>
-            <button class="tab-btn" data-tab="tab-invites"><i class="fa-solid fa-user-plus" style="color: #2ecc71;"></i> Suivi Invitations <span class="nav-badge badge-green">TRACKER</span></button>
-            <button class="tab-btn" data-tab="tab-logs"><i class="fa-solid fa-list-check"></i> Logs d'Activité</button>
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="securite">
-          <div class="category-title"><i class="fa-solid fa-shield-halved" style="color: #ed4245;"></i> SÉCURITÉ & MODÉRATION</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Protection</div>
-            <button class="tab-btn" data-tab="tab-quarantine"><i class="fa-solid fa-shield-halved"></i> Quarantaine Anti-Raid</button>
-            <button class="tab-btn" data-tab="tab-automod"><i class="fa-solid fa-user-shield"></i> Auto-Modération</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Accès & Justice</div>
-            <button class="tab-btn" data-tab="tab-cmd-permissions"><i class="fa-solid fa-terminal" style="color: #00d2d3;"></i> Commandes & Accès <span class="nav-badge badge-blue">NOUVEAU</span></button>
-            <button class="tab-btn" data-tab="tab-forums"><i class="fa-solid fa-comments"></i> Forums Illimités</button>
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="divertissement">
-          <div class="category-title"><i class="fa-solid fa-gamepad" style="color: #2ecc71;"></i> DIVERTISSEMENT & JEUX</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Jeux & Défis</div>
-            <button class="tab-btn" data-tab="tab-game"><i class="fa-solid fa-gamepad"></i> Jeu Mot Caché</button>
-            <button class="tab-btn" data-tab="tab-action-verite"><i class="fa-solid fa-dice"></i> Action ou Vérité</button>
-            <button class="tab-btn" data-tab="tab-casino"><i class="fa-solid fa-dice-five" style="color: #f1c40f;"></i> Casino & Mini-Jeux <span class="nav-badge badge-gold">NEW</span></button>
-            <button class="tab-btn" data-tab="tab-tribunal"><i class="fa-solid fa-gavel"></i> Jeu du Tribunal</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Interactions Sociales</div>
-            <button class="tab-btn" data-tab="tab-confessions"><i class="fa-solid fa-mask"></i> Confessions Anonymes</button>
-            <button class="tab-btn" data-tab="tab-counting"><i class="fa-solid fa-calculator"></i> Salons de Comptage</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Animation & Rappels</div>
-            <button class="tab-btn" data-tab="tab-bump"><i class="fa-solid fa-bell"></i> Rappels de Bump</button>
-            <button class="tab-btn" data-tab="tab-gifs"><i class="fa-solid fa-file-video"></i> GIFs d'action</button>
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="niveaux">
-          <div class="category-title"><i class="fa-solid fa-chart-line" style="color: #e67e22;"></i> NIVEAUX & ÉCONOMIE</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Progression</div>
-            <button class="tab-btn" data-tab="tab-leveling"><i class="fa-solid fa-arrow-trend-up"></i> Niveaux & XP</button>
-            <button class="tab-btn" data-tab="tab-quests"><i class="fa-solid fa-scroll" style="color: #f1c40f;"></i> Système de Quêtes <span class="nav-badge badge-gold">NEW</span></button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Récompenses</div>
-            <button class="tab-btn" data-tab="tab-role-boosters"><i class="fa-solid fa-rocket" style="color: #F47FFF;"></i> Rôles Boosters <span class="nav-badge badge-purple">BOOST</span></button>
-            <button class="tab-btn" data-tab="tab-shop"><i class="fa-solid fa-shop"></i> Boutique & Suites</button>
-            <button class="tab-btn" data-tab="tab-event-drops"><i class="fa-solid fa-gift" style="color: #ff7518;"></i> Drops d'Événements <span class="nav-badge badge-gold">EVENT</span></button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Réputation</div>
-            <button class="tab-btn" data-tab="tab-karma"><i class="fa-solid fa-star"></i> Configuration Karma</button>
-          </div>
-        </div>
-
-        <div class="sidebar-category" data-category="communaute">
-          <div class="category-title"><i class="fa-solid fa-comments" style="color: #9b59b6;"></i> COMMUNAUTÉ, SUPPORT & IA</div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Intelligence Artificielle</div>
-            <button class="tab-btn" data-tab="tab-assistant"><i class="fa-solid fa-robot" style="color: #9b59b6;"></i> Assistant IA Admin <span class="nav-badge badge-purple">IA VIP</span></button>
-            <button class="tab-btn" data-tab="tab-ai"><i class="fa-solid fa-brain"></i> Clés & Modèles IA</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Support</div>
-            <button class="tab-btn" data-tab="tab-tickets"><i class="fa-solid fa-ticket"></i> Support & Tickets</button>
-          </div>
-          <div class="sidebar-subcategory">
-            <div class="subcategory-title">Mise en Avant</div>
-            <button class="tab-btn" data-tab="tab-star"><i class="fa-solid fa-star" style="color: #f1c40f;"></i> Star de la Semaine <span class="nav-badge badge-gold">TOP</span></button>
-            <button class="tab-btn" data-tab="tab-map"><i class="fa-solid fa-map-location-dot"></i> Carte des Membres</button>
-          </div>
-        </div>
+    <div class="dashboard-main">
+      <aside class="sidebar" id="sidebar" aria-label="Fonctions du bot">
+        <div class="sidebar-handle" aria-hidden="true"></div>
+        <button type="button" class="nav-home" data-action="home"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Accueil</span></button>
+        <nav>
+          <section class="nav-group sidebar-category" data-category="messages" style="--accent:#7c8cff">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-messages">
+              <i class="fa-solid fa-message" aria-hidden="true"></i><span>Messages</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-messages"><div>
+              <button type="button" class="tab-btn active" data-tab="tab-welcome" data-desc="Messages de bienvenue et d&#x27;au revoir" data-keywords="bienvenue leave welcome"><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Arrivées et départs</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-embed-sender" data-desc="Créer, modifier et programmer un embed" data-keywords="embed annonce message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Envoyer un message</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-announcements" data-desc="Présenter les fonctions et les commandes" data-keywords="guide"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Annonces du bot</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-boost" data-desc="Remercier les membres qui boostent" data-keywords="nitro"><i class="fa-solid fa-gem" aria-hidden="true"></i><span>Merci aux boosts</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-bump" data-desc="Prévenir quand le serveur peut être bumpé" data-keywords="disboard"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Rappels de bump</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-sondage" data-desc="Sondages et évaluations" data-keywords="sondage questionnaire google"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Formulaires</span></button>
+            </div></div>
+          </section>
+          <section class="nav-group sidebar-category" data-category="roles" style="--accent:#37c8c3">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-roles">
+              <i class="fa-solid fa-hashtag" aria-hidden="true"></i><span>Rôles et salons</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-roles"><div>
+              <button type="button" class="tab-btn" data-tab="tab-autoroles" data-desc="Donner un rôle à l&#x27;arrivée" data-keywords="auto-rôles"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Rôles automatiques</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-reactionroles" data-desc="Boutons, menus et réactions" data-keywords="reaction role"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><span>Rôles à choisir</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-autothread" data-desc="Ouvrir un fil sous chaque message" data-keywords="auto-thread"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Fils automatiques</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-forums" data-desc="Garder les fils de forum ouverts" data-keywords="forum archive"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Forums illimités</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-confessions" data-desc="Salons de confession et validation" data-keywords="anonyme"><i class="fa-solid fa-mask" aria-hidden="true"></i><span>Confessions anonymes</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-counting" data-desc="Compter ensemble, un par un" data-keywords="compter"><i class="fa-solid fa-calculator" aria-hidden="true"></i><span>Salons de comptage</span></button>
+            </div></div>
+          </section>
+          <section class="nav-group sidebar-category" data-category="moderation" style="--accent:#ff6b6b">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-moderation">
+              <i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Modération</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-moderation"><div>
+              <button type="button" class="tab-btn" data-tab="tab-automod" data-desc="Anti-spam, liens et mots interdits" data-keywords="spam badwords"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>Auto-modération</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-quarantine" data-desc="Isoler les nouveaux comptes suspects" data-keywords="raid"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Quarantaine</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-tickets" data-desc="Support, options et contrôle +18" data-keywords="support age majorité"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span>Tickets et vérification d&#x27;âge</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-cmd-permissions" data-desc="Qui peut utiliser quelle commande" data-keywords="permissions rôles dashboard"><i class="fa-solid fa-key" aria-hidden="true"></i><span>Commandes et accès</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-logs" data-desc="Choisir où écrire chaque type de log" data-keywords="logs"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Journal d&#x27;activité</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-invites" data-desc="Qui a invité qui" data-keywords="invitation"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i><span>Suivi des invitations</span></button>
+            </div></div>
+          </section>
+          <section class="nav-group sidebar-category" data-category="jeux" style="--accent:#4cd07d">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-jeux">
+              <i class="fa-solid fa-dice" aria-hidden="true"></i><span>Jeux et actions</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-jeux"><div>
+              <button type="button" class="tab-btn" data-tab="tab-gifs" data-desc="GIFs, phrases et gains des actions" data-keywords="action karma nsfw"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>Actions et GIFs</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-action-verite" data-desc="Défis et questions, SFW et NSFW" data-keywords="truth dare"><i class="fa-solid fa-fire" aria-hidden="true"></i><span>Action ou vérité</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-casino" data-desc="Mises, gains et mini-jeux" data-keywords="coq"><i class="fa-solid fa-coins" aria-hidden="true"></i><span>Casino</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-game" data-desc="Lettres à trouver dans les messages" data-keywords="mot cache"><i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span>Mot caché</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-tribunal" data-desc="Faux procès entre membres" data-keywords="juge avocat"><i class="fa-solid fa-gavel" aria-hidden="true"></i><span>Jeu du Tribunal</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-map" data-desc="Voir les villes partagées" data-keywords="ville localisation"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i><span>Carte des membres</span></button>
+            </div></div>
+          </section>
+          <section class="nav-group sidebar-category" data-category="progression" style="--accent:#ffb454">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-progression">
+              <i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Niveaux et économie</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-progression"><div>
+              <button type="button" class="tab-btn" data-tab="tab-leveling" data-desc="Gains d&#x27;XP et récompenses" data-keywords="level rang"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i><span>Niveaux et XP</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-karma" data-desc="Paliers, bonus et remise à zéro" data-keywords=""><i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i><span>Karma</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-quests" data-desc="Objectifs et récompenses" data-keywords=""><i class="fa-solid fa-scroll" aria-hidden="true"></i><span>Quêtes</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-shop" data-desc="Articles, prix et suites privées" data-keywords="shop acheter"><i class="fa-solid fa-shop" aria-hidden="true"></i><span>Boutique et suites</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-role-boosters" data-desc="Multiplier les gains de certains rôles" data-keywords="boosters"><i class="fa-solid fa-rocket" aria-hidden="true"></i><span>Bonus par rôle</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-event-drops" data-desc="Cadeaux à attraper dans les salons" data-keywords="event"><i class="fa-solid fa-gift" aria-hidden="true"></i><span>Drops d&#x27;événement</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-star" data-desc="Élection et classement" data-keywords=""><i class="fa-solid fa-star" aria-hidden="true"></i><span>Star de la semaine</span></button>
+            </div></div>
+          </section>
+          <section class="nav-group sidebar-category" data-category="bot" style="--accent:#c07bff">
+            <button type="button" class="nav-group-title" aria-expanded="false" aria-controls="nav-bot">
+              <i class="fa-solid fa-robot" aria-hidden="true"></i><span>Bot et IA</span><i class="fa-solid fa-chevron-down nav-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="nav-group-items" id="nav-bot"><div>
+              <button type="button" class="tab-btn" data-tab="tab-assistant" data-desc="Configurer le serveur en discutant" data-keywords="chat ia"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Assistant IA</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-ai" data-desc="Groq, Gemini et Ollama" data-keywords="api groq gemini"><i class="fa-solid fa-brain" aria-hidden="true"></i><span>Clés et modèles IA</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-modules" data-desc="Allumer ou couper une fonction" data-keywords="désactiver"><i class="fa-solid fa-toggle-on" aria-hidden="true"></i><span>Activer les modules</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-custom-commands" data-desc="Créer vos propres commandes" data-keywords="custom"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span>Commandes perso</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-word-reactions" data-desc="Émojis automatiques" data-keywords="emoji"><i class="fa-solid fa-icons" aria-hidden="true"></i><span>Réactions aux mots</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-server-bot-logo" data-desc="Nom et logo sur ce serveur" data-keywords="avatar logo"><i class="fa-solid fa-palette" aria-hidden="true"></i><span>Apparence du bot</span></button>
+            </div></div>
+          </section>
+        </nav>
       </aside>
 
-      <!-- Form Content -->
-      <section class="content-area">
-        <div id="no-guild-selected" class="card glass text-center" style="padding: 40px 30px;">
-          <i class="fa-solid fa-server select-arrow-icon" style="margin-bottom: 20px; font-size: 3rem; color: #5865F2;"></i>
-          <h2>Sélectionnez un serveur à configurer</h2>
-          <p style="color: #8e9297; margin-bottom: 30px; font-size: 0.95rem;">Choisissez un serveur Discord ci-dessous pour gérer et configurer votre bot B&G Elite.</p>
-          <div id="servers-grid" class="servers-grid">
-            <!-- Rempli dynamiquement en JS -->
-          </div>
-        </div>
+      <main class="content-area">
+        <section id="no-guild-selected" class="view-servers">
+          <h1>Quel serveur voulez-vous régler&nbsp;?</h1>
+          <p class="lead">Seuls les serveurs que vous administrez apparaissent.</p>
+          <div id="servers-grid" class="servers-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+        </section>
 
-        <!-- Hub de catégories : page complète affichée juste après la sélection du
-             serveur, avant d'entrer dans une catégorie précise (sidebar + formulaires). -->
-        <div id="category-hub" style="display: none;">
-          <div class="hub-header">
-            <div class="hub-guild-chip">
-              <div class="hub-guild-icon-wrapper">
-                <img id="hub-guild-icon" src="" alt="Serveur" class="hub-guild-icon-img" style="display: none;">
-                <div id="hub-guild-initials" class="hub-guild-initials-placeholder" style="display: none;"></div>
-              </div>
-              <span id="hub-guild-name">Serveur sélectionné</span>
+        <section id="category-hub" class="view-home">
+          <div class="hero">
+            <div class="hero-text">
+              <h1 id="hero-name"></h1>
+              <p class="lead">Choisissez ce que vous voulez régler.</p>
             </div>
-            <button type="button" id="btn-change-guild-hub" class="btn hub-change-guild-btn">
-              <i class="fa-solid fa-server"></i> Changer de serveur
-            </button>
+            <dl class="hero-stats">
+              <div><dt>Membres</dt><dd data-stat="members">–</dd></div>
+              <div><dt>Salons</dt><dd data-stat="channels">–</dd></div>
+              <div><dt>Rôles</dt><dd data-stat="roles">–</dd></div>
+            </dl>
           </div>
+          <div id="recent-tabs" class="recent" hidden><h2>Récemment ouverts</h2><div class="recent-list"></div></div>
+          <div class="hub-grid">
+            <section class="hub-card" style="--accent:#7c8cff">
+              <h3><i class="fa-solid fa-message" aria-hidden="true"></i> Messages</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-welcome"><i class="fa-solid fa-door-open" aria-hidden="true"></i><span><b>Arrivées et départs</b><small>Messages de bienvenue et d&#x27;au revoir</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-embed-sender"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span><b>Envoyer un message</b><small>Créer, modifier et programmer un embed</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span><b>Annonces du bot</b><small>Présenter les fonctions et les commandes</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-boost"><i class="fa-solid fa-gem" aria-hidden="true"></i><span><b>Merci aux boosts</b><small>Remercier les membres qui boostent</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-bump"><i class="fa-solid fa-bell" aria-hidden="true"></i><span><b>Rappels de bump</b><small>Prévenir quand le serveur peut être bumpé</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-sondage"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span><b>Formulaires</b><small>Sondages et évaluations</small></span></button></li>
+              </ul>
+            </section>
+            <section class="hub-card" style="--accent:#37c8c3">
+              <h3><i class="fa-solid fa-hashtag" aria-hidden="true"></i> Rôles et salons</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-autoroles"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span><b>Rôles automatiques</b><small>Donner un rôle à l&#x27;arrivée</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-reactionroles"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><span><b>Rôles à choisir</b><small>Boutons, menus et réactions</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-autothread"><i class="fa-solid fa-comments" aria-hidden="true"></i><span><b>Fils automatiques</b><small>Ouvrir un fil sous chaque message</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-forums"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span><b>Forums illimités</b><small>Garder les fils de forum ouverts</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-confessions"><i class="fa-solid fa-mask" aria-hidden="true"></i><span><b>Confessions anonymes</b><small>Salons de confession et validation</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-counting"><i class="fa-solid fa-calculator" aria-hidden="true"></i><span><b>Salons de comptage</b><small>Compter ensemble, un par un</small></span></button></li>
+              </ul>
+            </section>
+            <section class="hub-card" style="--accent:#ff6b6b">
+              <h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Modération</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-automod"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span><b>Auto-modération</b><small>Anti-spam, liens et mots interdits</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-quarantine"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><b>Quarantaine</b><small>Isoler les nouveaux comptes suspects</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-tickets"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span><b>Tickets et vérification d&#x27;âge</b><small>Support, options et contrôle +18</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-cmd-permissions"><i class="fa-solid fa-key" aria-hidden="true"></i><span><b>Commandes et accès</b><small>Qui peut utiliser quelle commande</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-logs"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span><b>Journal d&#x27;activité</b><small>Choisir où écrire chaque type de log</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-invites"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i><span><b>Suivi des invitations</b><small>Qui a invité qui</small></span></button></li>
+              </ul>
+            </section>
+            <section class="hub-card" style="--accent:#4cd07d">
+              <h3><i class="fa-solid fa-dice" aria-hidden="true"></i> Jeux et actions</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-gifs"><i class="fa-solid fa-heart" aria-hidden="true"></i><span><b>Actions et GIFs</b><small>GIFs, phrases et gains des actions</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-action-verite"><i class="fa-solid fa-fire" aria-hidden="true"></i><span><b>Action ou vérité</b><small>Défis et questions, SFW et NSFW</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-casino"><i class="fa-solid fa-coins" aria-hidden="true"></i><span><b>Casino</b><small>Mises, gains et mini-jeux</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-game"><i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span><b>Mot caché</b><small>Lettres à trouver dans les messages</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-tribunal"><i class="fa-solid fa-gavel" aria-hidden="true"></i><span><b>Jeu du Tribunal</b><small>Faux procès entre membres</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-map"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i><span><b>Carte des membres</b><small>Voir les villes partagées</small></span></button></li>
+              </ul>
+            </section>
+            <section class="hub-card" style="--accent:#ffb454">
+              <h3><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Niveaux et économie</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-leveling"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i><span><b>Niveaux et XP</b><small>Gains d&#x27;XP et récompenses</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-karma"><i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i><span><b>Karma</b><small>Paliers, bonus et remise à zéro</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-quests"><i class="fa-solid fa-scroll" aria-hidden="true"></i><span><b>Quêtes</b><small>Objectifs et récompenses</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-shop"><i class="fa-solid fa-shop" aria-hidden="true"></i><span><b>Boutique et suites</b><small>Articles, prix et suites privées</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-role-boosters"><i class="fa-solid fa-rocket" aria-hidden="true"></i><span><b>Bonus par rôle</b><small>Multiplier les gains de certains rôles</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-event-drops"><i class="fa-solid fa-gift" aria-hidden="true"></i><span><b>Drops d&#x27;événement</b><small>Cadeaux à attraper dans les salons</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-star"><i class="fa-solid fa-star" aria-hidden="true"></i><span><b>Star de la semaine</b><small>Élection et classement</small></span></button></li>
+              </ul>
+            </section>
+            <section class="hub-card" style="--accent:#c07bff">
+              <h3><i class="fa-solid fa-robot" aria-hidden="true"></i> Bot et IA</h3>
+              <ul>
+                <li><button type="button" data-open-tab="tab-assistant"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span><b>Assistant IA</b><small>Configurer le serveur en discutant</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-ai"><i class="fa-solid fa-brain" aria-hidden="true"></i><span><b>Clés et modèles IA</b><small>Groq, Gemini et Ollama</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-modules"><i class="fa-solid fa-toggle-on" aria-hidden="true"></i><span><b>Activer les modules</b><small>Allumer ou couper une fonction</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-custom-commands"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span><b>Commandes perso</b><small>Créer vos propres commandes</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-word-reactions"><i class="fa-solid fa-icons" aria-hidden="true"></i><span><b>Réactions aux mots</b><small>Émojis automatiques</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-server-bot-logo"><i class="fa-solid fa-palette" aria-hidden="true"></i><span><b>Apparence du bot</b><small>Nom et logo sur ce serveur</small></span></button></li>
+              </ul>
+            </section>
+          </div>
+        </section>
 
-          <div class="hub-title-block text-center">
-            <h2>Sélectionnez une catégorie à configurer</h2>
-            <p style="color: #8e9297; font-size: 0.95rem;">Choisissez un module ci-dessous pour accéder à ses réglages.</p>
-          </div>
-
-          <!-- Sélecteur de catégories (tuiles), réutilisé par category-nav.js pour
-               piloter à la fois ce hub et la liste de la sidebar une fois entré
-               dans une catégorie. -->
-          <div id="category-selector" class="category-selector">
-            <button type="button" class="category-tile" data-category="accueil">
-              <span class="category-tile-icon"><i class="fa-solid fa-door-open" style="color: #5865F2;"></i></span>
-              <span class="category-tile-label">Accueil &amp; Communication</span>
-            </button>
-            <button type="button" class="category-tile" data-category="roles">
-              <span class="category-tile-icon"><i class="fa-solid fa-sitemap" style="color: #1abc9c;"></i></span>
-              <span class="category-tile-label">Rôles &amp; Structure</span>
-            </button>
-            <button type="button" class="category-tile" data-category="securite">
-              <span class="category-tile-icon"><i class="fa-solid fa-shield-halved" style="color: #ed4245;"></i></span>
-              <span class="category-tile-label">Sécurité &amp; Modération</span>
-            </button>
-            <button type="button" class="category-tile" data-category="divertissement">
-              <span class="category-tile-icon"><i class="fa-solid fa-gamepad" style="color: #2ecc71;"></i></span>
-              <span class="category-tile-label">Divertissement &amp; Jeux</span>
-            </button>
-            <button type="button" class="category-tile" data-category="niveaux">
-              <span class="category-tile-icon"><i class="fa-solid fa-chart-line" style="color: #e67e22;"></i></span>
-              <span class="category-tile-label">Niveaux &amp; Économie</span>
-            </button>
-            <button type="button" class="category-tile" data-category="communaute">
-              <span class="category-tile-icon"><i class="fa-solid fa-comments" style="color: #9b59b6;"></i></span>
-              <span class="category-tile-label">Communauté, Support &amp; IA</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="config-forms" style="display: none;">
-          <!-- Barre d'information du serveur actif avec bouton de changement -->
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding: 12px 20px; background: rgba(88, 101, 242, 0.1); border: 1px solid rgba(88, 101, 242, 0.3); border-radius: 12px;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <i class="fa-solid fa-server" style="color: #5865F2; font-size: 1.3rem;"></i>
-              <span id="active-guild-name-banner" style="font-weight: 700; color: #fff; font-size: 1.05rem;">Serveur sélectionné</span>
-            </div>
-            <button type="button" id="btn-change-guild-banner" class="btn" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; padding: 8px 16px; font-size: 0.85rem; border-radius: 8px; cursor: pointer; font-weight: 600;">
-              <i class="fa-solid fa-server" style="margin-right: 6px;"></i> Changer de serveur
-            </button>
-          </div>
+        <div id="config-forms" class="view-config" style="display: none;">
+          <p id="tab-context" class="tab-context"></p>
 
           <!-- Tab: AI Assistant -->
           <div id="tab-assistant" class="tab-content">
@@ -324,7 +266,7 @@
             <div class="card glass mb-4" style="padding: 20px;">
               <p style="color: #b9bbbe; font-size: 0.9rem; margin-bottom: 20px;">
                 Discutez avec l'IA d'administration pour configurer automatiquement votre serveur Discord. 
-                Seul le <strong>propriétaire du serveur (Owner)</strong> a l'autorisation d'accéder et de donner des instructions à l'assistant.
+                Les personnes qui ont accès à ce dashboard peuvent s'en servir : ses actions s'appliquent tout de suite.
               </p>
 
               <!-- Chat Container -->
@@ -4150,14 +4092,36 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
             </div>
           </div>
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <div id="toast" class="toast glass">Configuration enregistrée !</div>
 
-  <script src="script.js?v=9.0.1"></script>
-  <script src="category-nav.js?v=1.0.1"></script>
+  <!-- Barre d'onglets du téléphone -->
+  <nav class="bottom-nav" aria-label="Navigation principale">
+    <button type="button" data-action="home"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Accueil</span></button>
+    <button type="button" data-action="menu" aria-controls="sidebar" aria-expanded="false"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Fonctions</span></button>
+    <button type="button" data-action="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Chercher</span></button>
+    <button type="button" data-open-tab="tab-assistant"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Assistant</span></button>
+  </nav>
+
+  <!-- Modifications non enregistrées -->
+  <div id="save-bar" class="save-bar" role="status" hidden>
+    <span>Modifications non enregistrées</span>
+    <button type="button" class="btn btn-save"><i class="fa-solid fa-check" aria-hidden="true"></i> Enregistrer</button>
+  </div>
+
+  <!-- Recherche -->
+  <dialog id="palette" class="palette" aria-label="Rechercher une fonction">
+    <label><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" id="palette-input" placeholder="Bienvenue, karma, tickets…" autocomplete="off" aria-controls="palette-results"></label>
+    <div id="palette-results" class="palette-results"></div>
+  </dialog>
+
+  <script src="ui-core.js?v=1.0.0"></script>
+  <script src="script.js?v=10.0.0"></script>
+  <script src="navigation.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

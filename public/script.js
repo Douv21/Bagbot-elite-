@@ -5977,7 +5977,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tdLabel.innerHTML = `<strong>${k.label || 'Sans nom'}</strong>`;
 
       const tdKey = document.createElement('td');
-      const masked = k.api_key ? (k.api_key.substring(0, 7) + '...' + k.api_key.substring(k.api_key.length - 4)) : '***';
+      const masked = k.api_key || '***';
       tdKey.innerHTML = `<code>${masked}</code>`;
 
       const tdStatus = document.createElement('td');
@@ -6005,7 +6005,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ai_key_category').value = k.category || 'all';
         document.getElementById('ai_key_label').value = k.label || '';
         document.getElementById('ai_key_val').value = '';
-        document.getElementById('ai_key_val').placeholder = 'Inchangée (' + (k.api_key ? k.api_key.substring(0, 6) + '...' : '') + ')';
+        document.getElementById('ai_key_val').placeholder = 'Inchangée (' + (k.api_key || '') + ')';
         
         ['ai_key_provider', 'ai_key_category'].forEach(id => {
           const el = document.getElementById(id);
@@ -6058,7 +6058,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fetch('/api/config/ai/keys/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider: k.provider, api_key: k.api_key })
+          body: JSON.stringify({ id: k.id })
         })
         .then(res => res.json())
         .then(resData => {

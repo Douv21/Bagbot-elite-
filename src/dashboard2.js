@@ -69,6 +69,7 @@ const {
   getEventDropConfig,
   updateEventDropConfig
 } = require('./database/db');
+const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAiKey } = require('./utils/dashboardAuth');
 const { resetEventDrops } = require('./utils/eventLeaderboardManager');
 
 const app = express();
@@ -96,22 +97,22 @@ const storage = multer.diskStorage({
   }
 });
 
-const upload = multer({ storage: storage });
-
-// Route générique pour téléverser des fichiers
-app.post('/api/upload', upload.single('file'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'Aucun fichier téléversé' });
-    }
-    const fileUrl = `/uploads/${req.file.filename}`;
-    res.json({ success: true, url: fileUrl });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+const IMAGE_EXTENSIONS = { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/gif': ['.gif'], 'image/webp': ['.webp'] };
+const upload = multer({
+  storage,
+  limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const accepted = (IMAGE_EXTENSIONS[file.mimetype] || []).includes(extension);
+    cb(accepted ? null : new Error('Format refusé : utilisez une image PNG, JPG, GIF ou WebP.'), accepted);
   }
 });
+const receiveImage = (req, res, next) => upload.single('file')(req, res, err => {
+  if (!err) return next();
+  res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Image trop lourde (25 Mo maximum).' : err.message });
+});
 
+// Route générique pour téléverser des fichiers
 // Persistent SQLite Session Store pour express-session
 db.exec(`
   CREATE TABLE IF NOT EXISTS user_sessions (
@@ -187,14 +188,46 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Middlewares
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.header('Access-Control-Allow-Credentials', 'true');
+  // Seul le dashboard lui-même (même machine, quel que soit le port) peut lire l'API avec la session.
+  let originHost = null;
+  try { originHost = new URL(req.headers.origin).hostname; } catch (_) {}
+  if (originHost && originHost === req.hostname) {
+    res.header('Access-Control-Allow-Origin', req.headers.origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
+  }
+  res.header('Vary', 'Origin');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
   }
   next();
+});
+
+app.use('/api', requireDashboardAccess);
+
+// Connexion par le lien personnel que donne la commande /dashboard
+app.post('/api/auth/link', (req, res) => {
+  const user = consumeLoginLink((req.body || {}).token);
+  if (!user) return res.status(401).json({ error: 'Ce lien a expiré ou a déjà servi. Relancez /dashboard sur Discord.' });
+  req.session.regenerate(err => {
+    if (err) return res.status(500).json({ error: 'Connexion impossible, réessayez.' });
+    req.session.user = user;
+    req.session.save(saveErr => (saveErr ? res.status(500).json({ error: 'Connexion impossible, réessayez.' }) : res.json({ success: true })));
+  });
+});
+
+app.post('/api/upload', receiveImage, (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Aucun fichier téléversé' });
+    }
+    const fileUrl = `/uploads/${req.file.filename}`;
+    res.json({ success: true, url: fileUrl });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 function getReqGuildId(req) {
@@ -221,7 +254,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../public/uploads'), {
+  setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff')
+}));
 
 app.use(express.static(path.join(__dirname, '../public2'), {
   etag: false,
@@ -291,7 +326,7 @@ app.get('/callback', async (req, res) => {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({
-        client_id: process.env.DISCORD_CLIENT_ID,
+        client_id: process.env.DISCORD_CLIENT_ID || '1523016917588115566',
         client_secret: process.env.DISCORD_CLIENT_SECRET,
         grant_type: 'authorization_code',
         code: code,
@@ -343,7 +378,7 @@ app.get('/callback', async (req, res) => {
       const tPort = req.session.targetPort;
       delete req.session.targetPort;
       if (tPort === '49602') {
-        return res.redirect('http://82.65.75.176:49602/?auth_success=1');
+        return res.redirect(`${req.protocol}://${req.hostname}:49602/?auth_success=1`);
       }
       res.redirect('/');
     });
@@ -392,19 +427,7 @@ app.get('/api/user', (req, res) => {
       }
     });
   } else {
-    // Session active sans user Discord — accès mode bot owner
-    // Permet au dashboard de fonctionner après expiration de session Discord
-    res.json({ 
-      authenticated: true, 
-      user: {
-        id: '0',
-        username: 'Administrateur',
-        global_name: 'Administrateur',
-        avatar: null,
-        avatar_url: 'https://cdn.discordapp.com/embed/avatars/0.png',
-        guilds: []
-      }
-    });
+    res.json({ authenticated: false });
   }
 });
 
@@ -420,30 +443,7 @@ app.get('/api/guilds', async (req, res) => {
       botGuilds = await botGuildsResponse.json();
     }
 
-    // Si session utilisateur disponible, filtrer par ses guilds MAIS utiliser les NOMS et ICONES À JOUR du bot
-    if (req.session && req.session.user && req.session.user.guilds && req.session.user.guilds.length > 0) {
-      const userGuilds = req.session.user.guilds;
-      const botGuildsMap = new Map(botGuilds.map(g => [g.id, g]));
-
-      const updatedGuilds = userGuilds
-        .filter(guild => botGuildsMap.has(guild.id))
-        .map(guild => {
-          const freshBotGuild = botGuildsMap.get(guild.id);
-          return {
-            ...guild,
-            name: freshBotGuild.name || guild.name,
-            icon: freshBotGuild.icon || guild.icon,
-            iconURL: freshBotGuild.iconURL || (freshBotGuild.icon ? `https://cdn.discordapp.com/icons/${freshBotGuild.id}/${freshBotGuild.icon}.png?size=256` : null)
-          };
-        });
-
-      if (updatedGuilds.length > 0) {
-        return res.json(updatedGuilds);
-      }
-    }
-
-    // Fallback: renvoyer directement les guilds du bot (toujours disponible avec les données fraîches)
-    res.json(botGuilds);
+    res.json(await filterManageableGuilds(req.session.user.id, botGuilds));
   } catch (error) {
     console.error('Error filtering guilds:', error);
     res.json([]);
@@ -3550,7 +3550,7 @@ app.get('/api/config/ai', (req, res) => {
     const keys = getAiKeys();
     const { currentModels } = require('./utils/aiModels');
     const config = currentModels(getAiConfig(guildId));
-    res.json({ keys, config });
+    res.json({ keys: keys.map(maskAiKey), config });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
@@ -3696,7 +3696,9 @@ app.post('/api/config/ai/keys/delete', (req, res) => {
 
 app.post('/api/config/ai/keys/test', async (req, res) => {
   try {
-    const { provider, api_key } = req.body || {};
+    const { id } = req.body || {};
+    const saved = id ? getAiKeys().find(k => String(k.id) === String(id)) : null;
+    const { provider, api_key } = saved || req.body || {};
     if (!provider || !api_key) {
       return res.status(400).json({ error: 'Fournisseur et Clé API requis' });
     }
@@ -4217,6 +4219,8 @@ app.post('/api/star/force-election', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+module.exports = app;
 
 const server2 = app.listen(PORT, '0.0.0.0', async () => {
   console.log(`✓ Dashboard premium running on port ${PORT}`);

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Connexion - Bagbot Elite</title>
+  <link rel="stylesheet" href="style.css?v=75.0.0">
+  <link rel="stylesheet" href="theme.css?v=1.0.0">
+</head>
+<body>
+  <main id="login-container" class="card glass">
+    <div class="brand"><h1>Bagbot Elite</h1><p id="etat" role="status">Connexion en cours…</p></div>
+  </main>
+  <script>
+    const jeton = location.hash.slice(1);
+    history.replaceState(null, '', location.pathname);
+    const etat = document.getElementById('etat');
+    fetch('/api/auth/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: jeton })
+    }).then(async res => {
+      if (res.ok) return location.replace('/');
+      etat.textContent = (await res.json()).error;
+    }).catch(() => { etat.textContent = 'Le dashboard ne répond pas. Réessayez dans un instant.'; });
+  </script>
+</body>
+</html>

@@ -56,6 +56,11 @@ const {
 } = require('./database/db');
 
 const app = express();
+
+// Un seul dashboard sur les deux ports : le dashboard 2 répond en premier et contrôle l'accès à toute
+// l'API. À garder avant toute autre route de ce fichier.
+app.use(require('./dashboard2'));
+
 const PORT = process.env.PORT || 49601;
 
 // Trust proxy (pour HTTPS/Nginx)

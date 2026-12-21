@@ -9,26 +9,16 @@ module.exports = {
   async execute(interaction) {
     await interaction.deferReply({ ephemeral: true });
 
-    let ip = '82.65.75.176';
-    try {
-      const res = await fetch('https://api.ipify.org?format=json').then(r => r.json());
-      if (res && res.ip) {
-        ip = res.ip;
-      }
-    } catch (e) {
-      console.error('Erreur récupération IP dans /dashboard:', e);
-    }
-
     const { getActivePublicUrl } = require('../../utils/helpers');
-    const dashboardUrl = await getActivePublicUrl();
+    const { createLoginLink } = require('../../utils/dashboardAuth');
+    const loginUrl = createLoginLink(await getActivePublicUrl(), interaction.user);
 
     const embed = new EmbedBuilder()
       .setTitle('👑 Bagbot Elite - Dashboard')
       .setDescription('Cliquez sur le bouton ci-dessous pour accéder au panel de configuration premium de votre bot.')
       .setColor('#5865F2')
       .addFields(
-        { name: '🌐 Lien d\'accès', value: `[Ouvrir le Dashboard](${dashboardUrl})` },
-        { name: '💡 Note', value: 'Ce lien est accessible depuis n\'importe où grâce à votre redirection de port.' }
+        { name: '🔐 Connexion', value: 'Ce bouton vous connecte directement. Il est personnel, ne marche qu\'une fois et expire dans 10 minutes : ne le partagez pas.' }
       )
       .setThumbnail(interaction.guild.iconURL({ dynamic: true }) || 'https://cdn.discordapp.com/embed/avatars/0.png')
       .setTimestamp();
@@ -37,7 +27,7 @@ module.exports = {
       new ButtonBuilder()
         .setLabel('Accéder au Dashboard')
         .setStyle(ButtonStyle.Link)
-        .setURL(dashboardUrl)
+        .setURL(loginUrl)
     );
 
     return interaction.editReply({ embeds: [embed], components: [row] });

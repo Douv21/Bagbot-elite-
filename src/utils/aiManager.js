@@ -586,6 +586,15 @@ async function compressBase64Image(base64Data, maxDim = 600) {
   }
 }
 
+/** Âge révolu à partir d'une date AAAA-MM-JJ, ou null si elle est invalide. */
+function ageFromBirthDate(value) {
+  const birth = new Date(value);
+  const now = new Date();
+  if (Number.isNaN(birth.getTime()) || birth.getUTCFullYear() < 1900 || birth > now) return null;
+  const birthdayPassed = now.getMonth() * 100 + now.getDate() >= birth.getUTCMonth() * 100 + birth.getUTCDate();
+  return now.getFullYear() - birth.getUTCFullYear() - (birthdayPassed ? 0 : 1);
+}
+
 /**
  * Analyse l'âge d'un membre à partir d'une image (visage ou document) avec l'IA Vision
  */
@@ -639,68 +648,23 @@ Réponds STRICTEMENT avec un objet JSON unique au format :
       console.log('[AI Vision Raw Output]:', aiRes.substring(0, 500));
       let cleanRes = aiRes.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
-      // 1. Essai de parsing JSON standard
-      const jsonMatch = cleanRes.match(/\{[\s\S]*?\}/);
+      const jsonMatch = cleanRes.match(/\{[\s\S]*\}/);
       let parsed = null;
-      if (jsonMatch) {
-        try {
-          parsed = JSON.parse(jsonMatch[0]);
-        } catch (jsonErr) {
-          // Essai de réparation si JSON incomplet (fermeture de l'accolade manquante)
-          try {
-            parsed = JSON.parse(jsonMatch[0] + '}');
-          } catch (e2) {}
-        }
-      }
+      try { parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanRes); } catch (_) {}
 
-      let calculatedAge = null;
-      let isAdultFinal = null;
-      let reasonStr = '';
-
-      if (parsed) {
-        const rawAge = parsed.age ?? parsed.estimated_age ?? parsed.age_estime;
-        if (rawAge !== undefined && rawAge !== null) {
-          calculatedAge = Math.max(1, Math.round(Number(rawAge) || 18));
-          if (typeof parsed.is_adult === 'boolean') {
-            isAdultFinal = parsed.is_adult;
-          }
-          reasonStr = parsed.reason || '';
-        }
-      }
-
-      // 2. Fallback par expressions régulières (si le JSON est malformé ou tronqué)
-      if (calculatedAge === null) {
-        const ageMatch = cleanRes.match(/["']?age["']?\s*:\s*(\d+)/i) || cleanRes.match(/(\d{2})\s*ans/i);
-        if (ageMatch) {
-          calculatedAge = parseInt(ageMatch[1], 10);
-        }
-        const adultMatch = cleanRes.match(/["']?is_adult["']?\s*:\s*(true|false)/i);
-        if (adultMatch) {
-          isAdultFinal = adultMatch[1].toLowerCase() === 'true';
-        }
-        reasonStr = cleanRes.substring(0, 150);
-      }
-
-      if (calculatedAge !== null) {
-        // Dans le mode document uniquement, validation par date de naissance si présente
+      // Sans âge chiffré ET avis explicite de l'IA, on ne valide rien : jamais de majorité par défaut.
+      const rawAge = parsed ? (parsed.age ?? parsed.estimated_age ?? parsed.age_estime) : null;
+      let age = rawAge === null || rawAge === '' ? NaN : Math.floor(Number(rawAge));
+      if (Number.isFinite(age) && age > 0 && age < 120 && typeof parsed.is_adult === 'boolean') {
         if (method === 'document' && birthDateInput) {
-          const birthYear = new Date(birthDateInput).getFullYear();
-          if (!isNaN(birthYear) && birthYear > 1900 && birthYear <= new Date().getFullYear()) {
-            const declaredAge = new Date().getFullYear() - birthYear;
-            calculatedAge = Math.min(calculatedAge, declaredAge);
-          }
+          const declaredAge = ageFromBirthDate(birthDateInput);
+          if (declaredAge !== null) age = Math.min(age, declaredAge);
         }
-
-        if (isAdultFinal === null) {
-          isAdultFinal = calculatedAge >= minAge;
-        }
-
-        const isAdultResult = (isAdultFinal === false || calculatedAge < minAge) ? false : (isAdultFinal === true && calculatedAge >= minAge);
-
+        const isAdult = parsed.is_adult && age >= minAge;
         return {
-          age: calculatedAge,
-          isAdult: isAdultResult,
-          reason: reasonStr || (isAdultResult ? 'Majeur certifié par l\'analyse biométrique.' : 'Détecté comme mineur / adolescent.')
+          age,
+          isAdult,
+          reason: parsed.reason || (isAdult ? 'Majorité confirmée par l\'analyse.' : 'Détecté comme mineur.')
         };
       }
     }
@@ -708,21 +672,8 @@ Réponds STRICTEMENT avec un objet JSON unique au format :
   } catch (err) {
     console.warn('[AI Age Analysis] Error during analysis:', err.message);
     
-    // Fallback rapide avec date de naissance si fournie (mode document)
-    if (birthDateInput) {
-      const birthYear = new Date(birthDateInput).getFullYear();
-      if (!isNaN(birthYear) && birthYear > 1900 && birthYear <= new Date().getFullYear()) {
-        const calcAge = new Date().getFullYear() - birthYear;
-        return {
-          age: calcAge,
-          isAdult: calcAge >= minAge,
-          reason: `Basé sur la date de naissance déclarée (${birthDateInput}).`
-        };
-      }
-    }
-
-    // Lever une erreur explicite pour que l'utilisateur voie la cause exacte
-    throw new Error(`L'analyse d'âge a échoué (${err.message}). Veuillez reprendre une photo nette et bien éclairée.`);
+    // La date déclarée ne prouve rien : sans analyse, la décision revient à l'équipe.
+    throw new Error("L'analyse automatique est indisponible ou la photo est illisible. Réessayez avec une photo nette, ou demandez à l'équipe une vérification dans votre ticket.");
   }
 }
 

@@ -2841,7 +2841,8 @@ apiApp.get('/guilds/:guildId/member-permissions/:userId', async (req, res) => {
       guildOwnerId,
       isOwner: member.id === guildOwnerId,
       hasAdministrator: member.permissions.has(PermissionFlagsBits.Administrator),
-      hasManageGuild: member.permissions.has(PermissionFlagsBits.ManageGuild)
+      hasManageGuild: member.permissions.has(PermissionFlagsBits.ManageGuild),
+      roleIds: [...member.roles.cache.keys()]
     });
   } catch (error) {
     console.error('Error fetching member permissions:', error);
