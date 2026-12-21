@@ -97,6 +97,99 @@ function readStructure(guild) {
   };
 }
 
+// ─── Fonction et contenu des salons ─────────────────────────────────────────
+const FEATURE_LABELS = {
+  confessions: 'confessions', welcome_leave: 'arrivées et départs', boost_config: 'remerciements de boost', quarantine_config: 'quarantaine',
+  recurring_embeds: 'messages programmés', logs_config: 'journal du bot', game_config: 'mot caché', leveling_config: 'annonces de niveau',
+  autorole_embeds: 'panneau de rôles', counting_channels: 'comptage', shop_config: 'boutique', unlimited_forums: 'forum permanent',
+  action_verite_config: 'action ou vérité', word_reactions: 'réactions aux mots', ticket_panels: 'panneau de tickets', ticket_options: 'tickets',
+  invite_config: 'suivi des invitations', quests: 'quêtes', bump_config: 'rappel de bump', event_drop_config: 'drops d\'événement',
+  autothread_channels: 'fils automatiques', star_config: 'star de la semaine', sondages: 'formulaires', permissions_config: 'réglages d\'accès'
+};
+const FUNCTION_WORDS = /r[eè]gle|r[oô]le|ticket|demande|\bmp\b|\bdm\b|priv[ée]|v[ée]rif|annonce|arriv|bienvenue|d[ée]part|pr[ée]sent|signal|report|logs?\b|staff|mod[ée]r|support|aide|faq|info|partenari|bump|sondage|vote/i;
+const ARCHIVE_WORDS = /archiv|ancien|corbeille|inactif|\bold\b|cimeti/i;
+
+/** Salons et catégories utilisés par une fonction du bot, d'après sa base de données. */
+function botFeatures(guild) {
+  const features = new Map();
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name).filter(name => FEATURE_LABELS[name]);
+  for (const table of tables) {
+    let rows = [];
+    try { rows = db.prepare(`SELECT * FROM "${table}" WHERE guild_id = ?`).all(guild.id); } catch (_) { continue; }
+    for (const row of rows) {
+      for (const value of Object.values(row)) {
+        for (const id of String(value ?? '').match(/\d{17,20}/g) || []) {
+          if (!guild.channels.cache.has(id)) continue;
+          if (!features.has(id)) features.set(id, new Set());
+          features.get(id).add(FEATURE_LABELS[table]);
+        }
+      }
+    }
+  }
+  return features;
+}
+
+/**
+ * Regarde les 30 derniers messages d'un salon pour mesurer son activité et reconnaître les panneaux.
+ * Seules des statistiques et les titres des messages des bots en ressortent, jamais le texte des membres.
+ */
+async function inspectChannel(channel) {
+  const info = {};
+  if (channel.isVoiceBased?.()) { info.connected = channel.members?.size || 0; return info; }
+  if (channel.type === ChannelType.GuildForum || channel.type === ChannelType.GuildMedia) {
+    const active = await channel.threads.fetchActive().catch(() => null);
+    info.posts = active?.threads?.size ?? null;
+    return info;
+  }
+  if (!channel.messages) return info;
+  const messages = await channel.messages.fetch({ limit: 30 }).catch(() => null);
+  if (!messages) { info.unreadable = true; return info; }
+  const list = [...messages.values()];
+  const month = Date.now() - 30 * 86400000;
+  const people = list.filter(m => !m.author.bot);
+  info.lastMonth = list.filter(m => m.createdTimestamp > month).length;
+  info.peopleLastMonth = new Set(people.filter(m => m.createdTimestamp > month).map(m => m.author.id)).size;
+  info.photos = people.length >= 4 && people.filter(m => m.attachments.size).length / people.length > 0.5;
+  info.panel = list.some(m => m.author.bot && m.components?.length);
+  info.reactionRoles = list.some(m => m.author.bot && m.reactions?.cache?.size >= 3);
+  info.botTitles = [...new Set(list.filter(m => m.author.bot).flatMap(m => m.embeds.map(e => e.title || e.author?.name)).filter(Boolean))]
+    .slice(0, 2).map(title => title.replace(/\s+/g, ' ').slice(0, 60));
+  return info;
+}
+
+async function inspectAll(channels) {
+  const result = new Map();
+  const queue = [...channels];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length) {
+      const channel = queue.shift();
+      result.set(channel.id, await inspectChannel(channel).catch(() => ({})));
+    }
+  }));
+  return result;
+}
+
+function visibility(channel) {
+  const everyone = channel.guild.roles.everyone;
+  const rights = channel.permissionsFor(everyone);
+  if (rights?.has(PermissionFlagsBits.ViewChannel)) {
+    return { hidden: false, readOnly: !channel.isVoiceBased?.() && !rights.has(PermissionFlagsBits.SendMessages) };
+  }
+  const roles = [...channel.permissionOverwrites.cache.values()]
+    .filter(o => o.allow.has(PermissionFlagsBits.ViewChannel)).map(o => channel.guild.roles.cache.get(o.id)?.name).filter(Boolean);
+  return { hidden: true, roles: roles.slice(0, 3) };
+}
+
+/** Raisons de ne jamais archiver un salon, même calme. */
+function protectionOf(channel, features, info) {
+  const reasons = [...(features.get(channel.id) || [])];
+  if (info.panel) reasons.push('panneau du bot avec boutons ou menus');
+  if (info.reactionRoles) reasons.push('rôles par réaction');
+  if (visibility(channel).readOnly && !reasons.length) reasons.push('salon en lecture seule (informations)');
+  if (!reasons.length && FUNCTION_WORDS.test(N.wordsOf(channel.name))) reasons.push('nom qui indique un usage précis');
+  return reasons;
+}
+
 /** Jours depuis le dernier message, ou null (vocal, jamais utilisé). */
 function idleDays(channel) {
   if (!channel.lastMessageId) return null;
@@ -126,14 +219,24 @@ function describeOverwrites(channel, roleRefs) {
   return parts.join(' ; ');
 }
 
-function buildPrompt(guild, structure, refs, instructions, withPermissions) {
+function buildPrompt(guild, structure, refs, instructions, withPermissions, analysis) {
   const shown = name => `"${N.wordsOf(name) || name}"${N.hasUnreadable(name) ? ' (lettres illisibles, à corriger)' : ''}`;
   const describe = channel => {
     const days = idleDays(channel);
+    const info = analysis.info.get(channel.id) || {};
+    const seen = visibility(channel);
     const details = [TYPE_NAMES[channel.type]];
     if (channel.nsfw) details.push('+18');
-    if (days !== null) details.push(days > INACTIVE_DAYS ? `inactif depuis ${days} j` : `actif il y a ${days} j`);
+    details.push(seen.hidden ? `caché${seen.roles.length ? `, visible par ${seen.roles.join(', ')}` : ''}` : seen.readOnly ? 'lecture seule' : 'public');
+    if (days !== null) details.push(`dernier message il y a ${days} j`);
     else if (hasTopic(channel)) details.push('aucun message');
+    if (info.lastMonth !== undefined) details.push(`${info.lastMonth} messages et ${info.peopleLastMonth} membres actifs sur 30 j (échantillon)`);
+    if (info.connected) details.push(`${info.connected} en vocal maintenant`);
+    if (info.posts) details.push(`${info.posts} discussions ouvertes`);
+    if (info.photos) details.push('surtout des photos');
+    if (info.botTitles?.length) details.push(`messages du bot : ${info.botTitles.join(' / ')}`);
+    const protectedFor = analysis.protection.get(channel.id);
+    if (protectedFor?.length) details.push(`FONCTION : ${protectedFor.join(', ')}`);
     if (channel.topic) details.push(`description : ${channel.topic.replace(/\s+/g, ' ').slice(0, 70)}`);
     const access = withPermissions && !(channel.parentId && channel.permissionsLocked) ? describeOverwrites(channel, refs.roleRefs) : '';
     return `  ${refs.refOf.get(channel.id)} ${N.emojiOf(channel.name)} ${shown(channel.name)} (${details.join(', ')})${access ? ` [${access}]` : ''}`;
@@ -160,6 +263,9 @@ Réponds uniquement par un objet JSON :
  "permissions":[${withPermissions ? '{"sur":"c1 ou s1","role":"r1","autoriser":["ViewChannel"],"refuser":["SendMessages"],"raison":"courte"}' : ''}]}
 
 Règles :
+- Un salon marqué FONCTION a un rôle précis (rôles, demandes de MP, règlement, tickets, panneau du bot…). Il ne va JAMAIS dans les archives, même avec peu de messages : c'est normal qu'un tel salon soit calme. Garde-le dans une catégorie visible et logique.
+- N'archive que les salons sans fonction, vides ou inactifs depuis longtemps, les doublons et les tests. En cas de doute, n'archive pas.
+- Garde ensemble les salons cachés aux mêmes rôles ; ne mets pas un salon caché dans une catégorie publique ni l'inverse sans raison.
 - Place chaque salon une seule fois, dans l'ordre voulu, catégories dans l'ordre voulu. Ne supprime rien : les salons inutiles ou inactifs vont dans une catégorie « Archives » en bas.
 - Ne mélange jamais salons +18 et tout public dans une même catégorie.
 - "nom" : le vrai nom en français correct, avec accents et majuscule, 1 à 3 mots, sans émoji ni symbole. Corrige les fautes et les lettres illisibles (« Arriv?e » devient « Arrivée »).
@@ -181,17 +287,22 @@ const listOf = value => (Array.isArray(value) ? value : []);
 const cleanWords = value => String(value ?? '').replace(new RegExp(N.EMOJI.source, 'gu'), '').replace(/[^\p{L}\p{N}'’+&\s-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 const cleanEmoji = value => (String(value ?? '').match(N.EMOJI) || [''])[0];
 
-function organisation(guild, structure, refs, answer) {
+function organisation(guild, structure, refs, answer, analysis) {
   const changes = [];
   const channelByRef = ref => { const item = refs.byRef.get(String(ref)); return item && !isCategory(item) ? item : null; };
   const placed = new Set();
   const layout = [];
 
-  const take = list => {
+  const kept = [];
+  const take = (list, archive = false) => {
     const taken = [];
     for (const ref of listOf(list)) {
       const channel = channelByRef(ref);
-      if (channel && !placed.has(channel.id) && taken.length < 50) { placed.add(channel.id); taken.push(channel.id); }
+      if (!channel || placed.has(channel.id) || taken.length >= 50) continue;
+      // Garde-fou : un salon qui a une fonction n'est jamais archivé, quoi que propose l'IA
+      if (archive && analysis.protection.get(channel.id)?.length) { kept.push(channel.id); continue; }
+      placed.add(channel.id);
+      taken.push(channel.id);
     }
     return taken;
   };
@@ -200,12 +311,13 @@ function organisation(guild, structure, refs, answer) {
   for (const entry of listOf(answer.categories)) {
     const existing = refs.byRef.get(String(entry?.id));
     const suggestion = { words: cleanWords(entry?.nom), emoji: cleanEmoji(entry?.emoji) };
+    const archive = ARCHIVE_WORDS.test(`${suggestion.words} ${existing ? N.wordsOf(existing.name) : ''}`);
     if (existing && isCategory(existing)) {
       if (seen.has(existing.id)) continue;
       seen.add(existing.id);
-      layout.push({ key: existing.id, name: existing.name, channels: take(entry.salons), suggestion });
+      layout.push({ key: existing.id, name: existing.name, channels: take(entry.salons, archive), suggestion });
     } else {
-      const channels = take(entry?.salons);
+      const channels = take(entry?.salons, archive);
       if (!suggestion.words || !channels.length) continue;
       const key = `new:${layout.length}`;
       layout.push({ key, name: suggestion.words, channels, isNew: true, suggestion });
@@ -227,7 +339,8 @@ function organisation(guild, structure, refs, answer) {
       if ((channel.parentId || null) !== group.key) {
         changes.push({
           id: `move:${id}`, kind: 'move', target: id, name: channel.name, from: channel.parent?.name || null, to: group.name,
-          toKey: group.key, needsNew: Boolean(group.isNew), nsfw: Boolean(channel.nsfw), group: group.key || 'none', idle: idleDays(channel)
+          toKey: group.key, needsNew: Boolean(group.isNew), nsfw: Boolean(channel.nsfw), group: group.key || 'none', idle: idleDays(channel),
+          functions: analysis.protection.get(id) || []
         });
       }
     }
@@ -236,7 +349,7 @@ function organisation(guild, structure, refs, answer) {
   const currentOrder = [structure.categories.map(c => c.id), ...[null, ...structure.categories.map(c => c.id)].map(key => structure.channels.filter(c => (c.parentId || null) === key).map(c => c.id))];
   const plannedOrder = [layout.filter(g => g.key && !g.isNew).map(g => g.key), ...layout.map(g => g.channels)];
   if (JSON.stringify(currentOrder.filter(l => l.length)) !== JSON.stringify(plannedOrder.filter(l => l.length))) changes.push({ id: 'order', kind: 'order' });
-  return { changes, layout };
+  return { changes, layout, kept };
 }
 
 /** Propose plusieurs styles de noms, dont celui du serveur, réparé. */
@@ -323,14 +436,17 @@ function permissionChanges(guild, structure, refs, answer) {
 }
 
 /** Constats calculés sans IA, ajoutés à son analyse. */
-function localFindings(structure) {
+function localFindings(structure, analysis, kept) {
   const findings = [];
   const broken = [...structure.categories, ...structure.channels].filter(c => N.hasUnreadable(c.name)).length;
   if (broken) findings.push(`${broken} nom${broken > 1 ? 's' : ''} contien${broken > 1 ? 'nent' : 't'} des lettres qui ne s'affichent sur aucun appareil (souvent é, è ou à en lettres stylisées). Le style « réparé » les corrige.`);
   const loose = structure.channels.filter(c => !c.parentId).length;
   if (loose) findings.push(`${loose} salon${loose > 1 ? 's sont' : ' est'} hors catégorie.`);
-  const idle = structure.channels.filter(c => (idleDays(c) ?? 0) > INACTIVE_DAYS).length;
-  if (idle) findings.push(`${idle} salon${idle > 1 ? 's' : ''} sans message depuis plus de ${INACTIVE_DAYS} jours.`);
+  const idle = structure.channels.filter(c => (idleDays(c) ?? 0) > INACTIVE_DAYS && !analysis.protection.get(c.id)?.length).length;
+  if (idle) findings.push(`${idle} salon${idle > 1 ? 's' : ''} sans fonction particulière ni message depuis plus de ${INACTIVE_DAYS} jours.`);
+  const useful = [...analysis.protection.values()].filter(reasons => reasons.length).length;
+  if (useful) findings.push(`${useful} salon${useful > 1 ? 's ont' : ' a'} une fonction (rôles, demandes, tickets, panneaux du bot…) : ${useful > 1 ? 'ils ne seront' : 'il ne sera'} jamais archivé${useful > 1 ? 's' : ''}.`);
+  if (kept.length) findings.push(`L'IA voulait archiver ${kept.map(id => `« ${structure.channels.find(c => c.id === id)?.name} »`).join(', ')} : ${kept.length > 1 ? 'ils restent' : 'il reste'} en place, car ${kept.length > 1 ? 'ils ont' : 'il a'} une fonction.`);
   return findings;
 }
 
@@ -367,13 +483,16 @@ async function buildPlan(guild, userId, { instructions = '', provider = 'auto', 
     .concat(guild.roles.everyone).filter((r, i, list) => list.indexOf(r) === i)
     .forEach((r, i) => { refs.roles.set(`r${i + 1}`, r); refs.roleRefs.set(r.id, `r${i + 1}`); });
 
-  const prompt = buildPrompt(guild, structure, refs, String(instructions).slice(0, 1500), withPermissions);
+  const features = botFeatures(guild);
+  const info = await inspectAll(structure.channels);
+  const analysis = { info, protection: new Map(structure.channels.map(c => [c.id, protectionOf(c, features, info.get(c.id) || {})])) };
+  const prompt = buildPrompt(guild, structure, refs, String(instructions).slice(0, 1500), withPermissions, analysis);
   const { data, provider: used } = await generateAiJson({
     guildId: guild.id, provider: ['groq', 'gemini'].includes(provider) ? provider : 'auto',
     systemPrompt: prompt.system, userPrompt: prompt.user, maxTokens: 9000, timeoutMs: 180000, deep: true
   });
   const answer = data || {};
-  const { changes, layout } = organisation(guild, structure, refs, answer);
+  const { changes, layout, kept } = organisation(guild, structure, refs, answer, analysis);
   const styles = nameStyles(structure, layout, answer, refs);
   const allChanges = [...changes, ...topics(structure, answer, refs), ...(withPermissions ? permissionChanges(guild, structure, refs, answer) : [])];
 
@@ -383,12 +502,12 @@ async function buildPlan(guild, userId, { instructions = '', provider = 'auto', 
 
   const show = id => {
     const c = guild.channels.cache.get(id);
-    return { id, name: c.name, type: TYPE_NAMES[c.type], nsfw: Boolean(c.nsfw), broken: N.hasUnreadable(c.name), parentId: c.parentId || null };
+    return { id, name: c.name, type: TYPE_NAMES[c.type], nsfw: Boolean(c.nsfw), broken: N.hasUnreadable(c.name), parentId: c.parentId || null, functions: analysis.protection.get(id) || [] };
   };
   return {
     planId: plan.id,
     provider: used,
-    findings: [...localFindings(structure), ...listOf(answer.analyse).map(t => String(t).slice(0, 300)).slice(0, 6)],
+    findings: [...localFindings(structure, analysis, kept), ...listOf(answer.analyse).map(t => String(t).slice(0, 300)).slice(0, 6)],
     lockedCount: structure.lockedCount,
     changes: allChanges.map(({ targets, wanted, ...visible }) => visible),
     styles,

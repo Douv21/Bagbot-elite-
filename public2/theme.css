@@ -405,6 +405,8 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .reorg-category li i { color: var(--text-faint); font-size: 0.8rem; width: 14px; flex: none; }
 .reorg-empty { color: var(--text-faint) !important; font-style: italic; }
 .reorg-badge { font-size: 0.68rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(255, 180, 84, 0.15); color: #ffb454; flex: none; }
+.reorg-badge.useful { background: rgba(76, 208, 125, 0.15); color: #7fe0a3; margin-left: auto; }
+.reorg-badge.useful + .reorg-badge.adult { margin-left: 0; }
 .reorg-badge.adult { background: rgba(255, 92, 154, 0.15); color: #ff8ab6; margin-left: auto; }
 .reorg-toggle { display: flex; gap: 6px; }
 .reorg-toggle button { border: 1px solid var(--border-color); background: none; color: var(--text-color); border-radius: 999px; padding: 6px 12px; font-size: 0.86rem; cursor: pointer; }

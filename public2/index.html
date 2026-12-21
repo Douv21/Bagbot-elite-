@@ -12,7 +12,7 @@
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.3.0">
+  <link rel="stylesheet" href="theme.css?v=1.4.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -286,7 +286,7 @@
           <!-- Tab: Réorganisation IA -->
           <div id="tab-reorg" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Réorganiser avec l'IA</h2>
-            <p class="reorg-intro">L'IA étudie vos catégories, salons, rôles et leur activité (jamais les messages), les compare aux habitudes des grands serveurs qui marchent, puis vous fait des propositions. Vous gardez seulement ce qui vous plaît. Rien n'est supprimé et tout s'annule en un clic.</p>
+            <p class="reorg-intro">L'IA étudie vos catégories, salons, rôles, permissions, la fonction de chaque salon et son activité récente, les compare aux habitudes des grands serveurs qui marchent, puis vous fait des propositions. Elle ne reçoit que des chiffres et les titres des messages du bot, jamais ce qu'écrivent les membres. Un salon utile (rôles, demandes, tickets…) n'est jamais archivé. Vous gardez seulement ce qui vous plaît. Rien n'est supprimé et tout s'annule en un clic.</p>
 
             <form id="reorg-form" class="card reorg-ask">
               <div class="form-group">
@@ -4204,7 +4204,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="ui-core.js?v=1.0.1"></script>
   <script src="script.js?v=10.0.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
-  <script src="reorg.js?v=2.0.0"></script>
+  <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>

@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const children = items.map(m => {
         const box = checkbox([m.id], () => head.sync());
         boxes.push(box);
-        const detail = [m.from ? `vient de « ${m.from} »` : 'était hors catégorie', (m.idle ?? 0) > 60 ? `sans message depuis ${m.idle} j` : '', m.nsfw ? 'reste +18' : ''].filter(Boolean).join(' · ');
+        const detail = [m.from ? `vient de « ${m.from} »` : 'était hors catégorie', m.functions?.length ? `fonction : ${m.functions.join(', ')}` : (m.idle ?? 0) > 60 ? `sans message depuis ${m.idle} j` : '', m.nsfw ? 'reste +18' : ''].filter(Boolean).join(' · ');
         return line(box, finalName(m.target), detail);
       });
       bundle.append(line(head, title, idle ? `${plural(idle, 'salon inactif', 'salons inactifs')}` : items.slice(0, 3).map(m => finalName(m.target)).join(', ') + (items.length > 3 ? '…' : '')), details('Voir les salons', children));
@@ -348,6 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const li = el('li', tree === 'after' && name !== channel.name ? 'changed' : '', name);
         li.prepend(el('i', `fa-solid ${['vocal', 'conférence'].includes(channel.type) ? 'fa-volume-high' : channel.type === 'forum' ? 'fa-comments' : 'fa-hashtag'}`));
         if (tree === 'before' && channel.broken) li.append(el('span', 'reorg-broken', '⚠ illisible'));
+        if (channel.functions?.length) { const tag = el('span', 'reorg-badge useful', 'utile'); tag.title = channel.functions.join(', '); li.append(tag); }
         if (channel.nsfw) li.append(el('span', 'reorg-badge adult', '+18'));
         ul.append(li);
       }
