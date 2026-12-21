@@ -891,6 +891,7 @@ app.post('/api/config/permissions', (req, res) => {
       admin_cmds_roles || [],
       modo_cmds_roles || []
     );
+    require('./utils/dashboardAuth').clearPermissionCache();
 
     res.json({ success: true });
   } catch (error) {
@@ -4086,6 +4087,26 @@ app.post('/api/ai/chat', async (req, res) => {
     console.error('Erreur /api/ai/chat:', error);
     res.status(500).json({ error: error.message });
   }
+});
+
+// Accès au dashboard pour des rôles ou des membres précis
+const SNOWFLAKE_LIST = value => [...new Set((Array.isArray(value) ? value : []).map(String).filter(id => /^\d{15,21}$/.test(id)))].slice(0, 100);
+app.get('/api/access', async (req, res) => {
+  const { getPermissionsConfig } = require('./database/db');
+  const { parseIds, getAccess } = require('./utils/dashboardAuth');
+  const guildId = getReqGuildId(req);
+  const config = getPermissionsConfig(guildId);
+  const access = await getAccess(req.session.user.id, guildId);
+  res.json({ roles: parseIds(config.dashboard_roles), users: parseIds(config.dashboard_users), canEdit: Boolean(access?.native) });
+});
+app.post('/api/access', (req, res) => {
+  const { db, getPermissionsConfig } = require('./database/db');
+  const guildId = getReqGuildId(req);
+  getPermissionsConfig(guildId);
+  db.prepare('UPDATE permissions_config SET dashboard_roles = ?, dashboard_users = ? WHERE guild_id = ?')
+    .run(JSON.stringify(SNOWFLAKE_LIST(req.body.roles)), JSON.stringify(SNOWFLAKE_LIST(req.body.users)), guildId);
+  require('./utils/dashboardAuth').clearPermissionCache();
+  res.json({ success: true });
 });
 
 // Réorganisation du serveur : le bot vérifie lui-même que la personne est administratrice

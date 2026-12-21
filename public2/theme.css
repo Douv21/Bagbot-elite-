@@ -406,3 +406,21 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
   .reorg-actions .btn { flex: 1 1 100%; }
   .reorg-backups li { flex-direction: column; align-items: stretch; }
 }
+
+/* ── Accès au dashboard ───────────────────────────────────────────────────── */
+.access-block { margin-bottom: 26px; }
+.access-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.access-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px; background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent); font-size: 0.9rem; animation: rise 0.25s var(--ease); }
+.access-chip button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.access-chip button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.access-empty { color: var(--text-faint); font-size: 0.9rem; }
+.access-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-inset); color: var(--text-faint); max-width: 480px; }
+.access-search:focus-within { border-color: var(--primary-color); box-shadow: 0 0 0 3px var(--primary-soft); }
+.access-search input { flex: 1; min-width: 0; height: 44px; border: 0 !important; background: none !important; color: var(--text-color); font: inherit; outline: 0; box-shadow: none !important; }
+.access-results { max-width: 480px; margin-top: 6px; }
+.access-results button { display: flex; flex-direction: column; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-color); text-align: left; cursor: pointer; }
+.access-results button:hover { background: var(--bg-card-soft); }
+.access-results small { color: var(--text-muted); }
+.access-note { color: #ffb454; margin-bottom: 18px; }
+@media (max-width: 640px) { .access-search input { font-size: 16px; } }
+.access-search input:focus, .access-search input:focus-visible { outline: 0 !important; border: 0 !important; }

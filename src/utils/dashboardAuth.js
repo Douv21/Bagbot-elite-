@@ -42,30 +42,43 @@ function consumeLoginLink(token) {
 }
 
 // ─── Droits ─────────────────────────────────────────────────────────────────
-const permissionCache = new Map();
+try { db.prepare("ALTER TABLE permissions_config ADD COLUMN dashboard_users TEXT DEFAULT '[]'").run(); } catch (_) { /* déjà là */ }
 
-/** true / false, ou null si le bot ne répond pas. */
-async function canManageGuild(userId, guildId) {
+const permissionCache = new Map();
+const clearPermissionCache = () => permissionCache.clear();
+const parseIds = value => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list.map(String) : []; } catch (_) { return []; } };
+
+/** { native, delegated } ou null si le bot ne répond pas. */
+async function getAccess(userId, guildId) {
   const key = `${userId}:${guildId}`;
   const cached = permissionCache.get(key);
-  if (cached && cached.until > Date.now()) return cached.allowed;
+  if (cached && cached.until > Date.now()) return cached.access;
 
   const res = await fetch(botApi(`/guilds/${guildId}/member-permissions/${userId}`), { signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!res) return null;
-  if (res.status === 404) return false;
+  if (res.status === 404) return { native: false, delegated: false };
   if (!res.ok) return null;
   const perms = await res.json().catch(() => null);
   if (!perms) return null;
 
-  let allowed = Boolean(perms.isOwner || perms.hasAdministrator || perms.hasManageGuild);
-  if (!allowed && perms.found) {
-    let dashboardRoles = [];
-    try { dashboardRoles = JSON.parse(getPermissionsConfig(guildId).dashboard_roles || '[]'); } catch (_) {}
-    allowed = Array.isArray(dashboardRoles) && (perms.roleIds || []).some(id => dashboardRoles.includes(id));
+  // Propriétaire, Administrateur ou Gérer le serveur : accès complet
+  const native = Boolean(perms.isOwner || perms.hasAdministrator || perms.hasManageGuild);
+  let delegated = false;
+  if (!native && perms.found) {
+    const config = getPermissionsConfig(guildId);
+    const roles = parseIds(config.dashboard_roles);
+    delegated = parseIds(config.dashboard_users).includes(String(userId)) || (perms.roleIds || []).some(id => roles.includes(id));
   }
+  const access = { native, delegated };
   if (permissionCache.size > 2000) permissionCache.clear();
-  permissionCache.set(key, { allowed, until: Date.now() + PERMISSION_CACHE_MS });
-  return allowed;
+  permissionCache.set(key, { access, until: Date.now() + PERMISSION_CACHE_MS });
+  return access;
+}
+
+/** true / false, ou null si le bot ne répond pas. */
+async function canManageGuild(userId, guildId) {
+  const access = await getAccess(userId, guildId);
+  return access && (access.native || access.delegated);
 }
 
 const PUBLIC_API = [
@@ -74,6 +87,8 @@ const PUBLIC_API = [
 ];
 const LOGIN_ONLY_API = [/^\/guilds$/, /^\/selected-guild$/, /^\/server-tags$/, /^\/bot\/server-tags$/];
 // Réglages communs à tous les serveurs : réservables au propriétaire du bot via DASHBOARD_OWNER_IDS
+// Qui a accès au dashboard et aux commandes : jamais modifiable par un accès délégué
+const NATIVE_ONLY_API = [/^\/access$/, /^\/config\/permissions$/];
 const BOT_WIDE_API = [/^\/config\/ai\/keys\//, /^\/bot\/global-avatar$/];
 const GUILD_IN_PATH = /^\/(?:bot\/(?:custom-commands|word-reactions|server-bot-profile)|shop-items)(?:\/settings)?\/(\d{15,21})(?:\/|$)/;
 
@@ -100,9 +115,12 @@ async function requireDashboardAccess(req, res, next) {
 
     for (const guildId of new Set(requested)) {
       if (typeof guildId !== 'string' || !SNOWFLAKE.test(guildId)) return res.status(400).json({ error: 'Serveur invalide.' });
-      const allowed = await canManageGuild(user.id, guildId);
-      if (allowed === null) return res.status(503).json({ error: 'Le bot ne répond pas, réessayez dans un instant.' });
-      if (!allowed) return res.status(403).json({ error: 'Vous n\'avez pas le droit de configurer ce serveur.' });
+      const access = await getAccess(user.id, guildId);
+      if (access === null) return res.status(503).json({ error: 'Le bot ne répond pas, réessayez dans un instant.' });
+      if (!access.native && !access.delegated) return res.status(403).json({ error: 'Vous n\'avez pas le droit de configurer ce serveur.' });
+      if (!access.native && req.method !== 'GET' && matches(NATIVE_ONLY_API, path)) {
+        return res.status(403).json({ error: 'Seuls le propriétaire et les administrateurs peuvent changer les accès.' });
+      }
     }
 
     const owners = ownerIds();
@@ -129,4 +147,4 @@ function maskAiKey(key) {
   return { ...key, api_key: value.length > 12 ? `${value.slice(0, 4)}…${value.slice(-4)}` : '••••' };
 }
 
-module.exports = { createLoginLink, consumeLoginLink, canManageGuild, requireDashboardAccess, filterManageableGuilds, maskAiKey };
+module.exports = { createLoginLink, consumeLoginLink, canManageGuild, getAccess, clearPermissionCache, parseIds, requireDashboardAccess, filterManageableGuilds, maskAiKey };

@@ -12,7 +12,7 @@
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.1.0">
+  <link rel="stylesheet" href="theme.css?v=1.2.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -114,6 +114,7 @@
               <button type="button" class="tab-btn" data-tab="tab-automod" data-desc="Anti-spam, liens et mots interdits" data-keywords="spam badwords"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>Auto-modération</span></button>
               <button type="button" class="tab-btn" data-tab="tab-quarantine" data-desc="Isoler les nouveaux comptes suspects" data-keywords="raid"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Quarantaine</span></button>
               <button type="button" class="tab-btn" data-tab="tab-tickets" data-desc="Support, options et contrôle +18" data-keywords="support age majorité"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span>Tickets et vérification d&#x27;âge</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-access" data-desc="Ouvrir le dashboard à des rôles ou des membres" data-keywords="accès acces dashboard permissions membres rôles staff modérateur autoriser"><i class="fa-solid fa-user-lock" aria-hidden="true"></i><span>Accès au dashboard</span></button>
               <button type="button" class="tab-btn" data-tab="tab-cmd-permissions" data-desc="Qui peut utiliser quelle commande" data-keywords="permissions rôles dashboard"><i class="fa-solid fa-key" aria-hidden="true"></i><span>Commandes et accès</span></button>
               <button type="button" class="tab-btn" data-tab="tab-logs" data-desc="Choisir où écrire chaque type de log" data-keywords="logs"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Journal d&#x27;activité</span></button>
               <button type="button" class="tab-btn" data-tab="tab-invites" data-desc="Qui a invité qui" data-keywords="invitation"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i><span>Suivi des invitations</span></button>
@@ -212,6 +213,7 @@
                 <li><button type="button" data-open-tab="tab-automod"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span><b>Auto-modération</b><small>Anti-spam, liens et mots interdits</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-quarantine"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><b>Quarantaine</b><small>Isoler les nouveaux comptes suspects</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-tickets"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span><b>Tickets et vérification d&#x27;âge</b><small>Support, options et contrôle +18</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-access"><i class="fa-solid fa-user-lock" aria-hidden="true"></i><span><b>Accès au dashboard</b><small>Ouvrir le dashboard à des rôles ou des membres</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-cmd-permissions"><i class="fa-solid fa-key" aria-hidden="true"></i><span><b>Commandes et accès</b><small>Qui peut utiliser quelle commande</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-logs"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span><b>Journal d&#x27;activité</b><small>Choisir où écrire chaque type de log</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-invites"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i><span><b>Suivi des invitations</b><small>Qui a invité qui</small></span></button></li>
@@ -257,6 +259,29 @@
         <div id="config-forms" class="view-config" style="display: none;">
           <p id="tab-context" class="tab-context"></p>
 
+
+
+          <!-- Tab: Accès au dashboard -->
+          <div id="tab-access" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-user-lock"></i> Accès au dashboard</h2>
+            <p class="reorg-intro">Le propriétaire et les membres qui ont la permission « Administrateur » ou « Gérer le serveur » y ont toujours accès. Ajoutez ici d'autres rôles ou des membres précis. Ils pourront régler le bot, mais pas modifier cette page ni réorganiser le serveur.</p>
+            <form id="form-dashboard-access" class="card">
+              <p id="access-readonly" class="access-note" hidden><i class="fa-solid fa-lock"></i> Seuls le propriétaire et les administrateurs peuvent modifier les accès.</p>
+              <div class="access-block">
+                <h3><i class="fa-solid fa-user-tag"></i> Rôles autorisés</h3>
+                <div class="access-chips" id="access-roles-chips"></div>
+                <label class="access-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="access-roles-search" placeholder="Ajouter un rôle…" autocomplete="off"></label>
+                <div class="access-results" id="access-roles-results"></div>
+              </div>
+              <div class="access-block">
+                <h3><i class="fa-solid fa-user"></i> Membres autorisés</h3>
+                <div class="access-chips" id="access-users-chips"></div>
+                <label class="access-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="access-users-search" placeholder="Chercher un membre par son pseudo…" autocomplete="off"></label>
+                <div class="access-results" id="access-users-results"></div>
+              </div>
+              <button type="submit" class="btn btn-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les accès</button>
+            </form>
+          </div>
 
           <!-- Tab: Réorganisation IA -->
           <div id="tab-reorg" class="tab-content">
@@ -4205,6 +4230,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="script.js?v=10.0.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=1.0.0"></script>
+  <script src="access.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>
