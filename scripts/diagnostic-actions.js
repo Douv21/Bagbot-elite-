@@ -31,6 +31,9 @@ for (const [guild, list] of Object.entries(byGuild)) {
     return !/^https?:\/\//.test(u);
   });
   if (broken.length) console.log(`  ⚠ ${broken.length} GIF introuvables :`, broken.slice(0, 5).map(g => `#${g.id} ${g.action_name} ${g.gif_url}`).join(' | '));
+  const { isDirectImage } = require('../src/utils/gifResolver');
+  const pages = list.filter(g => /^https?:\/\//.test(g.gif_url || '') && !isDirectImage(g.gif_url));
+  if (pages.length) console.log(`  ℹ ${pages.length} liens de page (Tenor/Giphy…), convertis à l'envoi :`, pages.slice(0, 3).map(g => g.gif_url).join(' | '));
 }
 
 const keys = getAiKeys(null, 'text').filter(k => k.is_active === 1);

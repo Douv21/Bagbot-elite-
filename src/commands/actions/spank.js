@@ -80,13 +80,15 @@ module.exports = {
       } catch (e) {}
     }
 
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('spank');
+
     if (gifs && gifs.length > 0) {
       const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
       if (rawUrl && rawUrl.startsWith('/')) {
         const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
         embed.setImage(`${baseUrl}${rawUrl}`);
       } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-        embed.setImage(rawUrl);
+        embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(rawUrl));
       }
     }
 

@@ -1,0 +1,55 @@
+/**
+ * GIF des actions :
+ *  - transforme les liens de page (Tenor, Giphy, Imgur .gifv) en lien direct que Discord sait afficher dans un embed ;
+ *  - fournit des GIF par défaut (nekos.best, sans clé) pour les actions tout public sans GIF configuré.
+ * Aucune source automatique pour les actions +18 : celles-ci n'affichent que les GIF ajoutés dans le dashboard.
+ */
+const cache = new Map();
+
+const NEKOS = {
+  calin: 'hug', embrasser: 'kiss', patpat: 'pat', gifle: 'slap', chatouiller: 'tickle', mordre: 'bite',
+  danser: 'dance', dormir: 'sleep', caresser: 'cuddle', reconforter: 'cuddle', flirter: 'wink', seduire: 'blowkiss',
+  rose: 'blowkiss', reveiller: 'poke', cuisiner: 'feed', lit: 'lappillow', attrape: 'carry', batailleoreiller: 'bonk',
+  vin: 'sip', oups: 'facepalm'
+};
+
+const isDirectImage = url => /\.(gif|png|jpe?g|webp)(\?|$)/i.test(url) || /^https:\/\/(media\d*|i)\.giphy\.com\//.test(url) || /^https:\/\/media\d*\.tenor\.com\//.test(url);
+
+async function resolveGifUrl(url) {
+  const u = String(url || '').trim();
+  if (!/^https?:\/\//.test(u)) return u;
+  if (cache.has(u)) return cache.get(u);
+  let out = u;
+  try {
+    const giphy = u.match(/^https?:\/\/(?:www\.)?giphy\.com\/(?:gifs|embed)\/(?:[\w-]*-)?([A-Za-z0-9]{6,})\/?(?:\?.*)?$/);
+    const imgur = u.match(/^(https?:\/\/i\.imgur\.com\/\w+)\.gifv$/i);
+    if (giphy) out = `https://media.giphy.com/media/${giphy[1]}/giphy.gif`;
+    else if (imgur) out = `${imgur[1]}.gif`;
+    else if (/^https?:\/\/(?:www\.)?tenor\.com\//.test(u) && !isDirectImage(u)) {
+      const res = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Bagbot)' }, signal: AbortSignal.timeout(4000) });
+      if (res.ok) {
+        const html = await res.text();
+        const m = html.match(/https:\/\/media\d*\.tenor\.com\/[^"'\s]+?\.gif/);
+        if (m) out = m[0].replace(/\\u002F/g, '/');
+      }
+    }
+  } catch (_) { /* on garde le lien d'origine */ }
+  cache.set(u, out);
+  return out;
+}
+
+/** GIF par défaut d'une action tout public, sous la même forme que la table action_gifs. */
+async function fallbackGifs(actionName) {
+  const endpoint = NEKOS[actionName];
+  if (!endpoint) return [];
+  try {
+    const res = await fetch(`https://nekos.best/api/v2/${endpoint}?amount=5`, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results || []).filter(r => r.url).map(r => ({ gif_url: r.url }));
+  } catch (_) {
+    return [];
+  }
+}
+
+module.exports = { resolveGifUrl, fallbackGifs, isDirectImage, NEKOS };

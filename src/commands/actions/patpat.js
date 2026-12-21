@@ -71,6 +71,8 @@ module.exports = {
       } catch (e) {}
     }
 
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('patpat');
+
     const usable = (gifs || []).map(g => g.gif_url).filter(Boolean);
     const randomGif = usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;
     if (randomGif) {
@@ -82,7 +84,7 @@ module.exports = {
           embed.setImage(`attachment://${filename}`);
         }
       } else if (randomGif.startsWith('http://') || randomGif.startsWith('https://')) {
-        embed.setImage(randomGif);
+        embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(randomGif));
       }
     }
 

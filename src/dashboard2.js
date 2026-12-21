@@ -1549,14 +1549,24 @@ app.get('/api/config/action-gifs', (req, res) => {
 });
 
 // 12. Ajouter un GIF d'action
-app.post('/api/config/action-gifs/add', (req, res) => {
+app.post('/api/config/action-gifs/add', async (req, res) => {
   try {
     const guildId = getReqGuildId(req);
     if (!guildId) return res.status(400).json({ error: 'No guild selected' });
 
-    const { action_name, gif_url } = req.body || {};
+    const { action_name } = req.body || {};
+    let gif_url = String(req.body?.gif_url || '').trim();
     if (!action_name || !gif_url) {
       return res.status(400).json({ error: 'Nom de l\'action et URL du GIF requis' });
+    }
+
+    // Lien de page Tenor / Giphy / Imgur → lien direct affichable par Discord
+    const { resolveGifUrl, isDirectImage } = require('./utils/gifResolver');
+    if (/^https?:\/\//.test(gif_url)) {
+      gif_url = await resolveGifUrl(gif_url);
+      if (!isDirectImage(gif_url)) {
+        return res.status(400).json({ error: 'Ce lien ne mène pas directement à un GIF. Sur Tenor ou Giphy, faites clic droit sur le GIF puis « Copier l\'adresse de l\'image », ou téléversez le fichier.' });
+      }
     }
 
     addActionGif(guildId, action_name, gif_url);

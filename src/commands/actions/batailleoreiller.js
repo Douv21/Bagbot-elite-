@@ -129,6 +129,8 @@ module.exports = {
       }
     }
 
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('batailleoreiller');
+
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
       if (randomGif.startsWith('/uploads/')) {
@@ -140,7 +142,7 @@ module.exports = {
           embed.setImage(`attachment://${filename}`);
         }
       } else if (randomGif.startsWith('http://') || randomGif.startsWith('https://')) {
-        embed.setImage(randomGif);
+        embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(randomGif));
       }
     }
 
