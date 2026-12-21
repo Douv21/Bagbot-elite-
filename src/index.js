@@ -220,6 +220,21 @@ client.once('ready', async () => {
   const { initInviteCache } = require('./utils/inviteTracker');
   initInviteCache(client).catch(console.error);
 
+  // Nom affiché en MP : c'est le nom du compte du bot (les noms personnalisés par serveur ne valent que sur leur serveur).
+  // BOT_NAME dans .env force ce nom au démarrage s'il est différent (Discord limite à 2 changements par heure).
+  try {
+    const app = await client.application.fetch().catch(() => null);
+    console.log(`[BOT PROFILE] Compte : « ${client.user.username} » · Application : « ${app?.name || '?'} »`);
+    const wanted = (process.env.BOT_NAME || '').trim();
+    if (wanted && client.user.username !== wanted) {
+      await client.user.setUsername(wanted)
+        .then(() => console.log(`[BOT PROFILE] Nom du compte remis à « ${wanted} »`))
+        .catch(err => console.error('[BOT PROFILE] Changement de nom refusé par Discord :', err.message));
+    }
+  } catch (nameErr) {
+    console.error('[BOT PROFILE] Vérification du nom :', nameErr.message);
+  }
+
   // Synchronisation des profils du bot par serveur (restauration logo Portail Développeur sur serveurs non configurés)
   try {
     const { db } = require('./database/db');
