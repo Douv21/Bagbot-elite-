@@ -15,6 +15,14 @@ async function resolveTarget(interaction) {
 
   const userId = interaction.user.id;
 
+  // MP ou groupe entre membres : participants notés à la réception de la commande
+  const recipients = interaction.client?.dmRecipients?.get(interaction.id);
+  if (recipients) {
+    const otherId = recipients.find(id => id !== userId);
+    const other = otherId && await interaction.client.users.fetch(otherId).catch(() => null);
+    if (other && !other.bot) return other;
+  }
+
   // In DM context: find the other person in the DM channel automatically
   if (!interaction.guild && interaction.channel) {
     try {

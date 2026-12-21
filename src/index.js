@@ -42,6 +42,11 @@ for (const folder of commandFolders) {
     const command = require(filePath);
     if ('data' in command && 'execute' in command) {
       command.category = folder;
+      // Actions utilisables partout : serveur, MP avec le bot, et MP ou groupes entre membres
+      // (pour ce dernier cas, le bot doit aussi être installable sur les comptes, voir le portail Discord).
+      if (folder === 'actions' && typeof command.data.setContexts === 'function') {
+        command.data.setContexts([0, 1, 2]).setIntegrationTypes([0, 1]);
+      }
       client.commands.set(command.data.name, command);
       commandsJSON.push(command.data.toJSON());
     } else {
@@ -189,6 +194,14 @@ for (const file of eventFiles) {
 }
 
 // Initialiser le cache des invitations et enregistrer les commandes Slash au démarrage
+// En MP entre membres, discord.js ne garde pas les participants de la conversation : on les note au passage.
+client.dmRecipients = new Map();
+client.on('raw', packet => {
+  if (packet.t !== 'INTERACTION_CREATE' || !Array.isArray(packet.d?.channel?.recipients)) return;
+  client.dmRecipients.set(packet.d.id, packet.d.channel.recipients.map(user => user.id));
+  if (client.dmRecipients.size > 500) client.dmRecipients.delete(client.dmRecipients.keys().next().value);
+});
+
 client.once('ready', async () => {
   console.log(`[BOT] Connecté en tant que ${client.user.tag} (ID: ${client.user.id})`);
 
@@ -1431,6 +1444,25 @@ client.on('interactionCreate', async interaction => {
   if (!command) {
     console.error(`Aucune commande correspondant à ${interaction.commandName} n'a été trouvée.`);
     return;
+  }
+
+  // Commande d'un compte qui a installé le bot, lancée sur un serveur où le bot n'est pas : ses règles n'y existent pas
+  if (interaction.guildId && !interaction.guild) {
+    return interaction.reply({ content: '❌ Le bot n\'est pas sur ce serveur : utilisez ses commandes sur ses serveurs ou en message privé.', ephemeral: true });
+  }
+
+  // Actions +18 en message privé : les deux personnes doivent être des adultes vérifiés sur un serveur commun
+  if (!interaction.guildId && command.category === 'actions' && require('./utils/aiActionHelper').isActionNsfw(interaction.commandName)) {
+    const { resolveTarget } = require('./utils/actionRunner');
+    const { findSharedMembers, areAdultsOn } = require('./utils/phraseEngine');
+    const target = await resolveTarget(interaction).catch(() => interaction.user);
+    const shared = await findSharedMembers(interaction.user, target);
+    if (!shared || !areAdultsOn(shared)) {
+      return interaction.reply({
+        content: '🔞 En message privé, les actions +18 sont réservées aux membres vérifiés majeurs d\'un serveur du bot. Vous devez l\'être tous les deux, et partager ce serveur.',
+        ephemeral: true
+      });
+    }
   }
 
   const guildId = interaction.guildId;

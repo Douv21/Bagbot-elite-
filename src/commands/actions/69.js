@@ -168,7 +168,8 @@ module.exports = {
       });
     }
 
-    if (!guildId && target && target.id !== userId) {
+    // Dans une conversation entre membres, la cible voit déjà l'action : pas de MP en plus
+    if (!guildId && interaction.context !== 2 && target && target.id !== userId) {
       try {
         await target.send({
           content: `🔔 **<@${userId}>** vous a fait une action en MP !`,

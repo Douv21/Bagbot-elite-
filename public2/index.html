@@ -8,11 +8,11 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=Noto+Sans+Math&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.2.0">
+  <link rel="stylesheet" href="theme.css?v=1.3.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -286,67 +286,42 @@
           <!-- Tab: Réorganisation IA -->
           <div id="tab-reorg" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Réorganiser avec l'IA</h2>
-            <p class="reorg-intro">L'IA lit les noms de vos catégories, salons et rôles (jamais les messages) et propose un plan. Vous choisissez ce que vous gardez. Rien n'est supprimé, et la structure est sauvegardée avant chaque changement. Réservé au propriétaire et aux administrateurs.</p>
+            <p class="reorg-intro">L'IA étudie vos catégories, salons, rôles et leur activité (jamais les messages), les compare aux habitudes des grands serveurs qui marchent, puis vous fait des propositions. Vous gardez seulement ce qui vous plaît. Rien n'est supprimé et tout s'annule en un clic.</p>
 
             <form id="reorg-form" class="card reorg-ask">
               <div class="form-group">
-                <label for="reorg-instructions">Ce que vous voulez</label>
-                <textarea id="reorg-instructions" rows="3" maxlength="1500" placeholder="Ex : regroupe les salons +18 à part, mets les vocaux en bas, archive ce qui ne sert plus."></textarea>
+                <label for="reorg-instructions">Votre demande (facultatif)</label>
+                <textarea id="reorg-instructions" rows="2" maxlength="1500" placeholder="Ex : je veux un serveur plus simple, les salons +18 à part, et des noms plus jolis."></textarea>
                 <div class="reorg-ideas" aria-label="Idées">
-                  <button type="button" data-idea="Rends le serveur plus clair : catégories logiques et noms cohérents.">Plus clair</button>
+                  <button type="button" data-idea="Rends le serveur plus simple : moins de catégories, des noms clairs et jolis.">Plus simple</button>
                   <button type="button" data-idea="Sépare nettement les salons +18 des salons tout public.">Séparer le +18</button>
-                  <button type="button" data-idea="Harmonise les noms des salons avec le même style d'émojis et de séparateurs.">Noms harmonisés</button>
-                  <button type="button" data-idea="Range les salons inutilisés dans une catégorie Archives.">Archiver l'inutile</button>
+                  <button type="button" data-idea="Archive les salons inactifs, en double ou de test.">Archiver l'inutile</button>
+                  <button type="button" data-idea="Écris des descriptions accueillantes pour chaque salon.">Descriptions</button>
                 </div>
               </div>
-              <div class="reorg-options">
-                <div class="form-group">
-                  <label for="reorg-provider">IA</label>
-                  <select id="reorg-provider">
-                    <option value="auto">Automatique (Gemini, puis Groq)</option>
-                    <option value="gemini">Gemini</option>
-                    <option value="groq">Groq</option>
-                  </select>
+              <details class="reorg-more">
+                <summary>Options</summary>
+                <div class="reorg-options">
+                  <div class="form-group">
+                    <label for="reorg-provider">IA</label>
+                    <select id="reorg-provider">
+                      <option value="auto">Automatique (Gemini, puis Groq)</option>
+                      <option value="gemini">Gemini</option>
+                      <option value="groq">Groq</option>
+                    </select>
+                  </div>
+                  <label class="checkbox-group reorg-perms"><input type="checkbox" id="reorg-with-permissions"><span>Proposer aussi des permissions</span></label>
                 </div>
-                <label class="checkbox-group reorg-perms">
-                  <input type="checkbox" id="reorg-with-permissions">
-                  <span>Proposer aussi des permissions</span>
-                </label>
-              </div>
-              <button type="submit" class="btn btn-discord" id="reorg-submit"><i class="fa-solid fa-wand-magic-sparkles"></i> Proposer un plan</button>
+              </details>
+              <button type="submit" class="btn btn-discord" id="reorg-submit"><i class="fa-solid fa-wand-magic-sparkles"></i> Analyser mon serveur</button>
             </form>
 
-            <div id="reorg-result" hidden>
-              <div class="card reorg-summary">
-                <p id="reorg-summary-text"></p>
-                <p class="reorg-meta" id="reorg-meta"></p>
-              </div>
-
-              <div class="reorg-columns">
-                <section class="card">
-                  <div class="reorg-head">
-                    <h3>Changements proposés</h3>
-                    <div class="reorg-select"><button type="button" data-select="all">Tout cocher</button><button type="button" data-select="none">Tout décocher</button></div>
-                  </div>
-                  <div id="reorg-changes"></div>
-                </section>
-                <section class="card">
-                  <div class="reorg-head">
-                    <h3>Aperçu</h3>
-                    <div class="reorg-toggle" role="tablist">
-                      <button type="button" role="tab" aria-selected="true" data-tree="after">Après</button>
-                      <button type="button" role="tab" aria-selected="false" data-tree="before">Avant</button>
-                    </div>
-                  </div>
-                  <div id="reorg-tree" class="reorg-tree"></div>
-                </section>
-              </div>
-
-              <div class="reorg-actions">
-                <button type="button" class="btn btn-save" id="reorg-apply"><i class="fa-solid fa-check"></i> <span>Appliquer la sélection</span></button>
-                <button type="button" class="btn reorg-cancel" id="reorg-cancel">Abandonner ce plan</button>
-              </div>
+            <div id="reorg-thinking" class="card reorg-thinking" hidden>
+              <div class="reorg-orb" aria-hidden="true"></div>
+              <div><b>L'IA étudie votre serveur…</b><p class="reorg-meta" id="reorg-thinking-text">Cela prend en général 1 à 2 minutes. Vous pouvez quitter cet onglet, le résultat vous attendra.</p></div>
             </div>
+
+            <div id="reorg-result" hidden></div>
 
             <div id="reorg-progress" class="card" hidden>
               <h3 id="reorg-progress-title">Application en cours</h3>
@@ -355,11 +330,11 @@
               <ul id="reorg-errors" class="reorg-errors"></ul>
             </div>
 
-            <section class="card">
-              <h3>Sauvegardes</h3>
-              <p class="reorg-meta">Un retour en arrière remet les noms, catégories, ordre et permissions sauvegardés, et retire les catégories ajoutées si elles sont vides.</p>
+            <details class="card reorg-history">
+              <summary><h3>Annuler une réorganisation</h3></summary>
+              <p class="reorg-meta">Remet les noms, catégories, ordre, descriptions et permissions sauvegardés, et retire les catégories ajoutées si elles sont vides.</p>
               <ul id="reorg-backups" class="reorg-backups"><li class="reorg-meta">Aucune sauvegarde pour l'instant.</li></ul>
-            </section>
+            </details>
           </div>
 
           <!-- Tab: AI Assistant -->
@@ -4229,7 +4204,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="ui-core.js?v=1.0.1"></script>
   <script src="script.js?v=10.0.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
-  <script src="reorg.js?v=1.0.0"></script>
+  <script src="reorg.js?v=2.0.0"></script>
   <script src="access.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>

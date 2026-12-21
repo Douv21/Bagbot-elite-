@@ -25,7 +25,7 @@ function isRefusalResponse(text) {
 /**
  * Appelle l'API Groq (OpenAI Compatible)
  */
-async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 3500, json = false } = {}) {
+async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 3500, json = false, reasoningEffort = 'low' } = {}) {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
   
   const messages = [];
@@ -61,7 +61,7 @@ async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature 
           temperature,
           // Les modèles GPT-OSS réfléchissent avant de répondre : on leur laisse la place, avec un effort réduit.
           ...(targetModel.startsWith('openai/gpt-oss')
-            ? { reasoning_effort: 'low', include_reasoning: false, max_tokens: maxTokens + 600 }
+            ? { reasoning_effort: reasoningEffort, include_reasoning: false, max_tokens: maxTokens + (reasoningEffort === 'low' ? 600 : 12000) }
             : { max_tokens: maxTokens }),
           ...(json ? { response_format: { type: 'json_object' } } : {})
         }),
@@ -554,25 +554,29 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
  * Demande une réponse JSON longue à Groq ou Gemini (sans les secours lents ni les services sans clé).
  * provider : 'auto', 'groq' ou 'gemini'. Renvoie { data, provider } ; lève une erreur lisible sinon.
  */
-async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000 }) {
+async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000, deep = false }) {
   const config = currentModels(getAiConfig(guildId) || {});
   const keys = getAiKeys(null, 'server').filter(k => k.is_active === 1);
   const order = provider === 'auto' ? ['gemini', 'groq'] : [provider];
   const usable = keys.filter(k => order.includes(k.provider)).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   if (!usable.length) throw new Error('Aucune clé active pour ce fournisseur. Ajoutez-en une dans « Clés et modèles IA ».');
 
+  // Analyse approfondie : le modèle Gemini le plus capable d'abord, et un raisonnement poussé chez Groq
+  const geminiModels = [...new Set([deep ? 'gemini-3.8-flash' : null, config.gemini_model].filter(Boolean))];
   let lastError = null;
   for (const key of usable) {
-    try {
-      const options = { timeoutMs, json: true };
-      const text = key.provider === 'groq'
-        ? await callGroqApi(key.api_key, config.groq_server_model, systemPrompt, userPrompt, 0.3, maxTokens, null, options)
-        : await callGeminiApi(key.api_key, config.gemini_model, systemPrompt, userPrompt, 0.3, maxTokens * 2, null, null, options);
-      const match = text.match(/\{[\s\S]*\}/);
-      return { data: JSON.parse(match ? match[0] : text), provider: key.provider };
-    } catch (err) {
-      lastError = err;
-      console.warn(`[AI Manager] Plan JSON, clé ${key.id} (${key.provider}) : ${err.message}`);
+    for (const model of key.provider === 'gemini' ? geminiModels : [config.groq_server_model]) {
+      try {
+        const options = { timeoutMs, json: true, reasoningEffort: deep ? 'high' : 'low' };
+        const text = key.provider === 'groq'
+          ? await callGroqApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens, null, options)
+          : await callGeminiApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens * 3, null, null, options);
+        const match = text.match(/\{[\s\S]*\}/);
+        return { data: JSON.parse(match ? match[0] : text), provider: key.provider };
+      } catch (err) {
+        lastError = err;
+        console.warn(`[AI Manager] Plan JSON, clé ${key.id} (${key.provider} ${model}) : ${err.message}`);
+      }
     }
   }
   const reason = lastError instanceof SyntaxError ? 'sa réponse était incomplète' : lastError.message.slice(0, 160);

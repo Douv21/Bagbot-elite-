@@ -4122,6 +4122,7 @@ const forwardReorg = (method, action) => async (req, res) => {
 };
 app.get('/api/reorg/status', forwardReorg('GET', 'status'));
 app.post('/api/reorg/plan', forwardReorg('POST', 'plan'));
+app.get('/api/reorg/plan-status', forwardReorg('GET', 'plan-status'));
 app.post('/api/reorg/apply', forwardReorg('POST', 'apply'));
 app.post('/api/reorg/restore', forwardReorg('POST', 'restore'));
 
