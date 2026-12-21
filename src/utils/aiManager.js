@@ -1,4 +1,5 @@
 const { db, getAiKeys, getAiConfig } = require('../database/db');
+const { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiModel: currentGeminiModel, currentModels } = require('./aiModels');
 
 // Index de rotation pour répartition équitable des clés
 const keyRotationIndex = {
@@ -38,9 +39,9 @@ async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature 
   }
 
   const modelsToTry = [
-    model || 'compound-beta-mini',
-    'compound-beta-mini',
-    'groq/compound-mini'
+    groqTextModel(model),
+    GROQ_TEXT,
+    GROQ_TEXT_FALLBACK
   ];
 
   const uniqueModels = [...new Set(modelsToTry)];
@@ -58,7 +59,10 @@ async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature 
           model: targetModel,
           messages,
           temperature,
-          max_tokens: maxTokens
+          // Les modèles GPT-OSS réfléchissent avant de répondre : on leur laisse la place, avec un effort réduit.
+          ...(targetModel.startsWith('openai/gpt-oss')
+            ? { reasoning_effort: 'low', include_reasoning: false, max_tokens: maxTokens + 600 }
+            : { max_tokens: maxTokens })
         }),
         signal: AbortSignal.timeout(3500)
       });
@@ -108,19 +112,7 @@ async function callGroqVisionApi(apiKey, model, prompt, imageUrl, temperature = 
     }
   ];
 
-  // Seul modèle Vision Groq disponible avec cette clé (août 2026)
-  const modelsToTry = [
-    model,
-    'qwen/qwen3.6-27b'
-  ].filter(m => m && ![
-    'llama-3.2-11b-vision-preview',
-    'llama-3.2-90b-vision-preview',
-    'llama-3.2-90b-vision-instruct',
-    'llama-3.2-11b-vision-instruct',
-    'meta-llama/llama-4-scout-17b-16e-instruct',
-    'meta-llama/llama-4-maverick-17b-128e-instruct',
-    'qwen/qwen3-2-27b'
-  ].includes(m));
+  const modelsToTry = [groqVisionModel(model)];
 
   const uniqueModels = [...new Set(modelsToTry)];
   let lastError = null;
@@ -163,7 +155,7 @@ async function callGroqVisionApi(apiKey, model, prompt, imageUrl, temperature = 
  * Appelle l'API Google AI Studio Gemini
  */
 async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, imageUrl = null) {
-  const targetModel = model || 'gemini-2.0-flash';
+  const targetModel = currentGeminiModel(model);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
 
   let contents = [];
@@ -192,7 +184,7 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
     contents,
     generationConfig: {
       temperature,
-      maxOutputTokens: maxTokens
+      maxOutputTokens: Math.max(maxTokens, 1024)
     }
   };
 
@@ -208,7 +200,7 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(3500)
+    signal: AbortSignal.timeout(imageUrl ? 15000 : 3500)
   });
 
   if (!response.ok) {
@@ -420,14 +412,8 @@ async function callPollinationsFallback(systemPrompt, userPrompt, messagesHistor
 /**
  * Moteur principal de génération d'IA avec Pool Multi-Clés et Basculement Automatique (Ollama Freebox -> Groq -> Gemini -> Fallback)
  */
-async function generateAiCompletion({ guildId = null, category = 'text', systemPrompt = '', userPrompt = '', imageUrl = null, temperature = 0.7, maxTokens = 1000, messagesHistory = null, skipGroqForNsfw = false }) {
-  const config = guildId ? getAiConfig(guildId) : {
-    preferred_provider: 'auto',
-    groq_text_model: 'compound-beta-mini',
-    groq_vision_model: 'qwen/qwen3.6-27b',
-    groq_server_model: 'compound-beta-mini',
-    gemini_model: 'gemini-2.0-flash'
-  };
+async function generateAiCompletion({ guildId = null, category = 'text', systemPrompt = '', userPrompt = '', imageUrl = null, temperature = 0.7, maxTokens = 1000, messagesHistory = null, skipGroqForNsfw = false, cloudOnly = false }) {
+  const config = currentModels((guildId && getAiConfig(guildId)) || {});
 
   const activeKeys = getAiKeys(null, category).filter(k => k.is_active === 1);
   const ollamaKeys = activeKeys.filter(k => k.provider === 'ollama');
@@ -435,32 +421,10 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
   const geminiKeys = activeKeys.filter(k => k.provider === 'gemini');
 
   // Déterminer les modèles à utiliser selon la catégorie
-  let groqModel = config.groq_text_model || 'compound-beta-mini';
-  if (!groqModel || groqModel.includes('llama-3.3') || groqModel.includes('llama-3.1')) {
-    groqModel = 'compound-beta-mini';
-  }
-
-  // Force le bon modèle Vision (les anciens llama-3.2 et llama-4-scout sont inaccessibles avec cette clé)
-  if (category === 'vision') {
-    const visionModelFromDb = config.groq_vision_model || '';
-    const badModels = [
-      'llama-3.2-11b-vision-preview', 'llama-3.2-90b-vision-preview',
-      'llama-3.2-90b-vision-instruct', 'llama-3.2-11b-vision-instruct',
-      'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct',
-      'qwen/qwen3-2-27b'
-    ];
-    groqModel = badModels.includes(visionModelFromDb) || !visionModelFromDb
-      ? 'qwen/qwen3.6-27b'
-      : visionModelFromDb;
-  }
-  if (category === 'server') {
-    groqModel = config.groq_server_model || 'compound-beta-mini';
-    if (!groqModel || groqModel.includes('llama-3.3') || groqModel.includes('llama-3.1')) {
-      groqModel = 'compound-beta-mini';
-    }
-  }
-
-  const geminiModel = config.gemini_model || 'gemini-2.0-flash';
+  let groqModel = config.groq_text_model;
+  if (category === 'vision') groqModel = config.groq_vision_model;
+  if (category === 'server') groqModel = config.groq_server_model;
+  const geminiModel = config.gemini_model;
 
   const tryOllamaPool = async () => {
     // Utilise qwen2.5:0.5b (RAM-safe pour la Freebox VM ~900MB)
@@ -498,7 +462,7 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
       try {
         let result = null;
         if (imageUrl && category === 'vision') {
-          result = await callGroqVisionApi(keyObj.api_key, groqModel || 'qwen/qwen3.6-27b', userPrompt, imageUrl, temperature, maxTokens);
+          result = await callGroqVisionApi(keyObj.api_key, groqModel, userPrompt, imageUrl, temperature, maxTokens);
         } else {
           result = await callGroqApi(keyObj.api_key, groqModel, systemPrompt, userPrompt, temperature, maxTokens, messagesHistory);
         }
@@ -518,7 +482,7 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
       const idx = (startIndex + i) % geminiKeys.length;
       const keyObj = geminiKeys[idx];
       try {
-        const result = await callGeminiApi(keyObj.api_key, geminiModel || 'gemini-2.0-flash', systemPrompt, userPrompt, temperature, maxTokens, messagesHistory, imageUrl);
+        const result = await callGeminiApi(keyObj.api_key, geminiModel, systemPrompt, userPrompt, temperature, maxTokens, messagesHistory, imageUrl);
         keyRotationIndex.gemini = (idx + 1) % geminiKeys.length;
         return result;
       } catch (err) {
@@ -569,6 +533,9 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     const resGroqFallback = await tryGroqPool();
     if (resGroqFallback) return resGroqFallback;
   }
+
+  // Réponse rapide demandée : ne pas enchaîner sur les secours lents
+  if (cloudOnly) throw new Error('Groq et Gemini indisponibles.');
 
   // Ollama Freebox (Qwen 0.5b RAM-safe)
   const resOllama = await tryOllamaPool();
@@ -765,10 +732,10 @@ Réponds STRICTEMENT avec un objet JSON unique au format :
 async function testAiKey(provider, apiKey) {
   try {
     if (provider === 'groq') {
-      const res = await callGroqApi(apiKey, 'llama-3.1-8b-instant', 'Test', 'Bonjour', 0.5, 10);
+      const res = await callGroqApi(apiKey, GROQ_TEXT_FALLBACK, 'Test', 'Bonjour', 0.5, 10);
       return { success: true, message: `✅ Clé Groq valide ! Réponse : "${res.substring(0, 50)}"` };
     } else if (provider === 'gemini') {
-      const res = await callGeminiApi(apiKey, 'gemini-2.0-flash', 'Test', 'Bonjour', 0.5, 10);
+      const res = await callGeminiApi(apiKey, null, 'Test', 'Bonjour', 0.5, 10);
       return { success: true, message: `✅ Clé Gemini valide ! Réponse : "${res.substring(0, 50)}"` };
     } else if (provider === 'ollama') {
       const hostUrl = apiKey || 'http://127.0.0.1:11434';

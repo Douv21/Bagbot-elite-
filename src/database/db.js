@@ -1073,10 +1073,10 @@ function initDatabase() {
     CREATE TABLE IF NOT EXISTS ai_config (
       guild_id TEXT PRIMARY KEY,
       preferred_provider TEXT DEFAULT 'auto',
-      groq_text_model TEXT DEFAULT 'llama-3.3-70b-versatile',
-      groq_vision_model TEXT DEFAULT 'llama-3.2-11b-vision-preview',
-      groq_server_model TEXT DEFAULT 'llama-3.3-70b-versatile',
-      gemini_model TEXT DEFAULT 'gemini-2.0-flash'
+      groq_text_model TEXT DEFAULT 'openai/gpt-oss-120b',
+      groq_vision_model TEXT DEFAULT 'qwen/qwen3.8-27b',
+      groq_server_model TEXT DEFAULT 'openai/gpt-oss-120b',
+      gemini_model TEXT DEFAULT 'gemini-3.5-flash-lite'
     )
   `).run();
 

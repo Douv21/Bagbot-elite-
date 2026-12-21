@@ -3223,8 +3223,8 @@ app.post('/api/config/announce-features', async (req, res) => {
         `🎲 **4. Action ou Vérité Adultes (NSFW)**\n` +
         `• Lancez \`/action-verite\` (Niveaux Soft, Hard, Extrême, Couple) avec des questions et défis osés inédits.\n` +
         `• Utilisez des commandes d'action (\`/calin\`, \`/embrasser\`, \`/fesser\`, \`/caresser\`, etc.) générées par l'IA et accompagnées de GIFs.\n\n` +
-        `⚖️ **5. Tribunal & Système de Jugement**\n` +
-        `• Ouvrez des procès avec \`/tribunal create\` : rôles attribués (Juge, Avocat, Accusé) et salon fermé après délibération.\n\n` +
+        `🎲 **5. Jeu du Tribunal**\n` +
+        `• Ouvrez des procès avec \`/tribunal\` : rôles attribués (Juge, Avocat, Accusé) et salon fermé après délibération.\n\n` +
         `🔢 **6. Salons de Comptage & Jokers de Sauvegarde**\n` +
         `• Participez aux salons de comptage (modes Normal, Inversé, Mathématique) et utilisez la \`🍀 Chance de Comptage\` pour sauver les erreurs !\n\n` +
         `📜 **7. Système de Quêtes & Missions**\n` +
@@ -3312,8 +3312,8 @@ app.post('/api/config/announce-commands', async (req, res) => {
       .setDescription(`Guide réservé à l'équipe de modération et d'administration du serveur **${guild.name}** :`)
       .addFields(
         { 
-          name: '⚖️ Tribunal Discord & Procès', 
-          value: '`/tribunal create` — Ouvrir un procès (Salon dédié, Rôles Juge, Avocat, Accusé)\n`/tribunal verdict` — Rendre le jugement final et appliquer la sentence\n`/tribunal close` — Clore et archiver la session de procès',
+          name: '🎲 Jeu du Tribunal', 
+          value: '`/tribunal` — Lancer un faux procès (salon dédié, rôles Juge, Avocat, Accusé)',
           inline: false 
         },
         { 
@@ -3816,7 +3816,8 @@ app.get('/api/config/ai', (req, res) => {
     if (!guildId) return res.status(400).json({ error: 'No guild selected' });
 
     const keys = getAiKeys();
-    const config = getAiConfig(guildId);
+    const { currentModels } = require('./utils/aiModels');
+    const config = currentModels(getAiConfig(guildId));
     res.json({ keys, config });
   } catch (error) {
     console.error(error);
@@ -3986,10 +3987,10 @@ app.post('/api/config/ai/config/update', (req, res) => {
 
     updateAiConfig(guildId, {
       preferred_provider: preferred_provider || 'auto',
-      groq_text_model: groq_text_model || 'llama-3.3-70b-versatile',
-      groq_vision_model: groq_vision_model || 'llama-3.2-11b-vision-preview',
-      groq_server_model: groq_server_model || 'llama-3.3-70b-versatile',
-      gemini_model: gemini_model || 'gemini-2.0-flash'
+      groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
+      groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
+      groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
     });
 
     res.json({ success: true });

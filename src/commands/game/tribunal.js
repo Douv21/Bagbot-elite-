@@ -299,7 +299,7 @@ module.exports = {
 
   data: new SlashCommandBuilder()
     .setName('tribunal')
-    .setDescription('⚖️ 🏛️ Ouvrir un dossier judiciaire au Tribunal')
+    .setDescription('🎲 ⚖️ Jeu du Tribunal : lancer un faux procès entre membres')
     .setDMPermission(false),
 
   async execute(interaction) {
@@ -414,7 +414,7 @@ module.exports = {
           // Attribuer automatiquement le rôle de Juge si configuré
           const cfg = await storage.getTribunalConfig(interaction.guildId);
           if (cfg.judgeRoleId) {
-            await assignTribunalRole(interaction.guild, interaction.user.id, cfg.judgeRoleId);
+            await addTribunalRole(interaction.guild, interaction.user.id, cfg.judgeRoleId);
           }
 
           try { await interaction.deferUpdate(); } catch (_) {}
@@ -453,7 +453,7 @@ module.exports = {
           // Attribuer automatiquement le rôle d'Avocat
           const cfg = await storage.getTribunalConfig(interaction.guildId);
           if (cfg.lawyerRoleId) {
-            await assignTribunalRole(interaction.guild, String(picked), cfg.lawyerRoleId);
+            await addTribunalRole(interaction.guild, String(picked), cfg.lawyerRoleId);
           }
 
           try { await interaction.deferUpdate(); } catch (_) {}
@@ -638,13 +638,13 @@ module.exports = {
 
           // Attribution automatique des rôles Plaignant, Accusé et Avocat si configurés
           if (cfg.plaintiffRoleId && record.plaintiffId) {
-            await assignTribunalRole(guild, record.plaintiffId, cfg.plaintiffRoleId);
+            await addTribunalRole(guild, record.plaintiffId, cfg.plaintiffRoleId);
           }
           if (cfg.accusedRoleId && record.accusedId) {
-            await assignTribunalRole(guild, record.accusedId, cfg.accusedRoleId);
+            await addTribunalRole(guild, record.accusedId, cfg.accusedRoleId);
           }
           if (cfg.lawyerRoleId && record.plaintiffLawyerId) {
-            await assignTribunalRole(guild, record.plaintiffLawyerId, cfg.lawyerRoleId);
+            await addTribunalRole(guild, record.plaintiffLawyerId, cfg.lawyerRoleId);
           }
 
           sessions.delete(ownerId);

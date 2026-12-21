@@ -52,7 +52,7 @@ module.exports = {
 
     try {
       const { generateAiActionPhrase } = require('../../utils/aiActionHelper');
-      const aiPhrase = await generateAiActionPhraseFast('biffle', 'Mettre une gifle virile et coquine avec son anatomie', interaction.member, targetMember);
+      const aiPhrase = await generateAiActionPhraseFast('biffle', 'Mettre une gifle virile et coquine avec son anatomie', interaction.member || interaction.user, targetMember || target, interaction.channel?.nsfw ? false : null);
       if (aiPhrase) {
         actionMessage = aiPhrase;
       }

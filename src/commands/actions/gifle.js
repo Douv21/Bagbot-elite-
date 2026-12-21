@@ -46,7 +46,7 @@ module.exports = {
 
     try {
       const { generateAiActionPhrase } = require('../../utils/aiActionHelper');
-      const aiPhrase = await generateAiActionPhraseFast('gifle', 'Donner une gifle théâtrale ou joueuse à quelqu\'un', interaction.member, targetMember);
+      const aiPhrase = await generateAiActionPhraseFast('gifle', 'Donner une gifle théâtrale ou joueuse à quelqu\'un', interaction.member || interaction.user, targetMember || target);
       if (aiPhrase) {
         actionMessage = aiPhrase;
       }

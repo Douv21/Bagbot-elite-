@@ -3548,7 +3548,8 @@ app.get('/api/config/ai', (req, res) => {
     if (!guildId) return res.status(400).json({ error: 'No guild selected' });
 
     const keys = getAiKeys();
-    const config = getAiConfig(guildId);
+    const { currentModels } = require('./utils/aiModels');
+    const config = currentModels(getAiConfig(guildId));
     res.json({ keys, config });
   } catch (error) {
     console.error(error);
@@ -3718,10 +3719,10 @@ app.post('/api/config/ai/config/update', (req, res) => {
 
     updateAiConfig(guildId, {
       preferred_provider: preferred_provider || 'auto',
-      groq_text_model: groq_text_model || 'llama-3.3-70b-versatile',
-      groq_vision_model: groq_vision_model || 'llama-3.2-11b-vision-preview',
-      groq_server_model: groq_server_model || 'llama-3.3-70b-versatile',
-      gemini_model: gemini_model || 'gemini-2.0-flash'
+      groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
+      groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
+      groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
     });
 
     res.json({ success: true });

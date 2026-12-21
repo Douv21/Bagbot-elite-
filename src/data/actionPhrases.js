@@ -1,0 +1,401 @@
+/**
+ * Banque de phrases des actions.
+ *
+ * Une phrase = [ambiance] + [geste propre à l'action] + [réaction].
+ * Balises : {A} = auteur, {T} = cible, {a:masculin|féminin} et {t:masculin|féminin} = accords.
+ *
+ * Pour chaque action :
+ *   theme : résumé donné à l'IA
+ *   ton   : jeu d'ambiances et de réactions utilisé
+ *   base  : gestes de l'action
+ *   hot   : gestes ajoutés quand une action « tout public » est lancée dans un salon NSFW
+ */
+
+const AMBIANCES = {
+  doux: [
+    '', 'Sans un mot,', 'Avec un sourire tendre,', 'Au milieu du salon,', 'Comme si le temps s\'arrêtait,',
+    'Sur un coup de cœur,', 'Profitant d\'un moment de calme,', 'Mine de rien,', 'Avec toute la douceur du monde,',
+    'Devant tout le monde et sans rougir,', 'Parce que la journée a été longue,', 'Sur la pointe des pieds,'
+  ],
+  jeu: [
+    '', 'Sans prévenir,', 'Avec un sourire en coin,', 'Pris{a:|e} d\'une idée soudaine,', 'Au pire moment possible,',
+    'Sous les regards amusés du salon,', 'Après trois secondes de réflexion,', 'Avec un aplomb remarquable,',
+    'Convaincu{a:|e} que c\'est une excellente idée,', 'Roulement de tambour :', 'L\'air parfaitement innocent,',
+    'Sans la moindre once de remords,'
+  ],
+  torride: [
+    '', 'Lumière tamisée, porte verrouillée :', 'Le souffle déjà court,', 'Sans quitter ses yeux un seul instant,',
+    'Au creux de la nuit,', 'Entre deux baisers volés,', 'Dans la chaleur des draps froissés,', 'Les joues en feu,',
+    'Après avoir fait durer l\'attente,', 'Contre le mur du couloir,', 'Quand la musique devient plus lente,',
+    'À la lueur d\'une seule bougie,', 'Incapable de résister plus longtemps,', 'Une main déjà perdue dans ses cheveux,',
+    'Dans un silence chargé d\'électricité,', 'D\'un sourire qui ne promet rien de sage,'
+  ],
+  domination: [
+    '', 'D\'une voix basse et posée,', 'Sans élever le ton,', 'Un sourcil levé,', 'Prenant tout son temps,',
+    'Dans un silence où chaque seconde compte,', 'Le regard planté dans le sien,', 'Avec un calme redoutable,',
+    'Un sourire dangereux aux lèvres,', 'Installé{a:|e} comme sur un trône,', 'Une fois la porte refermée,',
+    'D\'un claquement de doigts,', 'Après l\'avoir longuement détaillé{t:|e} du regard,', 'Les règles étant posées et acceptées,'
+  ]
+};
+
+const REACTIONS = {
+  doux: [
+    '{T} en a le cœur qui fond.', 'Le sourire de {T} en dit long.', 'Difficile de faire plus tendre.',
+    '{T} n\'a aucune envie que ça s\'arrête.', 'Tout le salon trouve ça adorable.', '{T} ferme les yeux et savoure.',
+    'Et la journée devient tout de suite meilleure.', '{T} en oublie ses soucis.', 'Voilà qui valait bien un détour par ici.',
+    '{T} rougit, juste un peu.', 'Aucun mot n\'est nécessaire.', '{T} garde ça précieusement en mémoire.'
+  ],
+  jeu: [
+    '{T} prépare déjà sa vengeance.', '{T} hésite entre rire et porter plainte.', 'Le salon retient son souffle.',
+    'La revanche s\'annonce mémorable.', '{T} ne l\'avait clairement pas vu venir.', 'Le jury accorde un 9 sur 10.',
+    '{T} fait semblant d\'être {t:outré|outrée}, sans convaincre personne.', 'Des témoins ont tout vu.',
+    '{T} éclate de rire.', 'Match nul, balle au centre.', '{T} réclame un nouveau round.', 'La dignité de chacun s\'en remettra. Peut-être.'
+  ],
+  torride: [
+    '{T} en perd le fil de ses pensées.', 'Un frisson remonte tout le long du dos de {T}.', '{T} se mord la lèvre et en redemande.',
+    'Le souffle de {T} s\'emballe aussitôt.', '{T} s\'agrippe aux draps, {t:vaincu|vaincue} et {t:ravi|ravie}.',
+    'Les voisins ont probablement tout entendu.', '« Encore », souffle {T} à son oreille.', '{T} ne répond plus que par des soupirs.',
+    'La température vient de prendre dix degrés.', '{T} l\'attire plus près, sans la moindre hésitation.',
+    'Le reste de la nuit s\'annonce très court en sommeil.', '{T} chuchote son prénom comme une supplique.',
+    'Les jambes de {T} ne répondent plus de rien.', '{T} se cambre et s\'abandonne complètement.',
+    'Plus personne ne pense à regarder l\'heure.', 'Et le regard de {T} réclame déjà la suite.'
+  ],
+  domination: [
+    '{T} obéit, le cœur battant.', '{T} baisse les yeux, un sourire au coin des lèvres.', '« Bien », murmure {A}, et {T} frissonne.',
+    '{T} n\'aurait échangé sa place pour rien au monde.', 'Le souffle de {T} se suspend, dans l\'attente de la suite.',
+    '{T} en rougit jusqu\'aux oreilles, et adore ça.', 'La nuit de {T} vient de changer de propriétaire.',
+    '{T} teste les limites, juste pour voir.', 'Un seul regard suffit : {T} a parfaitement compris.',
+    '{T} se tient bien sage. Pour l\'instant.', '{T} en tremble d\'impatience.', 'Et {T} murmure un « oui » à peine audible.',
+    '{T} se laisse faire, délicieusement docile.', 'La récompense attendra, et {T} le sait.'
+  ]
+};
+
+const ACTIONS = {
+  // ─── Actions réservées aux salons NSFW ─────────────────────────────────────
+  '69': { ton: 'torride', theme: 'plaisir réciproque et simultané, corps tête-bêche', base: [
+    '{A} s\'installe tête-bêche avec {T}, bien {a:décidé|décidée} à se faire rendre la pareille.',
+    '{A} bascule {T} tête-bêche : ce soir, le plaisir se donne et se reçoit en même temps.',
+    '{A} propose à {T} un duel où chacun utilise sa bouche, et où personne ne veut gagner trop vite.',
+    '{A} et {T} s\'emmêlent à l\'envers, chacun rendant à l\'autre soupir pour soupir.',
+    '{A} retourne la situation, au sens propre, et {T} découvre que la symétrie a du bon.',
+    '{A} et {T} forment un drôle de chiffre sous les draps, et comptent bien vérifier le résultat.' ] },
+  attrape: { ton: 'torride', theme: 'saisir la personne et la plaquer contre soi', base: [
+    '{A} attrape {T} par la taille et supprime la distance qui les séparait.',
+    '{A} saisit {T} par le poignet et l\'attire tout contre son corps.',
+    '{A} rattrape {T} au vol et referme ses bras comme un piège très agréable.',
+    '{A} agrippe {T} par le col et l\'amène à un souffle de ses lèvres.',
+    '{A} coince {T} entre ses bras et le mur, sans laisser la moindre issue.',
+    '{A} empoigne les hanches de {T} et les ramène fermement contre les siennes.' ] },
+  batailleoreiller: { ton: 'torride', theme: 'bataille d\'oreillers qui dérape en corps à corps sur le lit', base: [
+    '{A} désarme {T} d\'un coup d\'oreiller et finit à califourchon sur {t:lui|elle}.',
+    '{A} déclenche une bataille d\'oreillers où {T} perd d\'abord son équilibre, puis son t-shirt.',
+    '{A} fait voler les plumes, puis cloue {T} au matelas pour réclamer sa victoire.',
+    '{A} abandonne son oreiller en plein combat : le corps à corps avec {T} est bien plus intéressant.',
+    '{A} vise, tire, et tombe avec {T} dans un enchevêtrement de draps et de rires essoufflés.' ] },
+  biffle: { ton: 'torride', theme: 'provocation masculine très osée et insolente', base: [
+    '{A} joue la provocation jusqu\'au bout et laisse sa virilité saluer la joue de {T}.',
+    '{A} choisit un argument frappant, et très intime, pour attirer l\'attention de {T}.',
+    '{A} se montre d\'une insolence rare et offre à {T} une claque que les manuels de politesse ignorent.',
+    '{A} rappelle à {T}, d\'un geste aussi culotté que déculotté, qui mène la danse.',
+    '{A} dégaine sans complexe, et la joue de {T} fait les frais de cette audace.' ] },
+  branler: { ton: 'torride', theme: 'caresse intime donnée avec la main', base: [
+    '{A} glisse une main sous la ceinture de {T} et trouve tout de suite le bon rythme.',
+    '{A} referme ses doigts sur {T} et prend un malin plaisir à ralentir au pire moment.',
+    '{A} prend les choses en main, et {T} n\'a plus qu\'à se laisser aller.',
+    '{A} fait monter {T} d\'un poignet expert, sans jamais détourner le regard.',
+    '{A} laisse sa main descendre, encore, jusqu\'à ce que {T} oublie de respirer.',
+    '{A} alterne lenteur cruelle et accélérations, juste pour entendre {T} supplier.' ] },
+  collier: { ton: 'domination', theme: 'passer un collier au cou, symbole d\'appartenance consentie', base: [
+    '{A} referme un collier de cuir autour du cou de {T} et vérifie qu\'un doigt passe encore dessous.',
+    '{A} fait cliqueter la boucle du collier sur la nuque de {T}.',
+    '{A} attache un collier à {T}, puis tire doucement sur l\'anneau pour l\'amener à ses lèvres.',
+    '{A} présente le collier, et {T} relève ses cheveux pour offrir sa nuque.',
+    '{A} choisit pour {T} un collier assorti à son regard, et à ses intentions.' ] },
+  deshabiller: { ton: 'torride', theme: 'retirer les vêtements lentement, pièce par pièce', base: [
+    '{A} défait un à un les boutons de {T}, en embrassant chaque centimètre découvert.',
+    '{A} fait glisser les vêtements de {T} au sol, sans se presser le moins du monde.',
+    '{A} descend une fermeture éclair avec une lenteur qui rend {T} complètement {t:fou|folle}.',
+    '{A} retire le dernier rempart de tissu de {T} du bout des dents.',
+    '{A} sème les vêtements de {T} de la porte d\'entrée jusqu\'au lit.',
+    '{A} déballe {T} comme un cadeau attendu depuis des mois.' ] },
+  doigter: { ton: 'torride', theme: 'caresse intime du bout des doigts', base: [
+    '{A} laisse ses doigts s\'égarer entre les cuisses de {T}, et ils connaissent très bien le chemin.',
+    '{A} explore {T} du bout des doigts, attenti{a:f|ve} au moindre soupir.',
+    '{A} trouve l\'endroit exact qui fait taire {T}, puis celui qui {t:le|la} fait gémir.',
+    '{A} joue de {T} comme d\'un instrument rare, une note après l\'autre.',
+    '{A} glisse une main curieuse là où {T} l\'attendait depuis un long moment.',
+    '{A} dessine des cercles de plus en plus précis, et {T} perd toute retenue.' ] },
+  fuck: { ton: 'torride', theme: 'union charnelle passionnée et intense', base: [
+    '{A} et {T} ne font plus qu\'un, au rythme d\'un lit qui n\'avait rien demandé.',
+    '{A} soulève {T}, {t:le|la} plaque contre le mur et laisse parler des semaines de désir.',
+    '{A} prend {T} avec une fougue qui fait trembler la tête de lit.',
+    '{A} s\'unit à {T}, lentement d\'abord, puis plus sagement du tout.',
+    '{A} renverse {T} sur la table la plus proche : le dîner attendra.',
+    '{A} mène avec {T} une étreinte sauvage, peau contre peau, jusqu\'à l\'épuisement.',
+    '{A} cède à toutes ses envies et entraîne {T} dans une nuit sans pause.' ] },
+  lecher: { ton: 'torride', theme: 'parcourir la peau avec la langue', base: [
+    '{A} trace du bout de la langue un chemin brûlant du cou au nombril de {T}.',
+    '{A} goûte la peau de {T} comme on savoure un dessert interdit.',
+    '{A} laisse sa langue descendre le long du ventre de {T}, sans dire où elle compte s\'arrêter.',
+    '{A} lèche une goutte de champagne au creux des reins de {T}.',
+    '{A} s\'attarde de la langue sur le point le plus sensible de {T}, et y reste.',
+    '{A} remonte l\'intérieur de la cuisse de {T} d\'un coup de langue interminable.' ] },
+  mordre: { ton: 'torride', theme: 'morsure sensuelle, dans le cou ou sur la lèvre', base: [
+    '{A} plante doucement ses dents dans le cou de {T} et y laisse une signature.',
+    '{A} mordille le lobe de l\'oreille de {T} en y glissant une promesse indécente.',
+    '{A} attrape la lèvre inférieure de {T} entre ses dents et tire, juste assez.',
+    '{A} mord l\'épaule de {T} pour étouffer un gémissement.',
+    '{A} marque la hanche de {T} d\'une morsure qui se verra encore demain.',
+    '{A} croque la nuque de {T} avec l\'appétit de quelqu\'un qui a trop attendu.' ] },
+  mouiller: { ton: 'torride', theme: 'faire monter l\'excitation jusqu\'à ce qu\'elle se voie', base: [
+    '{A} murmure trois mots à l\'oreille de {T}, et le tissu ne cache déjà plus grand-chose.',
+    '{A} fait grimper l\'envie de {T} jusqu\'à ce qu\'elle devienne impossible à dissimuler.',
+    '{A} effleure {T} à travers le tissu et constate, ravi{a:|e}, l\'effet produit.',
+    '{A} prend tout son temps, et {T} fond littéralement sous ses caresses.',
+    '{A} provoque chez {T} une inondation que la météo n\'avait pas annoncée.' ] },
+  ordonner: { ton: 'domination', theme: 'donner un ordre sensuel dans un jeu de pouvoir consenti', base: [
+    '{A} ordonne à {T} de s\'approcher, lentement, et de ne parler que si on l\'y invite.',
+    '{A} désigne le sol du doigt, et {T} comprend sans explication.',
+    '{A} exige de {T} un baiser, et précise exactement où.',
+    '{A} dicte à {T} ce qu\'il faut retirer, et dans quel ordre.',
+    '{A} commande à {T} de garder les mains dans le dos, quoi qu\'il arrive.',
+    '{A} interdit à {T} de détourner les yeux, puis rend la consigne très difficile à respecter.' ] },
+  orgasme: { ton: 'torride', theme: 'mener la personne jusqu\'au sommet du plaisir', base: [
+    '{A} mène {T} au bord du gouffre, une fois, deux fois, puis {t:le|la} laisse enfin tomber.',
+    '{A} fait voir à {T} des étoiles qui ne figurent sur aucune carte.',
+    '{A} refuse de s\'arrêter avant que {T} ait réveillé tout l\'immeuble.',
+    '{A} déclenche chez {T} une vague qui emporte tout sur son passage.',
+    '{A} murmure « maintenant », et le corps entier de {T} obéit.',
+    '{A} offre à {T} un feu d\'artifice qui se passe très bien de 14 juillet.' ] },
+  orgie: { ton: 'torride', theme: 'soirée libertine à plusieurs entre adultes', base: [
+    '{A} ouvre les portes d\'une soirée très privée et tend à {T} un masque de velours.',
+    '{A} entraîne {T} dans une pièce où plus personne ne sait à qui appartient quelle main.',
+    '{A} glisse à {T} une invitation : tenue facultative, imagination exigée.',
+    '{A} prend {T} par la main et plonge dans une mêlée de soupirs et de peaux brûlantes.',
+    '{A} propose à {T} un jeu à plusieurs dont les règles s\'inventent en route.' ] },
+  punir: { ton: 'domination', theme: 'punition coquine dans un jeu de pouvoir consenti', base: [
+    '{A} allonge {T} en travers de ses genoux et commence à compter à voix haute.',
+    '{A} énumère les fautes de {T}, et attribue à chacune une sanction délicieuse.',
+    '{A} attache les poignets de {T} avec sa propre cravate, en guise d\'avertissement.',
+    '{A} condamne {T} à rester immobile pendant que ses mains, elles, ne le sont pas.',
+    '{A} prive {T} de ce qu\'{t:il|elle} désire le plus, et savoure chaque protestation.',
+    '{A} rappelle à {T} que l\'insolence se paie, et toujours avec intérêts.' ] },
+  sodo: { ton: 'torride', theme: 'étreinte intime par derrière, passionnée', base: [
+    '{A} se colle au dos de {T} et emprunte, avec soin, l\'entrée des artistes.',
+    '{A} prend {T} par derrière, une main sur sa hanche et l\'autre dans ses cheveux.',
+    '{A} prépare {T} longuement, puis s\'aventure là où la confiance est totale.',
+    '{A} fait cambrer {T} et s\'offre un passage aussi étroit que vertigineux.',
+    '{A} penche {T} sur le lit et choisit la route la moins sage.',
+    '{A} murmure « détends-toi » contre la nuque de {T}, et la suite se passe de mots.' ] },
+  spank: { ton: 'domination', theme: 'fessée coquine et claquante', base: [
+    '{A} fait claquer sa paume sur les fesses de {T}, et l\'écho fait le tour de la pièce.',
+    '{A} laisse sur {T} l\'empreinte bien nette de ses cinq doigts.',
+    '{A} administre à {T} une fessée, puis caresse aussitôt l\'endroit qui chauffe.',
+    '{A} retrousse le tissu et fait rosir {T} d\'une main très sûre d\'elle.',
+    '{A} donne une claque, puis marque une pause : {T} ne sait jamais quand tombera la suivante.',
+    '{A} demande à {T} de compter, et fait exprès de {t:le|la} faire recommencer à zéro.' ] },
+  sucer: { ton: 'torride', theme: 'plaisir donné avec la bouche', base: [
+    '{A} tombe à genoux devant {T} et laisse sa bouche mener la conversation.',
+    '{A} disparaît sous les draps, et le visage de {T} raconte tout le reste.',
+    '{A} prend {T} entre ses lèvres avec une gourmandise non dissimulée.',
+    '{A} descend le long du ventre de {T} et y trouve de quoi occuper sa langue.',
+    '{A} lève les yeux vers {T} sans interrompre un instant son délicieux travail.',
+    '{A} s\'applique, varie, ralentit, et {T} s\'accroche à tout ce qui se présente.' ] },
+  tirercheveux: { ton: 'domination', theme: 'empoigner les cheveux pour guider et dominer', base: [
+    '{A} enroule les cheveux de {T} autour de son poing et lui renverse la tête en arrière.',
+    '{A} tire les cheveux de {T} juste assez pour dégager son cou, et s\'y perdre.',
+    '{A} empoigne la crinière de {T} et dirige la suite des opérations.',
+    '{A} glisse ses doigts dans les cheveux de {T}, puis referme la main d\'un coup sec.',
+    '{A} attire {T} à ses lèvres par les cheveux, sans demander l\'heure.' ] },
+  touche: { ton: 'torride', theme: 'mains baladeuses sur le corps', base: [
+    '{A} laisse ses mains voyager sous le t-shirt de {T}, sans itinéraire précis.',
+    '{A} effleure l\'intérieur de la cuisse de {T} et remonte millimètre par millimètre.',
+    '{A} apprend le corps de {T} par cœur, du bout des doigts et les yeux fermés.',
+    '{A} pose une main au creux des reins de {T}, puis un peu plus bas.',
+    '{A} glisse une main sous la table et la pose sur {T}, l\'air de rien.',
+    '{A} frôle tous les points sensibles de {T}, sauf celui qu\'{t:il|elle} attend.' ] },
+  tromper: { ton: 'torride', theme: 'liaison secrète et interdite', base: [
+    '{A} retrouve {T} dans une chambre d\'hôtel réservée sous un faux nom.',
+    '{A} efface ses messages, enfile son manteau et file rejoindre {T}.',
+    '{A} cède à {T} dans une cage d\'escalier, à deux étages du scandale.',
+    '{A} jure que c\'est la dernière fois avec {T}. Comme la semaine dernière.',
+    '{A} vole à {T} un baiser interdit, puis tout ce qui vient après.',
+    '{A} échange avec {T} un regard de trop, et le secret prend une tournure très physique.' ] },
+  vin: { ton: 'torride', theme: 'verre de vin partagé qui fait tomber les inhibitions', base: [
+    '{A} sert à {T} un rouge corsé, et boit la première gorgée directement à ses lèvres.',
+    '{A} renverse une goutte de vin sur la clavicule de {T}, puis s\'excuse avec la langue.',
+    '{A} trinque avec {T}, et la bouteille se vide aussi vite que les boutons s\'ouvrent.',
+    '{A} fait deviner le cépage à {T}, les yeux bandés, avec un gage à chaque erreur.',
+    '{A} partage un grand cru avec {T}, sur un canapé soudain beaucoup trop petit.' ] },
+
+  // ─── Actions tout public (version « hot » en salon NSFW) ───────────────────
+  agenouiller: { ton: 'doux', theme: 's\'agenouiller devant quelqu\'un avec dévotion', base: [
+    '{A} pose un genou à terre devant {T}, comme dans les plus beaux romans.',
+    '{A} s\'agenouille et tend la main à {T} avec une révérence impeccable.',
+    '{A} se met à genoux devant {T} et déclare son admiration éternelle.',
+    '{A} s\'incline aux pieds de {T}, façon chevalerie d\'un autre siècle.' ], hotTon: 'torride', hot: [
+    '{A} glisse à genoux entre les jambes de {T} et relève lentement les yeux.',
+    '{A} s\'agenouille devant {T}, les mains sagement posées sur ses cuisses, puis beaucoup moins sagement.',
+    '{A} tombe à genoux, embrasse la hanche de {T} et attend ses instructions.' ] },
+  calin: { ton: 'doux', theme: 'gros câlin chaleureux', base: [
+    '{A} enveloppe {T} dans un câlin format couverture polaire.',
+    '{A} serre {T} assez fort pour recoller tous les morceaux.',
+    '{A} ouvre grand les bras, et {T} s\'y installe comme à la maison.',
+    '{A} offre à {T} un câlin sans limite de durée.',
+    '{A} pose son menton sur l\'épaule de {T} et refuse de lâcher prise.' ], hotTon: 'torride', hot: [
+    '{A} enlace {T} par derrière et laisse ses lèvres trouver sa nuque.',
+    '{A} serre {T} peau contre peau, et le câlin oublie vite d\'être sage.',
+    '{A} se blottit contre {T}, et ses mains prennent des libertés sous le tissu.' ] },
+  caresser: { ton: 'doux', theme: 'caresses lentes et légères', base: [
+    '{A} caresse la joue de {T} du revers de la main.',
+    '{A} passe une main légère dans les cheveux de {T}.',
+    '{A} dessine de petits cercles sur le dos de la main de {T}.',
+    '{A} effleure l\'épaule de {T} avec une infinie délicatesse.' ], hotTon: 'torride', hot: [
+    '{A} suit la courbe des reins de {T} du plat de la main, puis continue sa route.',
+    '{A} fait courir ses ongles le long du dos nu de {T}.',
+    '{A} caresse {T} partout où la peau frissonne, et surtout là où elle frissonne le plus.',
+    '{A} laisse ses paumes chaudes remonter les cuisses de {T}, sans la moindre hâte.' ] },
+  chatouiller: { ton: 'jeu', theme: 'séance de chatouilles', base: [
+    '{A} repère le point faible de {T} et lance l\'offensive chatouilles.',
+    '{A} chatouille {T} jusqu\'à obtenir une reddition sans condition.',
+    '{A} attaque les côtes de {T} avec dix doigts et zéro pitié.',
+    '{A} transforme {T} en fou rire ambulant.' ], hotTon: 'torride', hot: [
+    '{A} chatouille {T} avec une plume, en descendant toujours un peu plus bas.',
+    '{A} immobilise {T} sur le lit, et les chatouilles se changent en caresses très précises.',
+    '{A} cherche du bout de la langue l\'endroit où {T} est le plus chatouilleu{t:x|se}.' ] },
+  cuisiner: { ton: 'doux', theme: 'préparer un bon repas pour quelqu\'un', base: [
+    '{A} noue son tablier et prépare à {T} un festin digne d\'une étoile.',
+    '{A} mijote le plat préféré de {T}, avec double ration de dessert.',
+    '{A} fait sauter des crêpes pour {T}, et n\'en rate presque aucune.',
+    '{A} dresse une assiette si jolie que {T} n\'ose plus y toucher.' ], hotTon: 'torride', hot: [
+    '{A} cuisine pour {T} en tablier, et uniquement en tablier.',
+    '{A} fait goûter la chantilly à {T}, directement sur sa peau.',
+    '{A} assoit {T} sur le plan de travail : le plat principal peut brûler.' ] },
+  danser: { ton: 'doux', theme: 'danse à deux', base: [
+    '{A} invite {T} à danser et {t:le|la} fait tournoyer sur la piste.',
+    '{A} glisse une main dans celle de {T} et improvise un slow.',
+    '{A} entraîne {T} dans une chorégraphie que personne n\'avait répétée.',
+    '{A} fait valser {T} entre les meubles du salon.' ], hotTon: 'torride', hot: [
+    '{A} danse collé-serré avec {T}, une cuisse glissée entre les siennes.',
+    '{A} ondule contre {T} au rythme des basses, et la piste entière disparaît.',
+    '{A} offre à {T} une danse privée où toucher est vivement encouragé.' ] },
+  dormir: { ton: 'doux', theme: 's\'endormir ensemble', base: [
+    '{A} se glisse sous la couette et garde une place bien chaude pour {T}.',
+    '{A} s\'endort sur l\'épaule de {T} avant la fin du film.',
+    '{A} vole la moitié de la couverture à {T}, puis s\'excuse en se blottissant.',
+    '{A} souhaite bonne nuit à {T} et s\'endort en lui tenant la main.' ], hotTon: 'torride', hot: [
+    '{A} rejoint {T} au lit sans pyjama, et le sommeil attendra.',
+    '{A} se cale en cuillère contre {T}, puis bouge les hanches, très innocemment.',
+    '{A} promet à {T} de dormir. Une promesse que ses mains n\'ont pas signée.' ] },
+  douche: { ton: 'jeu', theme: 'histoire de douche partagée', base: [
+    '{A} vole toute l\'eau chaude de {T} et chante faux sous la douche.',
+    '{A} asperge {T} avec le pommeau de douche.',
+    '{A} coiffe {T} d\'une magnifique couronne de mousse.',
+    '{A} glisse un canard en plastique dans la salle de bain de {T}.' ], hotTon: 'torride', hot: [
+    '{A} rejoint {T} sous l\'eau brûlante et propose de lui savonner le dos, pour commencer.',
+    '{A} plaque {T} contre le carrelage humide tandis que la vapeur efface le reste du monde.',
+    '{A} suit des lèvres une goutte d\'eau qui descend le long de {T}.',
+    '{A} fait mousser le savon sur {T}, en insistant longuement sur certaines zones.' ] },
+  embrasser: { ton: 'doux', theme: 'baiser', base: [
+    '{A} dépose un baiser léger sur les lèvres de {T}.',
+    '{A} embrasse {T} sur le front, longuement.',
+    '{A} vole un baiser à {T} et s\'enfuit en riant.',
+    '{A} prend le visage de {T} entre ses mains et l\'embrasse comme au cinéma.' ], hotTon: 'torride', hot: [
+    '{A} embrasse {T} à en perdre le souffle, une main refermée sur sa nuque.',
+    '{A} commence par les lèvres de {T}, puis son cou, puis bien plus bas.',
+    '{A} donne à {T} un baiser si profond que les vêtements deviennent superflus.' ] },
+  flirter: { ton: 'jeu', theme: 'drague et sous-entendus', base: [
+    '{A} sort à {T} sa meilleure phrase d\'accroche, préparée depuis trois jours.',
+    '{A} lance à {T} un clin d\'œil digne d\'un film des années cinquante.',
+    '{A} complimente {T} avec une assurance franchement suspecte.',
+    '{A} demande son numéro à {T}, « pour une enquête très sérieuse ».' ], hotTon: 'torride', hot: [
+    '{A} décrit à l\'oreille de {T}, dans le détail, le programme de la nuit.',
+    '{A} déshabille {T} du regard, sans même faire semblant de le cacher.',
+    '{A} fait du pied à {T} sous la table, et monte bien au-delà du genou.' ] },
+  gifle: { ton: 'jeu', theme: 'gifle théâtrale et comique', base: [
+    '{A} administre à {T} une gifle de feuilleton télévisé, ralenti compris.',
+    '{A} retire son gant et soufflette {T} pour laver son honneur.',
+    '{A} gifle {T} avec un poisson fraîchement pêché.',
+    '{A} remet les idées de {T} en place d\'un revers très théâtral.',
+    '{A} donne à {T} une gifle si dramatique qu\'un violon se met à jouer.' ] },
+  laisse: { ton: 'jeu', theme: 'mettre une laisse, jeu de complicité', base: [
+    '{A} passe une laisse à {T} pour être sûr{a:|e} de ne pas {t:le|la} perdre au supermarché.',
+    '{A} sort promener {T} et salue poliment les voisins.',
+    '{A} attache une laisse à {T}, qui file aussitôt dans l\'autre sens.',
+    '{A} choisit pour {T} une laisse à paillettes.' ], hotTon: 'domination', hot: [
+    '{A} enroule la laisse autour de sa main et ramène {T} à ses pieds.',
+    '{A} attache la laisse au collier de {T} et {t:le|la} guide jusqu\'à la chambre.',
+    '{A} tire sur la laisse d\'un coup sec, et {T} se retrouve à portée de lèvres.' ] },
+  lit: { ton: 'doux', theme: 'aller au lit avec quelqu\'un', base: [
+    '{A} borde {T} et lui raconte une histoire.',
+    '{A} saute sur le lit avec {T} comme deux enfants un dimanche matin.',
+    '{A} construit avec {T} une forteresse de couvertures.',
+    '{A} réserve à {T} le meilleur côté du lit.' ], hotTon: 'torride', hot: [
+    '{A} fait basculer {T} sur le matelas et {t:le|la} rejoint d\'un mouvement félin.',
+    '{A} teste avec {T} la solidité du sommier, latte après latte.',
+    '{A} attire {T} sous les draps, et la couette raconte la suite en ombres chinoises.' ] },
+  masser: { ton: 'doux', theme: 'massage relaxant', base: [
+    '{A} dénoue une par une les tensions dans les épaules de {T}.',
+    '{A} masse la nuque de {T} jusqu\'à ce que le stress rende les armes.',
+    '{A} offre à {T} un massage qui mériterait un pourboire.',
+    '{A} chasse la fatigue du dos de {T}, un muscle à la fois.' ], hotTon: 'torride', hot: [
+    '{A} fait couler l\'huile tiède au creux des reins de {T}, et ses mains suivent la pente.',
+    '{A} masse {T} de la nuque aux cuisses, en oubliant volontairement de s\'arrêter là.',
+    '{A} propose à {T} un massage complet, et prend le mot « complet » très au sérieux.' ] },
+  oups: { ton: 'jeu', theme: 'maladresse, volontaire ou non', base: [
+    '{A} renverse son verre sur {T} et accuse le chat.',
+    '{A} trébuche et se rattrape à {T}, qui n\'avait rien demandé.',
+    '{A} envoie à {T} un message destiné à quelqu\'un d\'autre.',
+    '{A} appuie sur le mauvais bouton, et c\'est {T} qui en paie le prix.' ], hotTon: 'torride', hot: [
+    '{A} « trébuche » et atterrit, quel hasard, à califourchon sur {T}.',
+    '{A} laisse tomber sa serviette devant {T}. Oups.',
+    '{A} se trompe de chambre, de lit, et finalement pas de personne : c\'est {T}.' ] },
+  patpat: { ton: 'doux', theme: 'petites tapes mignonnes sur la tête', base: [
+    '{A} tapote la tête de {T} avec une tendresse homologuée.',
+    '{A} distribue à {T} trois pat-pats réglementaires et un bonus.',
+    '{A} ébouriffe doucement les cheveux de {T}.',
+    '{A} félicite {T} d\'un pat-pat très officiel.',
+    '{A} pose une main sur la tête de {T} et tapote : niveau de mignonnerie critique.' ] },
+  reanimer: { ton: 'jeu', theme: 'réanimation théâtrale', base: [
+    '{A} réanime {T} à grands coups de café serré.',
+    '{A} crie « on ne me quitte pas ! » et secoue {T} comme dans une série médicale.',
+    '{A} ramène {T} à la vie avec une part de pizza sous le nez.',
+    '{A} charge le défibrillateur imaginaire et sauve {T} in extremis.' ], hotTon: 'torride', hot: [
+    '{A} pratique sur {T} un bouche-à-bouche qui n\'a plus rien de médical.',
+    '{A} vérifie le pouls de {T} avec ses lèvres, à plusieurs endroits.',
+    '{A} ranime {T} d\'un baiser brûlant, et son cœur repart beaucoup trop vite.' ] },
+  reconforter: { ton: 'doux', theme: 'consoler quelqu\'un', base: [
+    '{A} s\'assoit près de {T} et l\'écoute sans l\'interrompre.',
+    '{A} apporte à {T} un plaid, un chocolat chaud et beaucoup d\'attention.',
+    '{A} rappelle à {T} toutes les raisons d\'être fi{t:er|ère}.',
+    '{A} prête son épaule à {T} pour aussi longtemps qu\'il le faudra.' ], hotTon: 'torride', hot: [
+    '{A} console {T} de baisers lents, du front jusqu\'aux épaules nues.',
+    '{A} garde {T} contre sa peau et lui fait oublier sa journée, caresse après caresse.',
+    '{A} propose à {T} un réconfort sans paroles, et sans vêtements.' ] },
+  reveiller: { ton: 'jeu', theme: 'réveiller quelqu\'un', base: [
+    '{A} ouvre les rideaux d\'un coup sec et réveille {T} en fanfare.',
+    '{A} réveille {T} avec l\'odeur du café et des croissants chauds.',
+    '{A} saute sur le lit de {T} en annonçant qu\'il est déjà midi.',
+    '{A} remplace le réveil de {T} par sa propre voix. Sans filtre.' ], hotTon: 'torride', hot: [
+    '{A} réveille {T} de baisers qui descendent sous la couette.',
+    '{A} glisse une main chaude sur le ventre de {T}, bien avant la sonnerie du réveil.',
+    '{A} chuchote à {T} un bonjour que ses hanches traduisent aussitôt.' ] },
+  rose: { ton: 'doux', theme: 'offrir une rose', base: [
+    '{A} tend à {T} une rose encore perlée de rosée. 🌹',
+    '{A} cache une rose dans son dos, puis l\'offre à {T} en rougissant. 🌹',
+    '{A} glisse une rose à l\'oreille de {T}. 🌹',
+    '{A} dépose une rose et un mot doux devant la porte de {T}. 🌹' ], hotTon: 'torride', hot: [
+    '{A} promène une rose sur la peau nue de {T}, pétale après pétale. 🌹',
+    '{A} tient la rose entre ses dents et invite {T} à venir la chercher. 🌹',
+    '{A} couvre le lit de pétales, puis y allonge {T}. 🌹' ] },
+  seduire: { ton: 'jeu', theme: 'opération séduction', base: [
+    '{A} déploie tout son charme et vise {T} en plein cœur.',
+    '{A} récite un poème à {T}, avec un genou à terre et une rime bancale.',
+    '{A} active son regard de velours en direction de {T}.',
+    '{A} offre à {T} son plus beau sourire, celui des grandes occasions.' ], hotTon: 'torride', hot: [
+    '{A} défait un bouton de trop en fixant {T}, et attend.',
+    '{A} s\'approche de {T}, assez près pour que leurs souffles se mélangent.',
+    '{A} laisse à {T} la clé de sa chambre, et une heure précise.' ] }
+};
+
+module.exports = { AMBIANCES, REACTIONS, ACTIONS };

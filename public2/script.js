@@ -960,10 +960,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const keys = data.keys || [];
 
             safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
-            safeSetVal('ai_groq_text_model', config.groq_text_model || 'llama-3.3-70b-versatile');
-            safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'llama-3.2-11b-vision-preview');
-            safeSetVal('ai_groq_server_model', config.groq_server_model || 'llama-3.3-70b-versatile');
-            safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-2.0-flash');
+            safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
+            safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
+            safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
+            safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
 
             try { renderAiKeys(keys); } catch (e) {}
           })
@@ -9652,7 +9652,7 @@ const allGuildModulesConfig = [
       { key: 'quarantine', name: 'Quarantaine Anti-Raid', icon: 'fa-shield-halved', desc: 'Isolement temporaire et retrait de rôles des membres suspects.' },
       { key: 'automod', name: 'Auto-Modération', icon: 'fa-user-shield', desc: 'Détection automatique de spam, majuscules et liens.' },
       { key: 'forums', name: 'Forums Illimités', icon: 'fa-comments', desc: 'Réouverture automatique des forums archivés.' },
-      { key: 'tribunal', name: 'Tribunal Discord', icon: 'fa-gavel', desc: 'Procès interactifs et jugements par la communauté.' }
+      { key: 'tribunal', name: 'Jeu du Tribunal', icon: 'fa-gavel', desc: 'Procès interactifs et jugements par la communauté.' }
     ]
   },
   {

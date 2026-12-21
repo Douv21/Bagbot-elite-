@@ -74,7 +74,7 @@ module.exports = {
     // Tenter de générer une phrase unique via l'IA en temps réel
     if (target.id !== userId) {
       const { generateAiActionPhrase } = require('../../utils/aiActionHelper');
-      const aiPhrase = await generateAiActionPhrase('orgie', 'Organiser une orgie', interaction.member, targetMember);
+      const aiPhrase = await generateAiActionPhrase('orgie', 'Organiser une orgie', interaction.member || interaction.user, targetMember || target, interaction.channel?.nsfw ? false : null);
       if (aiPhrase) {
         actionMessage = aiPhrase;
       }

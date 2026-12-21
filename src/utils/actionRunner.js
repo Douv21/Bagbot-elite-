@@ -96,16 +96,10 @@ function getValidActionGifUrl(guildId, actionName) {
 }
 
 /**
- * Executes AI generation with a strict 1.2s timeout to ensure maximum speed.
+ * Même génération, avec un délai IA plus court. Une phrase locale prend le relais si l'IA tarde.
  */
 async function generateAiActionPhraseFast(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null) {
-  try {
-    const aiPromise = generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride);
-    const timeoutPromise = new Promise(resolve => setTimeout(() => resolve(null), 1200));
-    return await Promise.race([aiPromise, timeoutPromise]);
-  } catch (e) {
-    return null;
-  }
+  return generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride, 2500);
 }
 
 module.exports = {

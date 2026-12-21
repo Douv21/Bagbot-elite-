@@ -3292,8 +3292,8 @@ apiApp.post('/bot/announce/features', async (req, res) => {
         `🎲 **4. Action ou Vérité Adultes (NSFW)**\n` +
         `• Lancez \`/action-verite\` (Niveaux Soft, Hard, Extrême, Couple) avec des questions et défis osés inédits.\n` +
         `• Utilisez des commandes d'action (\`/calin\`, \`/embrasser\`, \`/fesser\`, \`/caresser\`, etc.) générées par l'IA et accompagnées de GIFs.\n\n` +
-        `⚖️ **5. Tribunal & Système de Jugement**\n` +
-        `• Ouvrez des procès avec \`/tribunal create\` : rôles attribués (Juge, Avocat, Accusé) et salon fermé après délibération.\n\n` +
+        `🎲 **5. Jeu du Tribunal**\n` +
+        `• Ouvrez des procès avec \`/tribunal\` : rôles attribués (Juge, Avocat, Accusé) et salon fermé après délibération.\n\n` +
         `🔢 **6. Salons de Comptage & Jokers de Sauvegarde**\n` +
         `• Participez aux salons de comptage (modes Normal, Inversé, Mathématique) et utilisez la \`🍀 Chance de Comptage\` pour sauver les erreurs !\n\n` +
         `📜 **7. Système de Quêtes & Missions**\n` +
@@ -3373,8 +3373,8 @@ apiApp.post('/bot/announce/commands', async (req, res) => {
       .setDescription(`Guide réservé à l'équipe de modération et d'administration du serveur **${guild.name}** :`)
       .addFields(
         {
-          name: '⚖️ Tribunal Discord & Procès',
-          value: '`/tribunal create` — Ouvrir un procès (Salon dédié, Rôles Juge, Avocat, Accusé)\n`/tribunal verdict` — Rendre le jugement final et appliquer la sentence\n`/tribunal close` — Clore et archiver la session de procès',
+          name: '🎲 Jeu du Tribunal',
+          value: '`/tribunal` — Lancer un faux procès (salon dédié, rôles Juge, Avocat, Accusé)',
           inline: false
         },
         {

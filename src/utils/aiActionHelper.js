@@ -1,5 +1,7 @@
 const { getMemberGender, getGenderInstruction } = require('./genderHelper');
 const { generateAiCompletion } = require('./aiManager');
+const { getCustomActionMessage } = require('../database/db');
+const { composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
 
 function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
   return Promise.race([
@@ -18,19 +20,6 @@ function isActionNsfw(actionName) {
   return NSFW_ACTIONS.includes((actionName || '').toLowerCase().trim());
 }
 
-const ACTION_ALIAS_MAP = {
-  '69': 'posture intime soixante-neuf sensuelle',
-  'sodo': 'caresse intime arrière très passionnée',
-  'branler': 'caresse manuelle intime et très torride',
-  'fuck': 'union charnelle passionnée et très intense',
-  'sucer': 'gâterie intime passionnée et très sensuelle',
-  'doigter': 'caresse intime digitale très sensuelle',
-  'orgasme': 'vague de plaisir et d\'extase intense',
-  'orgie': 'moment de séduction et d\'intimité collective',
-  'biffle': 'caresse masculine taquine et très osée',
-  'spank': 'fessée coquine et passionnée'
-};
-
 function isRefusalText(text) {
   if (!text || typeof text !== 'string') return true;
   const normalized = text.toLowerCase().replace(/[''′`]/g, "'");
@@ -46,56 +35,75 @@ function isRefusalText(text) {
   );
 }
 
-async function generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null) {
-  const author = getMemberGender(authorMember);
-  const target = targetMember ? getMemberGender(targetMember) : { gender: 'homme', pronoun: 'il' };
+const NARRATION = [
+  'raconté comme la première ligne d\'un roman', 'raconté comme une rumeur qui circule dans le salon',
+  'avec une métaphore inattendue', 'avec une courte réplique entre guillemets français « »',
+  'en commençant par un détail sensoriel (odeur, son, chaleur)', 'en commençant par la réaction de la cible',
+  'avec une chute drôle', 'avec du suspense', 'comme un commentaire sportif', 'sur un ton poétique', 'sur un ton insolent'
+];
 
-  const authorName = authorMember ? authorMember.displayName : 'Auteur';
-  const targetName = targetMember ? targetMember.displayName : 'Cible';
-  const isSolo = !targetMember || (authorMember && authorMember.id === targetMember.id);
-  const guildId = authorMember?.guild?.id || null; // guild peut être null en DM
+/** Demande une phrase à Groq/Gemini. Renvoie null si l'IA refuse, tarde ou répète une phrase récente. */
+async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, isSfw, recent, timeoutMs) {
+  const author = `${safeName(authorMember, 'Quelqu\'un')} (${getMemberGender(authorMember).gender})`;
+  const target = `${safeName(targetMember, 'quelqu\'un')} (${getMemberGender(targetMember).gender})`;
+  const say = text => (text ? render(text, authorMember, targetMember) : 'libre');
 
-  const rawAction = (actionName || '').toLowerCase().trim();
-  const isSfw = isSfwOverride !== null ? isSfwOverride : !isActionNsfw(rawAction);
-  const safeActionDisplay = ACTION_ALIAS_MAP[rawAction] || actionName;
-  const safeDescription = (actionDescription || '')
-    .replace(/69/gi, 'soixante-neuf')
-    .replace(/sodo\w*/gi, 'caresse intime')
-    .replace(/fuck/gi, 'union passionnée')
-    .replace(/branler/gi, 'caresse manuelle')
-    .replace(/sucer/gi, 'gâterie intime')
-    .replace(/biffle/gi, 'caresse masculine osée')
-    .replace(/spank/gi, 'fessée coquine');
-
-  // ── Prompt SFW ─────────────────────────────────────────────────────────────
-  if (isSfw) {
-    const systemPrompt = `Tu es un assistant d'écriture amical, mignon, drôle et ludique pour un bot Discord. Tu génères des phrases d'action simples, amusantes et sympathiques (100% SFW, jamais érotique).`;
-    const userPrompt = isSolo
-      ? `Phrase d'action amusante (max 200 caractères) : ${authorName} (${author.gender}) réalise "${safeActionDisplay}" (${safeDescription}) en solo. Accords parfaits. Pas de guillemets. Uniquement la phrase.`
-      : `Phrase d'action amusante (max 200 caractères) : ${authorName} (${author.gender}) fait "${safeActionDisplay}" (${safeDescription}) à ${targetName} (${target.gender}). Accords parfaits. Pas de guillemets. Uniquement la phrase.`;
-    try {
-      const res = await generateAiCompletionWithTimeout({ guildId, category: 'text', systemPrompt, userPrompt, temperature: 0.9, maxTokens: 220 }, 2500);
-      if (res && !isRefusalText(res)) return res.replace(/^["']|["']$/g, '');
-    } catch (err) {
-      console.warn('[AI Action Helper SFW]', err.message);
-    }
-    return null;
-  }
-
-  // ── Prompt NSFW : Groq uniquement, framing fiction neutre ──────────────────
-  const systemPrompt = `Tu es un auteur de romans de fiction populaires. Tu écris des courtes scènes intenses, passionnées et cinématiques entre personnages adultes consentants.`;
-  const userPrompt = isSolo
-    ? `Courte scène narrative (max 200 caractères) : ${authorName} (${author.gender}) vit un moment intense de "${safeActionDisplay}". Phrase directe et expressive. Pas de guillemets. Uniquement la phrase.`
-    : `Courte scène narrative (max 200 caractères) : ${authorName} (${author.gender}) et ${targetName} (${target.gender}) partagent un moment de "${safeActionDisplay}". Accords parfaits. Pas de guillemets. Uniquement la phrase.`;
+  const systemPrompt = isSfw
+    ? 'Tu écris en français des phrases d\'action drôles et attachantes pour un jeu Discord. Contenu tout public.'
+    : 'Tu écris en français des phrases d\'action sensuelles et audacieuses pour un jeu entre adultes consentants. Tu suggères au lieu de décrire crûment : tension, sous-entendus, humour.';
+  const userPrompt = [
+    `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.`,
+    `Action, à respecter : ${ingredients.theme}.`,
+    `Idée de départ, à réinventer sans la recopier : ${say(ingredients.geste)}`,
+    `Ambiance : ${say(ingredients.ambiance)} Style : ${NARRATION[Math.floor(Math.random() * NARRATION.length)]}.`,
+    recent.length ? `N'imite ni la tournure ni les images de ces phrases :\n- ${recent.slice(0, 5).join('\n- ')}` : '',
+    'Utilise les deux prénoms, sans indiquer le genre, avec des accords corrects. Réponds uniquement avec la phrase.'
+  ].filter(Boolean).join('\n');
 
   try {
-    const res = await generateAiCompletionWithTimeout({ guildId, category: 'text', systemPrompt, userPrompt, temperature: 0.95, maxTokens: 220 }, 2500);
-    if (res && !isRefusalText(res)) return res.replace(/^["']|["']$/g, '');
+    const res = await generateAiCompletionWithTimeout(
+      { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
+    );
+    if (isRefusalText(res)) return null;
+    const phrase = res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
+    if (!phrase || phrase.length > 400 || isTooSimilar(phrase, recent)) return null;
+    return phrase;
   } catch (err) {
-    console.warn('[AI Action Helper NSFW]', err.message);
+    console.warn('[AI Action Helper]', err.message);
+    return null;
   }
+}
 
-  return null;
+/**
+ * Phrase d'une action envers quelqu'un : IA si elle répond à temps, sinon composition locale.
+ * Renvoie null en solo ou pour une action inconnue : l'appelant garde alors son propre texte.
+ */
+async function generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null, timeoutMs = 4500) {
+  if (!authorMember || !targetMember || authorMember.id === targetMember.id) return null;
+
+  const action = (actionName || '').toLowerCase().trim();
+  const isSfw = isSfwOverride !== null ? isSfwOverride : !isActionNsfw(action);
+  const guildId = authorMember.guild?.id || null;
+  const scope = guildId || 'dm';
+
+  try {
+    const recent = getRecentPhrases(scope, action);
+    const ingredients = pickIngredients(action, isSfw);
+    if (!ingredients) return null;
+
+    let phrase = await askAiForPhrase(guildId, ingredients, authorMember, targetMember, isSfw, recent, timeoutMs);
+    if (!phrase) {
+      // Laisser une chance sur trois aux phrases personnalisées dans le dashboard
+      const custom = guildId && getCustomActionMessage(guildId, action);
+      if (custom?.target_message && Math.random() < 1 / 3) return null;
+      phrase = composePhrase(action, authorMember, targetMember, isSfw, recent);
+    }
+    if (phrase) rememberPhrase(scope, action, phrase);
+    return phrase;
+  } catch (err) {
+    console.error('[AI Action Helper] Erreur phrase d\'action :', err);
+    return null;
+  }
 }
 
 async function generateSensualText(instruction, lengthLimit = 300, guildId = null, targetMember = null) {
