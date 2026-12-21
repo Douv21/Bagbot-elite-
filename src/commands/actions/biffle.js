@@ -82,6 +82,12 @@ module.exports = {
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('biffle');
 
+    let nsfwClip = null;
+
+    if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('biffle', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
+
+    const files = nsfwClip ? [nsfwClip] : [];
+
     if (gifs && gifs.length > 0) {
       const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
       if (rawUrl && rawUrl.startsWith('/')) {
@@ -103,6 +109,7 @@ module.exports = {
       await interaction.channel.send({
         content: mention,
         embeds: [embed],
+        files,
         allowedMentions: { users: [target.id] }
       });
     } else {
@@ -110,6 +117,7 @@ module.exports = {
         await interaction.editReply({
           content: mention,
           embeds: [embed],
+          files,
           allowedMentions: mention ? { users: [target.id] } : { parse: [] }
         });
       } catch (dmErr) {
@@ -117,6 +125,7 @@ module.exports = {
         await interaction.editReply({
           content: mention,
           embeds: [embed],
+          files,
           allowedMentions: mention ? { users: [target.id] } : { parse: [] }
         }).catch(e2 => console.error('[DM Reply]', e2.message));
       }

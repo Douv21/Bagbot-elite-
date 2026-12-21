@@ -131,6 +131,12 @@ module.exports = {
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('orgasme');
 
+    let nsfwClip = null;
+
+    if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('orgasme', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
+
+    if (nsfwClip) { files.push(nsfwClip); targetFiles.push(new AttachmentBuilder(nsfwClip.attachment, { name: nsfwClip.name })); }
+
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
       if (randomGif.startsWith('/uploads/')) {
