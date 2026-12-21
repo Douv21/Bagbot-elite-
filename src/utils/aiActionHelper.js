@@ -129,8 +129,8 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
     } else {
       const ingredients = pickIngredients(action, isSfw, isPrivate);
       if (!ingredients) return null;
-      // +18 : seulement avec un modèle qui l'accepte (OpenRouter). Groq et Gemini refusent ou s'égarent (« poignée de porte »).
-      // Sans clé OpenRouter, ou si le modèle échoue, la banque de phrases prend le relais.
+      // +18 : modèles Groq qui acceptent le contenu adulte (Llama, Qwen, MiniMax), jamais GPT-OSS ni Gemini qui refusent ou s'égarent.
+      // Si le modèle refuse ou dérive, la banque de phrases prend le relais.
       if (isSfw || hasNsfwProvider()) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
       if (!phrase) phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
     }
