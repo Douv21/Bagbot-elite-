@@ -1584,6 +1584,52 @@ app.post('/api/config/action-gifs/delete', (req, res) => {
   }
 });
 
+// Déplacer un GIF rangé sous la mauvaise action
+app.post('/api/config/action-gifs/move', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const id = Number(req.body?.id);
+    const action = String(req.body?.action_name || '').trim();
+    if (!id || !/^[a-z0-9_-]{2,32}$/i.test(action)) return res.status(400).json({ error: 'GIF ou action invalide' });
+    const { db } = require('./database/db');
+    const r = db.prepare('UPDATE action_gifs SET action_name = ? WHERE guild_id = ? AND id = ?').run(action, guildId, id);
+    res.json({ success: r.changes > 0 });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Phrases personnalisées d'une action (une par ligne)
+app.get('/api/config/action-phrases', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const { db } = require('./database/db');
+    res.json(db.prepare('SELECT action_name, self_message, target_message FROM custom_action_messages WHERE guild_id = ?').all(guildId));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/config/action-phrases', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const action = String(req.body?.action_name || '').trim();
+    if (!/^[a-z0-9_-]{2,32}$/i.test(action)) return res.status(400).json({ error: 'Action invalide' });
+    const clean = v => String(v || '').split(/\r?\n/).map(l => l.trim().slice(0, 500)).filter(Boolean).slice(0, 100).join('\n');
+    const { updateCustomActionMessage } = require('./database/db');
+    updateCustomActionMessage(guildId, action, clean(req.body?.self_message), clean(req.body?.target_message));
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // --- RECOMPENSES PAR ACTION (KARMA & PIECES) ---
 app.get('/api/config/action-rewards', (req, res) => {
   try {

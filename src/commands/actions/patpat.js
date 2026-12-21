@@ -67,11 +67,12 @@ module.exports = {
     let gifs = guildId ? getActionGifs(guildId, 'patpat') : [];
     if (!gifs || gifs.length === 0) {
       try {
-        gifs = getActionGifsAnyGuild('patpat');
+        gifs = await require('../../utils/actionGifs').getDmActionGifs('patpat', interaction.user, target);
       } catch (e) {}
     }
 
-    const randomGif = getValidActionGifUrl(guildId, 'patpat');
+    const usable = (gifs || []).map(g => g.gif_url).filter(Boolean);
+    const randomGif = usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;
     if (randomGif) {
       if (randomGif.startsWith('/uploads/')) {
         const absPath = path.join(__dirname, '../../../public', randomGif);

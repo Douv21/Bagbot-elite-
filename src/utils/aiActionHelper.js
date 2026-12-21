@@ -1,8 +1,8 @@
-const { getMemberGender, getGenderInstruction } = require('./genderHelper');
+const { getMemberGender, getGenderInstruction, formatGenderMessage } = require('./genderHelper');
 const { generateAiCompletion } = require('./aiManager');
 const { ACTIONS } = require('../data/actionPhrases');
 const { getCustomActionMessage } = require('../database/db');
-const { composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
+const { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
 
 function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
   return Promise.race([
@@ -103,23 +103,29 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
     }
 
     const recent = getRecentPhrases(scope, action);
-    if (isSolo) {
-      const custom = guildId && getCustomActionMessage(guildId, action);
-      if (custom?.self_message) return null;
-      const phrase = composeSolo(action, author, recent);
-      if (phrase) rememberPhrase(scope, action, phrase);
+
+    // Phrases écrites par les admins dans le dashboard : toujours prioritaires
+    const customGuild = guildId || author.guild?.id;
+    const custom = customGuild && getCustomActionMessage(customGuild, action);
+    const own = splitPhrases(custom?.[isSolo ? 'self_message' : 'target_message']);
+    if (own.length) {
+      const rendered = own.map(text => render(formatGenderMessage(text, author, target), author, target));
+      const fresh = rendered.filter(text => !recent.slice(0, Math.min(recent.length, rendered.length - 1)).includes(text));
+      const phrase = pick(fresh.length ? fresh : rendered);
+      rememberPhrase(scope, action, phrase);
       return phrase;
     }
 
-    const ingredients = pickIngredients(action, isSfw, isPrivate);
-    if (!ingredients) return null;
-
-    let phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
-    if (!phrase) {
-      // Laisser une chance sur trois aux phrases personnalisées dans le dashboard
-      const custom = guildId && getCustomActionMessage(guildId, action);
-      if (custom?.target_message && Math.random() < 1 / 3) return null;
-      phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
+    let phrase = null;
+    if (isSolo) {
+      phrase = composeSolo(action, author, recent);
+    } else {
+      const ingredients = pickIngredients(action, isSfw, isPrivate);
+      if (!ingredients) return null;
+      // L'IA n'écrit que les phrases tout public : sur le contenu +18 elle refuse ou s'égare (« poignée de porte »).
+      // La banque de phrases, précise et vérifiée, prend le relais.
+      if (isSfw) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
+      if (!phrase) phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
     }
     if (phrase) rememberPhrase(scope, action, phrase);
     return phrase;

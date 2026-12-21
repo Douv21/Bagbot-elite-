@@ -2224,6 +2224,8 @@
                       <option value="touche">Touche (/touche)</option>
                       <option value="tromper">Tromper (/tromper)</option>
                       <option value="vin">Vin (/vin)</option>
+                      <option value="biffle">🍆 Biffle (/biffle)</option>
+                      <option value="spank">🍑 Fessée (/spank)</option>
                     </optgroup>
                     <optgroup label="🤝 Actions SFW & Amicales">
                       <option value="gifle">👋 Gifle (/gifle)</option>
@@ -2429,6 +2431,29 @@
           <!-- Tab: Action GIFs -->
           <div id="tab-gifs" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-file-video"></i> GIFs pour les Commandes d'Action</h2>
+
+            <div class="card glass mb-4" id="card-action-phrases">
+              <h3><i class="fa-solid fa-comment-dots"></i> Phrases personnalisées par action</h3>
+              <p class="text-muted" style="margin:.3rem 0 .8rem">Écrivez vos propres phrases, <b>une par ligne</b>. Dès qu'une action en a, le bot pioche uniquement dedans (serveur et MP).
+              Repères : <code>{A}</code> = qui fait l'action, <code>{T}</code> = qui la reçoit, <code>{T:il/elle}</code>, <code>{T:le/la}</code>, <code>{T:e}</code> (accord féminin) selon le genre de la cible (mêmes repères en <code>{A:…}</code> pour l'auteur). Laissez vide pour les phrases automatiques.</p>
+              <div class="form-group">
+                <label for="phrase_action_name">Action</label>
+                <select id="phrase_action_name"></select>
+              </div>
+              <div class="form-group">
+                <label for="phrase_target">Phrases avec une cible</label>
+                <textarea id="phrase_target" rows="6" placeholder="{A} prend {T} dans ses bras et {T:le/la} serre fort."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="phrase_self">Phrases sans cible (seul)</label>
+                <textarea id="phrase_self" rows="3" placeholder="{A} ..."></textarea>
+              </div>
+              <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+                <button type="button" class="btn btn-primary" id="btn-phrase-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
+                <button type="button" class="btn btn-secondary" id="btn-phrase-clear"><i class="fa-solid fa-eraser"></i> Revenir aux phrases automatiques</button>
+                <span id="phrase-count" class="text-muted" style="align-self:center"></span>
+              </div>
+            </div>
             
             <!-- GIFs list and previews -->
             <div class="card glass mb-4">
@@ -2484,6 +2509,8 @@
                     <option value="touche">Touche (/touche)</option>
                     <option value="tromper">Tromper (/tromper)</option>
                     <option value="vin">Vin (/vin)</option>
+                    <option value="biffle">🍆 Biffle (/biffle)</option>
+                    <option value="spank">🍑 Fessée (/spank)</option>
                   </optgroup>
                   <optgroup label="🤝 Actions SFW & Amicales">
                     <option value="gifle">👋 Gifle (/gifle)</option>
@@ -2552,6 +2579,8 @@
                       <option value="touche">Touche (/touche)</option>
                       <option value="tromper">Tromper (/tromper)</option>
                       <option value="vin">Vin (/vin)</option>
+                      <option value="biffle">🍆 Biffle (/biffle)</option>
+                      <option value="spank">🍑 Fessée (/spank)</option>
                     </optgroup>
                     <optgroup label="🤝 Actions SFW & Amicales">
                       <option value="gifle">👋 Gifle (/gifle)</option>

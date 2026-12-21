@@ -76,7 +76,7 @@ module.exports = {
     let gifs = guildId ? getActionGifs(guildId, 'biffle') : [];
     if (!gifs || gifs.length === 0) {
       try {
-        gifs = getActionGifsAnyGuild('biffle');
+        gifs = await require('../../utils/actionGifs').getDmActionGifs('biffle', interaction.user, target);
       } catch (e) {}
     }
 

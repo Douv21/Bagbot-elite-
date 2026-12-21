@@ -97,8 +97,8 @@ module.exports = {
       }
 
       // Sélectionner une phrase aléatoire si des alternatives séparées par "||" existent
-      if (actionMessage.includes('||')) {
-        const parts = actionMessage.split('||').map(p => p.trim()).filter(p => p.length > 0);
+      if (/\|\||\n/.test(actionMessage)) {
+        const parts = actionMessage.split(/\|\||\n/).map(p => p.trim()).filter(p => p.length > 0);
         if (parts.length > 0) {
           actionMessage = parts[Math.floor(Math.random() * parts.length)];
         }
@@ -123,7 +123,7 @@ module.exports = {
       gifs = getActionGifs(guildId, 'embrasser');
     } else {
       try {
-        gifs = db.prepare('SELECT * FROM action_gifs WHERE action_name = ?').all('embrasser');
+        gifs = await require('../../utils/actionGifs').getDmActionGifs('embrasser', interaction.user, target);
       } catch (e) {
         console.error('Erreur lecture gifs en MP:', e);
       }

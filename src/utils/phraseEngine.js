@@ -129,4 +129,7 @@ function areAdultsOn(shared) {
   return shared.guild.channels.cache.some(channel => channel.nsfw);
 }
 
-module.exports = { composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity };
+/** Phrases saisies dans le dashboard : une par ligne (l'ancien séparateur « || » marche aussi). */
+const splitPhrases = text => String(text || '').split(/\r?\n|\|\|/).map(t => t.trim()).filter(t => t.length >= 3).slice(0, 100);
+
+module.exports = { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity };

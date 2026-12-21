@@ -70,7 +70,7 @@ module.exports = {
     let gifs = guildId ? getActionGifs(guildId, 'gifle') : [];
     if (!gifs || gifs.length === 0) {
       try {
-        gifs = getActionGifsAnyGuild('gifle');
+        gifs = await require('../../utils/actionGifs').getDmActionGifs('gifle', interaction.user, target);
       } catch (e) {}
     }
 

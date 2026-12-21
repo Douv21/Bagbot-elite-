@@ -3352,6 +3352,28 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           
           overlay.appendChild(delBtn);
+
+          // Déplacer vers une autre action (GIF mal rangé)
+          const moveSel = document.createElement('select');
+          moveSel.className = 'gif-move-select';
+          moveSel.title = 'Déplacer ce GIF vers une autre action';
+          moveSel.innerHTML = '<option value="">↪ Déplacer vers…</option>' +
+            Array.from(document.querySelectorAll('#select-action-view option'))
+              .filter(o => o.value !== gif.action_name)
+              .map(o => `<option value="${o.value}">${o.textContent}</option>`).join('');
+          moveSel.addEventListener('click', e => e.stopPropagation());
+          moveSel.addEventListener('change', () => {
+            if (!moveSel.value) return;
+            fetch('/api/config/action-gifs/move', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: gif.id, action_name: moveSel.value })
+            }).then(r => r.json()).then(d => {
+              if (d.success) { showToast('GIF déplacé !'); fetchAndRenderGifs(); }
+              else alert('Déplacement impossible.');
+            });
+          });
+          overlay.appendChild(moveSel);
           card.appendChild(overlay);
           container.appendChild(card);
         });
@@ -3363,6 +3385,44 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('select-action-view').addEventListener('change', fetchAndRenderGifs);
+
+  // --- PHRASES PERSONNALISÉES PAR ACTION ---
+  (() => {
+    const sel = document.getElementById('phrase_action_name');
+    const tTarget = document.getElementById('phrase_target');
+    const tSelf = document.getElementById('phrase_self');
+    const count = document.getElementById('phrase-count');
+    if (!sel || !tTarget || !tSelf) return;
+    let saved = {};
+    const source = document.querySelector('#select-action-view optgroup[label*="NSFW"]')?.parentElement || document.getElementById('select-action-view');
+    // Seulement les vraies actions entre membres (pas travailler, daily…)
+    sel.innerHTML = Array.from(source.querySelectorAll('optgroup'))
+      .filter(g => !/Économiques/i.test(g.label))
+      .map(g => `<optgroup label="${g.label}">${g.innerHTML}</optgroup>`).join('');
+    const lines = v => String(v || '').split(/\r?\n|\|\|/).map(l => l.trim()).filter(Boolean);
+    const show = () => {
+      const row = saved[sel.value] || {};
+      tTarget.value = lines(row.target_message).join('\n');
+      tSelf.value = lines(row.self_message).join('\n');
+      const n = lines(row.target_message).length + lines(row.self_message).length;
+      count.textContent = n ? `${n} phrase(s) perso utilisée(s) pour cette action` : 'Phrases automatiques pour cette action';
+    };
+    const load = () => fetch('/api/config/action-phrases').then(r => r.ok ? r.json() : []).then(rows => {
+      saved = {}; (rows || []).forEach(r => { saved[r.action_name] = r; }); show();
+    }).catch(() => {});
+    const save = (target, self) => fetch('/api/config/action-phrases', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action_name: sel.value, target_message: target, self_message: self })
+    }).then(r => r.json()).then(d => { if (d.success) { showToast('Phrases enregistrées !'); load(); } else alert(d.error || 'Erreur'); });
+    sel.addEventListener('change', show);
+    document.getElementById('btn-phrase-save').addEventListener('click', () => save(tTarget.value, tSelf.value));
+    document.getElementById('btn-phrase-clear').addEventListener('click', () => {
+      if (confirm('Effacer les phrases perso de cette action ?')) save('', '');
+    });
+    document.addEventListener('dashboard:guilds-ready', load);
+    document.querySelector('[data-tab="tab-gifs"]')?.addEventListener('click', load);
+    load();
+  })();
 
   const formAddGif = document.getElementById('form-add-gif');
   formAddGif.addEventListener('submit', (e) => {
