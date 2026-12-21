@@ -6389,7 +6389,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (k.provider === 'gemini') {
         providerBadge = '<span class="badge" style="background: rgba(52,152,219,0.2); color: #3498db; padding: 4px 8px; border-radius: 4px; font-weight: bold;">✨ Gemini API</span>';
       } else if (k.provider === 'ollama') {
-        providerBadge = '<span class="badge" style="background: rgba(155,89,182,0.2); color: #9b59b6; padding: 4px 8px; border-radius: 4px; font-weight: bold;">🏠 Ollama Local</span>';
+        providerBadge = '<span class="badge" style="background: rgba(155,89,182,0.2); color: #9b59b6; padding: 4px 8px; border-radius: 4px; font-weight: bold;">🏠 Ollama Local</span>';      } else if (k.provider === 'openrouter') {
+        providerBadge = '<span class="badge" style="background: rgba(231,76,60,0.2); color: #e74c3c; padding: 4px 8px; border-radius: 4px; font-weight: bold;">🔞 OpenRouter</span>';
       }
       tdProvider.innerHTML = providerBadge;
 

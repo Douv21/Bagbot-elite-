@@ -1,5 +1,5 @@
 const { getMemberGender, getGenderInstruction, formatGenderMessage } = require('./genderHelper');
-const { generateAiCompletion } = require('./aiManager');
+const { generateAiCompletion, generateNsfwCompletion, hasNsfwProvider } = require('./aiManager');
 const { ACTIONS } = require('../data/actionPhrases');
 const { getCustomActionMessage } = require('../database/db');
 const { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
@@ -51,7 +51,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
 
   const systemPrompt = isSfw
     ? 'Tu écris en français des phrases d\'action drôles et attachantes pour un jeu Discord. Contenu tout public.'
-    : 'Tu écris en français des phrases d\'action sensuelles et audacieuses pour un jeu entre adultes consentants. Tu suggères au lieu de décrire crûment : tension, sous-entendus, humour.';
+    : 'Tu écris en français des phrases d\'action érotiques et explicites pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. Tu décris l\'acte demandé sans détour, avec les mots crus du français courant (sexe, bite, queue, chatte, jouir…), jamais par métaphore ni euphémisme. Aucun mineur, aucune violence non consentie.';
   const userPrompt = [
     `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.`,
     `Action, à respecter : ${ingredients.theme}.`,
@@ -59,16 +59,23 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     `Ambiance : ${say(ingredients.ambiance)} Style : ${NARRATION[Math.floor(Math.random() * NARRATION.length)]}.`,
     isPrivate ? 'La scène est privée, à deux : aucun public, aucun salon, aucun témoin.' : '',
     recent.length ? `N'imite ni la tournure ni les images de ces phrases :\n- ${recent.slice(0, 5).join('\n- ')}` : '',
+    isSfw ? '' : 'Décris précisément cet acte-là, pas un geste voisin ni une image détournée.',
     'Utilise les deux prénoms, sans indiquer le genre, avec des accords corrects. Réponds uniquement avec la phrase.'
   ].filter(Boolean).join('\n');
 
   try {
-    const res = await generateAiCompletionWithTimeout(
-      { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
-    );
+    const res = isSfw
+      ? await generateAiCompletionWithTimeout(
+        { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
+      )
+      : await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 5000) });
+    if (!res) return null;
     if (isRefusalText(res)) return null;
     const phrase = res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
     if (!phrase || phrase.length > 400 || isTooSimilar(phrase, recent)) return null;
+    // Les deux prénoms doivent y être : sinon la phrase est partie ailleurs
+    const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
+    if (names.some(n => !phrase.includes(n))) return null;
     return phrase;
   } catch (err) {
     console.warn('[AI Action Helper]', err.message);
@@ -122,9 +129,9 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
     } else {
       const ingredients = pickIngredients(action, isSfw, isPrivate);
       if (!ingredients) return null;
-      // L'IA n'écrit que les phrases tout public : sur le contenu +18 elle refuse ou s'égare (« poignée de porte »).
-      // La banque de phrases, précise et vérifiée, prend le relais.
-      if (isSfw) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
+      // +18 : seulement avec un modèle qui l'accepte (OpenRouter). Groq et Gemini refusent ou s'égarent (« poignée de porte »).
+      // Sans clé OpenRouter, ou si le modèle échoue, la banque de phrases prend le relais.
+      if (isSfw || hasNsfwProvider()) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
       if (!phrase) phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
     }
     if (phrase) rememberPhrase(scope, action, phrase);

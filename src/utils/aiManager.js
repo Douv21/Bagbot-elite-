@@ -715,6 +715,76 @@ Réponds STRICTEMENT avec un objet JSON unique au format :
 /**
  * Teste la validité d'une clé API Groq, Gemini ou Ollama
  */
+/**
+ * OpenRouter (API compatible OpenAI) : modèles qui acceptent le contenu adulte entre adultes consentants.
+ * Utilisé uniquement pour les phrases d'action +18, là où Groq et Gemini refusent ou édulcorent.
+ * Le modèle peut être changé dans .env : OPENROUTER_NSFW_MODELS=modele1,modele2
+ */
+const OPENROUTER_NSFW_MODELS = (process.env.OPENROUTER_NSFW_MODELS || 'deepseek/deepseek-v4.1-flash,cognitivecomputations/dolphin-mistral-24b-venice-edition:free')
+  .split(',').map(m => m.trim()).filter(Boolean);
+
+async function callOpenRouterApi(apiKey, systemPrompt, userPrompt, { models = OPENROUTER_NSFW_MODELS, temperature = 1, maxTokens = 220, timeoutMs = 6000 } = {}) {
+  let lastError = null;
+  const started = Date.now();
+  for (const model of models) {
+    const left = timeoutMs - (Date.now() - started);
+    if (left < 800) break;
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'X-Title': 'Bagbot Elite'
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+            { role: 'user', content: userPrompt }
+          ],
+          temperature,
+          max_tokens: maxTokens,
+          reasoning: { enabled: false }
+        }),
+        signal: AbortSignal.timeout(left)
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        lastError = new Error(`OpenRouter (${model}) HTTP ${response.status}: ${text.substring(0, 200)}`);
+        if (response.status === 401 || response.status === 403) throw lastError;
+        continue;
+      }
+      const data = await response.json();
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (content && !isRefusalResponse(content)) return content;
+      lastError = new Error(`OpenRouter (${model}) : réponse vide ou refus`);
+    } catch (err) {
+      lastError = err;
+      if (/HTTP 40[13]/.test(err.message)) throw err;
+    }
+  }
+  throw lastError || new Error('OpenRouter indisponible');
+}
+
+/** Clés OpenRouter actives (usage « tous » ou « texte »). */
+function hasNsfwProvider() {
+  return getAiKeys(null, 'text').some(k => k.is_active === 1 && k.provider === 'openrouter');
+}
+
+/** Texte adulte : essaie chaque clé OpenRouter. Renvoie null s'il n'y en a pas ou si tout échoue. */
+async function generateNsfwCompletion({ systemPrompt, userPrompt, temperature = 1, maxTokens = 220, timeoutMs = 6000 }) {
+  const keys = getAiKeys(null, 'text').filter(k => k.is_active === 1 && k.provider === 'openrouter');
+  for (const key of keys) {
+    try {
+      return await callOpenRouterApi(key.api_key, systemPrompt, userPrompt, { temperature, maxTokens, timeoutMs });
+    } catch (err) {
+      console.warn('[AI Manager] OpenRouter :', err.message);
+    }
+  }
+  return null;
+}
+
 async function testAiKey(provider, apiKey) {
   try {
     if (provider === 'groq') {
@@ -723,6 +793,9 @@ async function testAiKey(provider, apiKey) {
     } else if (provider === 'gemini') {
       const res = await callGeminiApi(apiKey, null, 'Test', 'Bonjour', 0.5, 10);
       return { success: true, message: `✅ Clé Gemini valide ! Réponse : "${res.substring(0, 50)}"` };
+    } else if (provider === 'openrouter') {
+      const res = await callOpenRouterApi(apiKey, 'Test', 'Réponds juste : bonjour', { maxTokens: 10, timeoutMs: 15000 });
+      return { success: true, message: `✅ Clé OpenRouter valide ! Réponse : "${res.substring(0, 50)}"` };
     } else if (provider === 'ollama') {
       const hostUrl = apiKey || 'http://127.0.0.1:11434';
       const res = await callOllamaApi(hostUrl, 'qwen2.5:7b', 'Test', 'Bonjour', 0.5, 10);
@@ -744,6 +817,9 @@ async function testAiKey(provider, apiKey) {
 }
 
 module.exports = {
+  callOpenRouterApi,
+  generateNsfwCompletion,
+  hasNsfwProvider,
   callGroqApi,
   callGroqVisionApi,
   callGeminiApi,
