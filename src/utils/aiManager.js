@@ -25,7 +25,7 @@ function isRefusalResponse(text) {
 /**
  * Appelle l'API Groq (OpenAI Compatible)
  */
-async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null) {
+async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 3500, json = false } = {}) {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
   
   const messages = [];
@@ -62,16 +62,17 @@ async function callGroqApi(apiKey, model, systemPrompt, userPrompt, temperature 
           // Les modèles GPT-OSS réfléchissent avant de répondre : on leur laisse la place, avec un effort réduit.
           ...(targetModel.startsWith('openai/gpt-oss')
             ? { reasoning_effort: 'low', include_reasoning: false, max_tokens: maxTokens + 600 }
-            : { max_tokens: maxTokens })
+            : { max_tokens: maxTokens }),
+          ...(json ? { response_format: { type: 'json_object' } } : {})
         }),
-        signal: AbortSignal.timeout(3500)
+        signal: AbortSignal.timeout(timeoutMs)
       });
 
       if (response.ok) {
         const data = await response.json();
         if (data.choices && data.choices[0] && data.choices[0].message) {
           const content = data.choices[0].message.content.trim();
-          if (!isRefusalResponse(content)) {
+          if (json ? content : !isRefusalResponse(content)) {
             return content;
           }
           lastError = new Error(`Groq model returned safety refusal: ${content}`);
@@ -154,7 +155,7 @@ async function callGroqVisionApi(apiKey, model, prompt, imageUrl, temperature = 
 /**
  * Appelle l'API Google AI Studio Gemini
  */
-async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, imageUrl = null) {
+async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, imageUrl = null, { timeoutMs = imageUrl ? 15000 : 3500, json = false } = {}) {
   const targetModel = currentGeminiModel(model);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
 
@@ -184,7 +185,8 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
     contents,
     generationConfig: {
       temperature,
-      maxOutputTokens: Math.max(maxTokens, 1024)
+      maxOutputTokens: Math.max(maxTokens, 1024),
+      ...(json ? { responseMimeType: 'application/json' } : {})
     }
   };
 
@@ -200,7 +202,7 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(imageUrl ? 15000 : 3500)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   if (!response.ok) {
@@ -549,6 +551,35 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
 }
 
 /**
+ * Demande une réponse JSON longue à Groq ou Gemini (sans les secours lents ni les services sans clé).
+ * provider : 'auto', 'groq' ou 'gemini'. Renvoie { data, provider } ; lève une erreur lisible sinon.
+ */
+async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000 }) {
+  const config = currentModels(getAiConfig(guildId) || {});
+  const keys = getAiKeys(null, 'server').filter(k => k.is_active === 1);
+  const order = provider === 'auto' ? ['gemini', 'groq'] : [provider];
+  const usable = keys.filter(k => order.includes(k.provider)).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
+  if (!usable.length) throw new Error('Aucune clé active pour ce fournisseur. Ajoutez-en une dans « Clés et modèles IA ».');
+
+  let lastError = null;
+  for (const key of usable) {
+    try {
+      const options = { timeoutMs, json: true };
+      const text = key.provider === 'groq'
+        ? await callGroqApi(key.api_key, config.groq_server_model, systemPrompt, userPrompt, 0.3, maxTokens, null, options)
+        : await callGeminiApi(key.api_key, config.gemini_model, systemPrompt, userPrompt, 0.3, maxTokens * 2, null, null, options);
+      const match = text.match(/\{[\s\S]*\}/);
+      return { data: JSON.parse(match ? match[0] : text), provider: key.provider };
+    } catch (err) {
+      lastError = err;
+      console.warn(`[AI Manager] Plan JSON, clé ${key.id} (${key.provider}) : ${err.message}`);
+    }
+  }
+  const reason = lastError instanceof SyntaxError ? 'sa réponse était incomplète' : lastError.message.slice(0, 160);
+  throw new Error(`L'IA n'a pas pu répondre (${reason}).`);
+}
+
+/**
  * Redimensionne une image base64 à max 600x600 px pour réduire considérablement le nombre de tokens Groq et accélérer l'analyse
  */
 async function compressBase64Image(base64Data, maxDim = 600) {
@@ -715,6 +746,7 @@ module.exports = {
   callOllamaApi,
   callPollinationsFallback,
   generateAiCompletion,
+  generateAiJson,
   analyzeAgeWithAi,
   testAiKey
 };

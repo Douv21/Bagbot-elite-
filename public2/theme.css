@@ -344,3 +344,65 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 }
 .view-config input[type="checkbox"]:not(.forum-checkbox, .checkbox-group input):checked { background: var(--primary-color); border-color: var(--primary-color); }
 .view-config input[type="checkbox"]:not(.forum-checkbox, .checkbox-group input):checked::before { transform: translateX(20px); }
+
+/* ── Réorganisation IA ────────────────────────────────────────────────────── */
+.reorg-intro { color: var(--text-muted); max-width: 72ch; margin-bottom: 20px; }
+.reorg-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.reorg-ideas button, .reorg-select button, .reorg-toggle button {
+  border: 1px solid var(--border-color); background: none; color: var(--text-color); border-radius: 999px;
+  padding: 6px 12px; font-size: 0.86rem; cursor: pointer; transition: border-color 0.2s, background-color 0.2s;
+}
+.reorg-ideas button:hover, .reorg-select button:hover { border-color: var(--primary-color); }
+.reorg-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; margin-bottom: 18px; }
+.reorg-options .form-group { margin: 0; min-width: 240px; }
+.reorg-perms { margin-top: 22px; }
+.reorg-summary p:first-child { font-size: 1.05rem; }
+.reorg-meta { color: var(--text-muted); font-size: 0.88rem; }
+.reorg-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.reorg-columns .card { margin: 0; }
+.reorg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.reorg-head h3 { margin: 0 !important; }
+.reorg-select, .reorg-toggle { display: flex; gap: 6px; }
+.reorg-toggle button[aria-selected="true"] { background: var(--primary-soft); border-color: var(--primary-color); }
+.reorg-group { font: 600 0.82rem var(--font-sans); color: var(--text-muted); margin: 16px 0 4px; }
+.reorg-change { display: flex; align-items: flex-start; gap: 12px; padding: 10px; border-radius: 10px; cursor: pointer; transition: background-color 0.15s; }
+.reorg-change:hover { background: var(--bg-card-soft); }
+.reorg-change > i { margin-top: 4px; width: 16px; text-align: center; color: var(--text-faint); }
+.reorg-change b { display: block; font-weight: 600; font-size: 0.93rem; overflow-wrap: anywhere; }
+.reorg-change small { display: block; color: var(--text-muted); font-size: 0.83rem; }
+#tab-reorg .reorg-change input[type="checkbox"] { width: 20px !important; height: 20px !important; flex: none; margin-top: 2px; border-radius: 6px; }
+#tab-reorg .reorg-change input[type="checkbox"]::before { display: none; }
+#tab-reorg .reorg-change input[type="checkbox"]:checked { background: var(--primary-color) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.reorg-change.sensitive { background: rgba(255, 180, 84, 0.06); }
+.reorg-warning { color: #ffb454 !important; }
+.reorg-tree { max-height: 70vh; overflow-y: auto; }
+.reorg-category { margin-bottom: 14px; animation: rise 0.35s var(--ease) both; }
+.reorg-category-name { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 4px; }
+.reorg-category.is-new .reorg-category-name { color: #ffb454; }
+.reorg-category ul { list-style: none; }
+.reorg-category li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--text-color); font-size: 0.92rem; overflow-wrap: anywhere; }
+.reorg-category li i { color: var(--text-faint); font-size: 0.8rem; width: 14px; }
+.reorg-empty { color: var(--text-faint) !important; font-style: italic; }
+.reorg-badge { font-size: 0.68rem; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 1px 7px; border-radius: 999px; background: rgba(255, 180, 84, 0.15); color: #ffb454; }
+.reorg-badge.adult { background: rgba(255, 92, 154, 0.15); color: #ff8ab6; margin-left: auto; }
+.reorg-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 24px; }
+.reorg-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.reorg-cancel { background: none; border: 1px solid var(--border-color-strong); color: var(--text-color); }
+.reorg-bar { height: 8px; border-radius: 8px; background: var(--bg-inset); overflow: hidden; margin: 12px 0 8px; }
+.reorg-bar span { display: block; height: 100%; width: 0; background: var(--neon); background-size: 200% 100%; animation: neon-flow 3s linear infinite; transition: width 0.4s var(--ease); }
+.reorg-errors { color: #ff9a9a; font-size: 0.88rem; padding-left: 18px; margin-top: 8px; }
+.reorg-backups { list-style: none; margin-top: 12px; }
+.reorg-backups li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-color); }
+.reorg-backups b { display: block; font-weight: 600; }
+.reorg-backups small { color: var(--text-muted); }
+.reorg-backups .btn { background: none; border: 1px solid var(--border-color-strong); color: var(--text-color); flex: none; }
+@media (max-width: 900px) {
+  .reorg-columns { grid-template-columns: 1fr; }
+  .reorg-tree { max-height: none; }
+}
+@media (max-width: 640px) {
+  .reorg-options .form-group { min-width: 0; width: 100%; }
+  .reorg-perms { margin-top: 0; }
+  .reorg-actions .btn { flex: 1 1 100%; }
+  .reorg-backups li { flex-direction: column; align-items: stretch; }
+}

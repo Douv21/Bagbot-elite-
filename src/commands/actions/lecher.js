@@ -22,7 +22,7 @@ module.exports = {
         const randomMember = members ? members.filter(m => m.id !== userId).random() : null;
         target = randomMember ? randomMember.user : interaction.user;
       } else {
-        target = interaction.user;
+        target = await require('../../utils/actionRunner').resolveTarget(interaction);
       }
     }
 
@@ -72,7 +72,7 @@ module.exports = {
     let actionMessage = "";
 
     // Tenter de générer une phrase unique via l'IA en temps réel
-    if (target.id !== userId) {
+    {
       const { generateAiActionPhrase } = require('../../utils/aiActionHelper');
       const aiPhrase = await generateAiActionPhrase('lecher', 'Lécher quelqu\'un', interaction.member || interaction.user, targetMember || target, interaction.channel?.nsfw ? false : null);
       if (aiPhrase) {
@@ -105,7 +105,7 @@ module.exports = {
       }
 
       const { formatGenderMessage } = require('../../utils/genderHelper');
-      actionMessage = formatGenderMessage(actionMessage, interaction.member, targetMember);
+      actionMessage = formatGenderMessage(actionMessage, interaction.member || interaction.user, targetMember || target);
     }
 
     const embed = new EmbedBuilder()

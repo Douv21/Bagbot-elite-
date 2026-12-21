@@ -398,4 +398,55 @@ const ACTIONS = {
     '{A} laisse à {T} la clé de sa chambre, et une heure précise.' ] }
 };
 
-module.exports = { AMBIANCES, REACTIONS, ACTIONS };
+// Formules qui supposent un public : jamais utilisées en message privé
+const PUBLIC_ONLY = /salon|témoin|tout le monde|jury|scandale|par ici/i;
+
+// Actions lancées sans cible : une phrase au hasard, accordée à la personne
+const SOLO = {
+  '69': ['{A} tente un 69 en solo. L\'anatomie dit non.', '{A} cherche partenaire pour un chiffre qui se joue à deux.'],
+  agenouiller: ['{A} s\'agenouille devant son miroir, et se trouve très convaincant{a:|e}.', '{A} pose un genou à terre, au cas où quelqu\'un passerait.'],
+  attrape: ['{A} referme les bras sur du vide, avec beaucoup de conviction.', '{A} s\'attrape par les épaules et ne se lâche plus.'],
+  batailleoreiller: ['{A} déclare la guerre à son oreiller, et perd.', '{A} se retrouve seul{a:|e} au milieu des plumes, essoufflé{a:|e} et {a:victorieux|victorieuse}.'],
+  biffle: ['{A} répète son geste dans le vide, avec un sérieux inquiétant.', '{A} dégaine, regarde à gauche, à droite... personne. Dommage.'],
+  branler: ['{A} ferme la porte, baisse la lumière et prend soin de {a:lui-même|elle-même}.', '{A} s\'accorde un moment très privé, une main bien occupée.'],
+  calin: ['{A} se serre dans ses propres bras, et ça fait du bien.', '{A} enlace son coussin préféré, qui ne se plaint pas.'],
+  caresser: ['{A} laisse ses doigts courir sur sa propre peau, les yeux fermés.', '{A} se caresse la nuque en pensant à quelqu\'un.'],
+  chatouiller: ['{A} tente de se chatouiller. La science avait prévenu.', '{A} se fait rire {a:tout seul|toute seule}, sans même se toucher.'],
+  collier: ['{A} attache un collier à son propre cou et admire le résultat.', '{A} fait cliqueter la boucle de son collier, en attendant qu\'on tire dessus.'],
+  cuisiner: ['{A} se mijote un festin pour une personne, et en reprend deux fois.', '{A} cuisine en chantant, {a:seul|seule} aux commandes.'],
+  danser: ['{A} danse {a:seul|seule} au milieu de la pièce, sans la moindre retenue.', '{A} ondule des hanches devant son miroir.'],
+  deshabiller: ['{A} fait tomber ses vêtements un à un, pour le seul plaisir du miroir.', '{A} se déshabille lentement, comme si on {a:le|la} regardait.'],
+  doigter: ['{A} glisse une main entre ses cuisses et laisse son imagination faire le reste.', '{A} explore son propre plaisir du bout des doigts.'],
+  dormir: ['{A} s\'endort en étoile de mer, {a:seul maître|seule maîtresse} du lit.', '{A} se glisse sous la couette avec ses rêves les moins sages.'],
+  douche: ['{A} prend une douche brûlante, et prend surtout son temps.', '{A} chante sous la douche, sans pitié pour les voisins.'],
+  embrasser: ['{A} embrasse son miroir, qui ne dit pas non.', '{A} s\'entraîne sur le dos de sa main. Technique prometteuse.'],
+  flirter: ['{A} se lance un clin d\'œil dans la glace, et rougit.', '{A} répète ses meilleures phrases d\'accroche devant le miroir.'],
+  fuck: ['{A} a une envie folle, et personne sous la main. Enfin, presque.', '{A} se débrouille {a:seul|seule}, et ne s\'en sort pas si mal.'],
+  gifle: ['{A} se met une petite gifle pour se réveiller.', '{A} se remet les idées en place, {a:tout seul|toute seule}.'],
+  laisse: ['{A} tient sa propre laisse et ne sait plus très bien qui promène qui.', '{A} enroule une laisse autour de son poignet, en attendant preneur.'],
+  lecher: ['{A} essaie de se lécher le coude. Encore raté.', '{A} se lèche les lèvres, avec une idée derrière la tête.'],
+  lit: ['{A} s\'étale en diagonale sur un lit beaucoup trop grand.', '{A} tapote la place vide à côté, au cas où.'],
+  masser: ['{A} se masse les épaules en rêvant d\'une deuxième paire de mains.', '{A} dénoue ses propres tensions, une par une.'],
+  mordre: ['{A} se mord la lèvre, et ce n\'est pas de faim.', '{A} se mord la langue. Aïe.'],
+  mouiller: ['{A} pense à quelque chose de précis, et son corps répond aussitôt.', '{A} fait monter la température, {a:tout seul|toute seule}.'],
+  ordonner: ['{A} se donne un ordre, hésite, puis désobéit.', '{A} répète sa voix d\'autorité devant la glace.'],
+  orgasme: ['{A} atteint le septième ciel sans demander d\'escorte.', '{A} étouffe un gémissement dans son oreiller.'],
+  orgie: ['{A} dresse la liste des invités. Pour l\'instant : {A}.', '{A} rêve d\'une nuit où l\'on ne compte plus les mains.'],
+  oups: ['{A} trébuche sur rien du tout.', '{A} appuie sur le mauvais bouton. Oups.'],
+  patpat: ['{A} se tapote la tête : bon travail aujourd\'hui.', '{A} s\'accorde trois pat-pats bien mérités.'],
+  punir: ['{A} se prive de dessert, puis change d\'avis.', '{A} se met au coin {a:tout seul|toute seule}, avec un petit sourire.'],
+  reanimer: ['{A} se réanime au triple expresso.', '{A} se fait un bouche-à-bouche imaginaire. Pouls stable.'],
+  reconforter: ['{A} se prépare un chocolat chaud et se dit que ça ira.', '{A} s\'enroule dans un plaid avec sa série doudou.'],
+  reveiller: ['{A} se réveille en sursaut, trois minutes avant le réveil.', '{A} émerge de la couette, {a:décoiffé|décoiffée} et magnifique.'],
+  rose: ['{A} s\'offre une rose, parce qu\'on n\'est jamais mieux servi. 🌹', '{A} effeuille une rose : un peu, beaucoup, passionnément. 🌹'],
+  seduire: ['{A} se trouve irrésistible, et le miroir confirme.', '{A} peaufine son regard de velours pour la prochaine occasion.'],
+  sodo: ['{A} médite sur les limites de la souplesse humaine.', '{A} ouvre un tiroir secret et choisit son jouet préféré.'],
+  spank: ['{A} se claque la fesse devant le miroir. Joli rebond.', '{A} s\'administre une fessée, avec sursis.'],
+  sucer: ['{A} suçote une glace d\'un air beaucoup trop appliqué.', '{A} manque de souplesse, mais pas d\'ambition.'],
+  tirercheveux: ['{A} se passe la main dans les cheveux, et tire juste un peu.', '{A} s\'arrache les cheveux. Au sens figuré, promis.'],
+  touche: ['{A} laisse ses mains voyager sous son t-shirt.', '{A} s\'effleure le cou en repensant à hier soir.'],
+  tromper: ['{A} trompe son oreiller avec un traversin.', '{A} efface son historique, on ne sait jamais.'],
+  vin: ['{A} se sert un verre et trinque à sa propre santé. 🍷', '{A} savoure un grand cru, {a:seul|seule} et sans partager. 🍷']
+};
+
+module.exports = { AMBIANCES, REACTIONS, ACTIONS, SOLO, PUBLIC_ONLY };

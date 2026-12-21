@@ -4,7 +4,7 @@
  */
 const { db } = require('../database/db');
 const { getMemberGender } = require('./genderHelper');
-const { AMBIANCES, REACTIONS, ACTIONS } = require('../data/actionPhrases');
+const { AMBIANCES, REACTIONS, ACTIONS, SOLO, PUBLIC_ONLY } = require('../data/actionPhrases');
 
 const HISTORY_SIZE = 150;
 const TOO_SIMILAR = 0.6;
@@ -66,25 +66,26 @@ function isTooSimilar(phrase, recent) {
 }
 
 /** Tire les ingrédients d'une phrase : ambiance, geste propre à l'action, réaction. */
-function pickIngredients(actionName, isSfw) {
+function pickIngredients(actionName, isSfw, isPrivate = false) {
   const action = ACTIONS[actionName];
   if (!action) return null;
   const hot = !isSfw && action.hot;
   const ton = hot ? action.hotTon : action.ton;
+  const usable = list => (isPrivate ? list.filter(text => !PUBLIC_ONLY.test(text)) : list);
   return {
     theme: action.theme,
     ton,
-    ambiance: pick(AMBIANCES[ton]),
-    geste: pick(hot ? action.hot : action.base),
-    reaction: pick(REACTIONS[ton])
+    ambiance: pick(usable(AMBIANCES[ton])),
+    geste: pick(usable(hot ? action.hot : action.base)),
+    reaction: pick(usable(REACTIONS[ton]))
   };
 }
 
-function composePhrase(actionName, authorMember, targetMember, isSfw, recent = []) {
+function composePhrase(actionName, authorMember, targetMember, isSfw, recent = [], isPrivate = false) {
   let best = null;
   let bestScore = Infinity;
   for (let i = 0; i < 40; i++) {
-    const ing = pickIngredients(actionName, isSfw);
+    const ing = pickIngredients(actionName, isSfw, isPrivate);
     if (!ing) return null;
     const phrase = render([ing.ambiance, ing.geste, ing.reaction].filter(Boolean).join(' '), authorMember, targetMember);
     if (recent.includes(phrase)) continue;
@@ -96,4 +97,36 @@ function composePhrase(actionName, authorMember, targetMember, isSfw, recent = [
   return best;
 }
 
-module.exports = { composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity };
+/** Phrase d'une action sans cible, différente de la précédente quand c'est possible. */
+function composeSolo(actionName, member, recent = []) {
+  const phrases = (SOLO[actionName] || []).map(text => render(text, member, member));
+  const fresh = phrases.filter(phrase => phrase !== recent[0]);
+  return pick(fresh.length ? fresh : phrases) || null;
+}
+
+/**
+ * En message privé, Discord ne donne que le compte : on retrouve les fiches de membre
+ * (rôles, donc genre) sur un serveur que les deux personnes partagent avec le bot.
+ */
+async function findSharedMembers(author, target) {
+  let best = null;
+  for (const guild of author.client?.guilds?.cache?.values() || []) {
+    const fetchMember = user => guild.members.cache.get(user.id) || guild.members.fetch(user.id).catch(() => null);
+    const [a, t] = await Promise.all([fetchMember(author), fetchMember(target)]);
+    if (!a || !t) continue;
+    const score = [a, t].filter(m => getMemberGender(m).known).length;
+    if (!best || score > best.score) best = { guild, author: a, target: t, score };
+    if (score === 2) break;
+  }
+  return best;
+}
+
+/** Le ton chaud en privé suppose deux adultes : rôle de vérification s'il existe, sinon serveur avec salons +18. */
+function areAdultsOn(shared) {
+  const roles = db.prepare("SELECT DISTINCT age_verified_role_id AS id FROM ticket_options WHERE guild_id = ? AND age_verified_role_id IS NOT NULL AND age_verified_role_id != ''")
+    .all(shared.guild.id).map(row => row.id);
+  if (roles.length) return [shared.author, shared.target].every(m => roles.some(id => m.roles.cache.has(id)));
+  return shared.guild.channels.cache.some(channel => channel.nsfw);
+}
+
+module.exports = { composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity };

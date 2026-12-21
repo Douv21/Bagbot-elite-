@@ -1,7 +1,8 @@
 const { getMemberGender, getGenderInstruction } = require('./genderHelper');
 const { generateAiCompletion } = require('./aiManager');
+const { ACTIONS } = require('../data/actionPhrases');
 const { getCustomActionMessage } = require('../database/db');
-const { composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
+const { composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
 
 function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
   return Promise.race([
@@ -43,7 +44,7 @@ const NARRATION = [
 ];
 
 /** Demande une phrase à Groq/Gemini. Renvoie null si l'IA refuse, tarde ou répète une phrase récente. */
-async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, isSfw, recent, timeoutMs) {
+async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, isSfw, recent, timeoutMs, isPrivate) {
   const author = `${safeName(authorMember, 'Quelqu\'un')} (${getMemberGender(authorMember).gender})`;
   const target = `${safeName(targetMember, 'quelqu\'un')} (${getMemberGender(targetMember).gender})`;
   const say = text => (text ? render(text, authorMember, targetMember) : 'libre');
@@ -56,6 +57,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     `Action, à respecter : ${ingredients.theme}.`,
     `Idée de départ, à réinventer sans la recopier : ${say(ingredients.geste)}`,
     `Ambiance : ${say(ingredients.ambiance)} Style : ${NARRATION[Math.floor(Math.random() * NARRATION.length)]}.`,
+    isPrivate ? 'La scène est privée, à deux : aucun public, aucun salon, aucun témoin.' : '',
     recent.length ? `N'imite ni la tournure ni les images de ces phrases :\n- ${recent.slice(0, 5).join('\n- ')}` : '',
     'Utilise les deux prénoms, sans indiquer le genre, avec des accords corrects. Réponds uniquement avec la phrase.'
   ].filter(Boolean).join('\n');
@@ -75,28 +77,49 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
 }
 
 /**
- * Phrase d'une action envers quelqu'un : IA si elle répond à temps, sinon composition locale.
- * Renvoie null en solo ou pour une action inconnue : l'appelant garde alors son propre texte.
+ * Phrase d'une action : IA si elle répond à temps, sinon composition locale.
+ * Fonctionne sur un serveur, en message privé et sans cible.
+ * Renvoie null pour une action inconnue : l'appelant garde alors son propre texte.
  */
 async function generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null, timeoutMs = 4500) {
-  if (!authorMember || !targetMember || authorMember.id === targetMember.id) return null;
+  if (!authorMember || !targetMember) return null;
 
   const action = (actionName || '').toLowerCase().trim();
-  const isSfw = isSfwOverride !== null ? isSfwOverride : !isActionNsfw(action);
   const guildId = authorMember.guild?.id || null;
-  const scope = guildId || 'dm';
+  const isPrivate = !guildId;
+  const isSolo = authorMember.id === targetMember.id;
+  const scope = guildId || `mp:${[authorMember.id, targetMember.id].sort().join(':')}`;
+  let isSfw = isSfwOverride !== null ? isSfwOverride : !isActionNsfw(action);
+  let author = authorMember;
+  let target = targetMember;
 
   try {
+    if (isPrivate) {
+      const shared = await findSharedMembers(authorMember, targetMember);
+      if (shared) {
+        ({ author, target } = shared);
+        if (isSfw && ACTIONS[action]?.hot && areAdultsOn(shared)) isSfw = false;
+      }
+    }
+
     const recent = getRecentPhrases(scope, action);
-    const ingredients = pickIngredients(action, isSfw);
+    if (isSolo) {
+      const custom = guildId && getCustomActionMessage(guildId, action);
+      if (custom?.self_message) return null;
+      const phrase = composeSolo(action, author, recent);
+      if (phrase) rememberPhrase(scope, action, phrase);
+      return phrase;
+    }
+
+    const ingredients = pickIngredients(action, isSfw, isPrivate);
     if (!ingredients) return null;
 
-    let phrase = await askAiForPhrase(guildId, ingredients, authorMember, targetMember, isSfw, recent, timeoutMs);
+    let phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
     if (!phrase) {
       // Laisser une chance sur trois aux phrases personnalisées dans le dashboard
       const custom = guildId && getCustomActionMessage(guildId, action);
       if (custom?.target_message && Math.random() < 1 / 3) return null;
-      phrase = composePhrase(action, authorMember, targetMember, isSfw, recent);
+      phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
     }
     if (phrase) rememberPhrase(scope, action, phrase);
     return phrase;

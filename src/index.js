@@ -3517,6 +3517,8 @@ apiApp.post('/bot/ai/process-command', async (req, res) => {
   }
 });
 
+require('./utils/serverReorg').registerReorgRoutes(apiApp, client);
+
 apiApp.post('/bot/star/force-election', async (req, res) => {
   try {
     const { guildId } = req.body || {};

@@ -23,7 +23,7 @@ function getMemberGender(member) {
   });
 
   if (hasFemaleRole) {
-    return { gender: 'femme', pronoun: 'elle', title: 'reine/déesse' };
+    return { gender: 'femme', pronoun: 'elle', title: 'reine/déesse', known: true };
   }
 
   // 2. Détection des rôles Homme / Il
@@ -39,7 +39,7 @@ function getMemberGender(member) {
   });
 
   if (hasMaleRole) {
-    return { gender: 'homme', pronoun: 'il', title: 'roi/prince' };
+    return { gender: 'homme', pronoun: 'il', title: 'roi/prince', known: true };
   }
 
   // 3. Par défaut si aucun rôle de genre explicite n'apparaît

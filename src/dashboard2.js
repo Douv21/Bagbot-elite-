@@ -4088,6 +4088,22 @@ app.post('/api/ai/chat', async (req, res) => {
   }
 });
 
+// Réorganisation du serveur : le bot vérifie lui-même que la personne est administratrice
+const forwardReorg = (method, action) => async (req, res) => {
+  const identity = { guildId: getReqGuildId(req), userId: req.session.user.id };
+  const url = `http://127.0.0.1:${process.env.BOT_API_PORT || 49605}/bot/reorg/${action}`;
+  const answer = await (method === 'GET'
+    ? fetch(`${url}?${new URLSearchParams(identity)}`)
+    : fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...req.body, ...identity }) })
+  ).catch(() => null);
+  if (!answer) return res.status(502).json({ error: 'Le bot ne répond pas.' });
+  res.status(answer.status).json(await answer.json().catch(() => ({ error: 'Réponse invalide du bot.' })));
+};
+app.get('/api/reorg/status', forwardReorg('GET', 'status'));
+app.post('/api/reorg/plan', forwardReorg('POST', 'plan'));
+app.post('/api/reorg/apply', forwardReorg('POST', 'apply'));
+app.post('/api/reorg/restore', forwardReorg('POST', 'restore'));
+
 // Endpoint pour réinitialiser la mémoire de conversation de l'IA
 app.post('/api/ai/reset', (req, res) => {
   req.session.aiChatHistory = [];

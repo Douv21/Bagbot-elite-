@@ -20,28 +20,28 @@ async function resolveTarget(interaction) {
     try {
       const channel = interaction.channel;
       // 1. Direct recipient on channel
-      if (channel.recipient && channel.recipient.id !== userId) {
+      if (channel.recipient && channel.recipient.id !== userId && !channel.recipient.bot) {
         return channel.recipient;
       }
       // 2. Recipients collection (Group DM or DM)
       if (channel.recipients && channel.recipients.size > 0) {
-        const other = channel.recipients.find(r => r.id !== userId);
+        const other = channel.recipients.find(r => r.id !== userId && !r.bot);
         if (other) return other;
       }
       // 3. Recipient ID property
       if (channel.recipientId && channel.recipientId !== userId) {
         const fetchedUser = await interaction.client.users.fetch(channel.recipientId).catch(() => null);
-        if (fetchedUser) return fetchedUser;
+        if (fetchedUser && !fetchedUser.bot) return fetchedUser;
       }
       // 4. Partial channel fetch
       if (channel.partial || !channel.recipient) {
         const fullChannel = await channel.fetch().catch(() => null);
         if (fullChannel) {
-          if (fullChannel.recipient && fullChannel.recipient.id !== userId) {
+          if (fullChannel.recipient && fullChannel.recipient.id !== userId && !fullChannel.recipient.bot) {
             return fullChannel.recipient;
           }
           if (fullChannel.recipients) {
-            const other = fullChannel.recipients.find(u => u.id !== userId);
+            const other = fullChannel.recipients.find(u => u.id !== userId && !u.bot);
             if (other) return other;
           }
         }
