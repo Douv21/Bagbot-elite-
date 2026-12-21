@@ -69,13 +69,13 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
         { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
       )
       : await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 5000) });
-    if (!res) return null;
-    if (isRefusalText(res)) return null;
+    if (!res) { console.log('[Phrase] IA : aucune réponse'); return null; }
+    if (isRefusalText(res)) { console.log('[Phrase] IA : refus →', res.slice(0, 120)); return null; }
     const phrase = res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
     if (!phrase || phrase.length > 400 || isTooSimilar(phrase, recent)) return null;
     // Les deux prénoms doivent y être : sinon la phrase est partie ailleurs
     const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
-    if (names.some(n => !phrase.includes(n))) return null;
+    if (names.some(n => !phrase.includes(n))) { console.log('[Phrase] IA : prénoms absents →', phrase.slice(0, 120)); return null; }
     return phrase;
   } catch (err) {
     console.warn('[AI Action Helper]', err.message);
@@ -120,6 +120,7 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
       const fresh = rendered.filter(text => !recent.slice(0, Math.min(recent.length, rendered.length - 1)).includes(text));
       const phrase = pick(fresh.length ? fresh : rendered);
       rememberPhrase(scope, action, phrase);
+      console.log(`[Phrase] /${action} : phrase perso du dashboard`);
       return phrase;
     }
 
@@ -132,7 +133,9 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
       // +18 : modèles Groq qui acceptent le contenu adulte (Llama, Qwen, MiniMax), jamais GPT-OSS ni Gemini qui refusent ou s'égarent.
       // Si le modèle refuse ou dérive, la banque de phrases prend le relais.
       if (isSfw || hasNsfwProvider()) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
+      const source = phrase ? (isSfw ? 'IA tout public' : 'IA +18 Groq') : 'banque de phrases';
       if (!phrase) phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
+      console.log(`[Phrase] /${action} (${isSfw ? 'tout public' : '+18'}${isPrivate ? ', MP' : ''}) : ${source}`);
     }
     if (phrase) rememberPhrase(scope, action, phrase);
     return phrase;
