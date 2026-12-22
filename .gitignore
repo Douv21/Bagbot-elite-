@@ -13,3 +13,4 @@ database.sqlite
 
 # GIF +18 convertis (cache local)
 data/gif-cache/
+data/gif-ban.json

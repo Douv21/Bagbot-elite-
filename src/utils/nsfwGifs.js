@@ -78,7 +78,7 @@ const SEARCH = {
   punir: 'bdsm',
   ordonner: 'femdom',
   tromper: 'cheating',
-  agenouiller: 'kneeling',
+  agenouiller: ['on knees', 'kneeling'],
   douche: 'shower sex',
   masser: 'erotic massage',
   laisse: 'leash'
@@ -121,7 +121,8 @@ const REQUIRED = {
   'prostate': ['prostate', 'prostate massage', 'pegging'],
   'boob grab': ['boob grab', 'groping', 'grabbing boobs'],
   'ass grab': ['ass grab', 'groping', 'grabbing ass'],
-  'kneeling': ['kneeling', 'on knees', 'submissive'],
+  'kneeling': ['kneeling', 'on knees', 'knees'],
+  'on knees': ['on knees', 'kneeling', 'knees'],
   'shower sex': ['shower', 'shower sex'],
   'erotic massage': ['massage', 'erotic massage', 'oil'],
   'leash': ['leash', 'collar']
@@ -144,6 +145,35 @@ async function getToken() {
 }
 
 const searchCache = new Map(); // requête → { at, gifs }
+
+// GIF refusés par un admin (/gifnon) : jamais réutilisés
+const BAN_FILE = path.join(__dirname, '../../data/gif-ban.json');
+let banned = new Set();
+try { banned = new Set(JSON.parse(fs.readFileSync(BAN_FILE, 'utf8'))); } catch (_) { /* aucun */ }
+const lastServed = new Map(); // action → { id, file }
+
+function banLast(actionName) {
+  const last = lastServed.get(actionName);
+  if (!last) return null;
+  banned.add(last.id);
+  fs.mkdirSync(path.dirname(BAN_FILE), { recursive: true });
+  fs.writeFileSync(BAN_FILE, JSON.stringify([...banned]));
+  if (last.file) fs.rmSync(last.file, { force: true });
+  for (const entry of searchCache.values()) entry.gifs = entry.gifs.filter(g => g.id !== last.id);
+  lastServed.delete(actionName);
+  return last.id;
+}
+
+/**
+ * Pertinence : un clip qui porte l'étiquette voulue parmi ses premières et qui a peu d'étiquettes
+ * montre surtout cet acte ; un clip à 15 étiquettes en montre de tout.
+ */
+function relevance(g, wanted) {
+  const tags = (g.tags || []).map(t => String(typeof t === 'object' && t ? (t.name || t.tag || '') : t).toLowerCase());
+  const idx = tags.findIndex(t => wanted.some(w => t === w || t.includes(w)));
+  const hits = tags.filter(t => wanted.some(w => t === w || t.includes(w))).length;
+  return (idx < 0 ? 20 : idx) + tags.length * 0.5 - hits * 2;
+}
 
 const titleCase = text => text.replace(/\b\w/g, c => c.toUpperCase());
 const tagCache = new Map();
@@ -196,8 +226,11 @@ async function search(text) {
     console.log(`[GIF +18] « ${text} » écartés : ${why.tag} sans le bon tag, ${why.bloque} tags interdits, ${why.url} sans vidéo · exemple de tags : ${JSON.stringify(sample.tags || null).slice(0, 120)}`);
   }
   // Créateurs vérifiés en priorité ; sinon les autres clips qui passent les filtres
-  const verified = safe.filter(g => g.verified === true);
-  const gifs = verified.length >= 5 ? verified : safe;
+  const ranked = safe.filter(g => !banned.has(g.id)).sort((a, b) => relevance(a, wanted || [text]) - relevance(b, wanted || [text]));
+  // On ne garde que le tiers le plus centré sur l'acte (au moins 5 clips)
+  const focused = ranked.slice(0, Math.max(5, Math.ceil(ranked.length / 3)));
+  const verified = focused.filter(g => g.verified === true);
+  const gifs = verified.length >= 5 ? verified : focused;
   console.log(`[GIF +18] « ${text} » (tag ${tag}) : ${all.length} résultats, ${safe.length} retenus (${verified.length} vérifiés)`);
   if (gifs.length) searchCache.set(text, { at: Date.now(), gifs });
   return gifs;
@@ -218,7 +251,7 @@ const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 /** GIF déjà convertis pour cette recherche (dossier data/gif-cache/<recherche>/). */
 function cachedGifs(text) {
   const dir = path.join(GIF_DIR, slug(text));
-  try { return fs.readdirSync(dir).filter(f => f.endsWith('.gif')).map(f => path.join(dir, f)); } catch { return []; }
+  try { return fs.readdirSync(dir).filter(f => f.endsWith('.gif') && !banned.has(f.slice(0, -4))).map(f => path.join(dir, f)); } catch { return []; }
 }
 
 /**
@@ -236,9 +269,12 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
 
     // Une fois une petite collection constituée, on la réutilise une fois sur deux (plus rapide, moins de requêtes)
     const cached = queries.flatMap(cachedGifs);
-    if (cached.length >= 6 && Math.random() < 0.5) {
-      return attach(fs.readFileSync(cached[Math.floor(Math.random() * cached.length)]), 'gif');
-    }
+    const fromCache = () => {
+      const file = cached[Math.floor(Math.random() * cached.length)];
+      lastServed.set(actionName, { id: path.basename(file, '.gif'), file });
+      return attach(fs.readFileSync(file), 'gif');
+    };
+    if (cached.length >= 6 && Math.random() < 0.5) return fromCache();
 
     for (const text of queries) {
       let gifs = [];
@@ -253,17 +289,19 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
         const gif = await toGif(path.join(slug(text), g.id), buf, g.duration);
         if (gif) {
           console.log(`[GIF +18] GIF joint pour /${actionName} (« ${text} », ${Math.round(gif.length / 1024)} Ko, tags : ${(g.tags || []).slice(0, 5).join(', ')})`);
+          lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
           return attach(gif, 'gif');
         }
         if (buf.length <= 8 * 1024 * 1024) {
           console.log(`[GIF +18] Vidéo jointe pour /${actionName} (ffmpeg absent ou conversion ratée)`);
+          lastServed.set(actionName, { id: g.id, file: null });
           return attach(buf, 'mp4');
         }
       }
     }
 
     // Réseau ou RedGifs en échec : un GIF déjà converti plutôt que rien
-    if (cached.length) return attach(fs.readFileSync(cached[Math.floor(Math.random() * cached.length)]), 'gif');
+    if (cached.length) return fromCache();
     console.log(`[GIF +18] Aucun clip trouvé pour /${actionName} (${queries.join(', ')})`);
   } catch (err) {
     console.warn('[GIF +18]', err.message);
@@ -271,4 +309,4 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   return null;
 }
 
-module.exports = { hasFfmpeg, fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
+module.exports = { banLast, hasFfmpeg, fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
