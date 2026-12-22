@@ -60,14 +60,18 @@ async function search(text) {
   if (res.status === 401) { token = null; throw new Error('RedGifs jeton expiré'); }
   if (!res.ok) throw new Error(`RedGifs recherche HTTP ${res.status}`);
   const data = await res.json();
-  const gifs = (data.gifs || []).filter(g => {
+  const all = data.gifs || [];
+  const safe = all.filter(g => {
     const words = [...(g.tags || []), g.description || '', g.title || ''].join(' ');
     if (BLOCKED.test(words)) return false;
-    if (g.verified === false) return false;
-    if (g.duration && g.duration > 20) return false;
+    if (g.duration && g.duration > 40) return false;
     return Boolean(g.urls?.sd || g.urls?.hd);
   });
-  searchCache.set(text, { at: Date.now(), gifs });
+  // Créateurs vérifiés en priorité ; sinon les autres clips qui passent les filtres
+  const verified = safe.filter(g => g.verified === true);
+  const gifs = verified.length >= 5 ? verified : safe;
+  console.log(`[GIF +18] « ${text} » : ${all.length} résultats, ${safe.length} retenus (${verified.length} vérifiés)`);
+  if (gifs.length) searchCache.set(text, { at: Date.now(), gifs });
   return gifs;
 }
 
@@ -83,17 +87,19 @@ function allowedHere(interaction) {
 async function fetchNsfwClip(actionName, interaction, targetMember) {
   try {
     const entry = SEARCH[actionName];
-    if (!entry || !allowedHere(interaction)) return null;
+    if (!entry) return null;
+    if (!allowedHere(interaction)) { console.log(`[GIF +18] /${actionName} : salon non NSFW, pas de clip`); return null; }
     const text = typeof entry === 'string' ? entry : entry[getMemberGender(targetMember).gender === 'femme' ? 'f' : 'm'];
     const gifs = await search(text);
     for (let i = 0; i < 3 && gifs.length; i++) {
       const g = gifs[Math.floor(Math.random() * gifs.length)];
       const res = await fetch(g.urls.sd || g.urls.hd, { signal: AbortSignal.timeout(7000) });
-      if (!res.ok) continue;
+      if (!res.ok) { console.warn(`[GIF +18] Téléchargement HTTP ${res.status}`); continue; }
       const size = Number(res.headers.get('content-length') || 0);
-      if (size > 8 * 1024 * 1024) continue;
+      if (size > 8 * 1024 * 1024) { console.warn('[GIF +18] Clip trop lourd, suivant'); continue; }
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > 8 * 1024 * 1024) continue;
+      console.log(`[GIF +18] Clip joint pour /${actionName} (${Math.round(buf.length / 1024)} Ko)`);
       return new AttachmentBuilder(buf, { name: `${actionName}.mp4` });
     }
   } catch (err) {
@@ -102,4 +108,4 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   return null;
 }
 
-module.exports = { fetchNsfwClip, SEARCH, BLOCKED };
+module.exports = { fetchNsfwClip, search, SEARCH, BLOCKED };
