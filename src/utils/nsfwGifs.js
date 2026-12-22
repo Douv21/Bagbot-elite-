@@ -60,16 +60,16 @@ const { getMemberGender } = require('./genderHelper');
 // Recherche par action ; { m, f } = selon le genre de la cible
 const SEARCH = {
   branler: { m: ['handjob', 'jerking off'], f: 'fingering' },
-  sucer: { m: 'blowjob', f: 'pussy licking' },
-  doigter: { m: 'prostate massage', f: 'fingering' },
-  lecher: { m: 'ball licking', f: 'pussy licking' },
+  sucer: { m: ['blowjob', 'deepthroat'], f: ['pussy licking', 'eating pussy', 'cunnilingus'] },
+  doigter: { m: ['prostate massage', 'prostate'], f: 'fingering' },
+  lecher: { m: ['ball licking', 'ball sucking', 'blowjob'], f: ['pussy licking', 'eating pussy', 'cunnilingus'] },
   fuck: 'sex',
   sodo: 'anal',
   '69': '69',
   biffle: ['cock slap', 'cock slapping', 'dick slap'],
-  mouiller: { m: 'hard cock', f: 'wet pussy' },
+  mouiller: { m: ['hard cock', 'big dick'], f: ['wet pussy', 'squirting'] },
   orgasme: { m: 'cumshot', f: 'female orgasm' },
-  touche: 'groping',
+  touche: ['groping', 'boob grab', 'ass grab'],
   spank: 'spanking',
   deshabiller: 'striptease',
   orgie: 'orgy',
@@ -112,6 +112,15 @@ const REQUIRED = {
   'bdsm': ['bdsm', 'bondage'],
   'femdom': ['femdom'],
   'cheating': ['cheating', 'cuckold', 'hotwife'],
+  'deepthroat': ['deepthroat', 'blowjob'],
+  'eating pussy': ['pussy licking', 'pussy eating', 'eating pussy', 'cunnilingus'],
+  'cunnilingus': ['pussy licking', 'pussy eating', 'eating pussy', 'cunnilingus'],
+  'ball sucking': ['ball sucking', 'ball licking', 'balls'],
+  'big dick': ['big dick', 'big cock', 'hard cock', 'erection'],
+  'squirting': ['squirting', 'squirt', 'wet pussy'],
+  'prostate': ['prostate', 'prostate massage', 'pegging'],
+  'boob grab': ['boob grab', 'groping', 'grabbing boobs'],
+  'ass grab': ['ass grab', 'groping', 'grabbing ass'],
   'kneeling': ['kneeling', 'on knees', 'submissive'],
   'shower sex': ['shower', 'shower sex'],
   'erotic massage': ['massage', 'erotic massage', 'oil'],
@@ -136,12 +145,38 @@ async function getToken() {
 
 const searchCache = new Map(); // requête → { at, gifs }
 
+const titleCase = text => text.replace(/\b\w/g, c => c.toUpperCase());
+const tagCache = new Map();
+
+/**
+ * Nom exact du tag RedGifs pour une recherche (« ball licking » → « Ball Licking »), via les suggestions de RedGifs.
+ * La recherche RedGifs se fait par tag (paramètre tags=) : un texte libre est ignoré et renvoie les clips du moment.
+ */
+async function resolveTag(text, t) {
+  if (tagCache.has(text)) return tagCache.get(text);
+  let tag = titleCase(text);
+  try {
+    const res = await fetch(`https://api.redgifs.com/v2/search/suggest?query=${encodeURIComponent(text)}`, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.items || data.tags || data.suggestions || []);
+      const names = list.map(x => (typeof x === 'string' ? x : (x.text || x.name || x.tag || ''))).filter(Boolean);
+      const exact = names.find(n => n.toLowerCase() === text.toLowerCase());
+      const close = names.find(n => n.toLowerCase().includes(text.toLowerCase()));
+      if (exact || close) tag = exact || close;
+    }
+  } catch (_) { /* nom par défaut */ }
+  tagCache.set(text, tag);
+  return tag;
+}
+
 async function search(text) {
   const hit = searchCache.get(text);
   if (hit && Date.now() - hit.at < 6 * 60 * 60 * 1000) return hit.gifs;
   const t = await getToken();
-  const url = `https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(text)}&order=top&count=80`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(5000) });
+  const tag = await resolveTag(text, t);
+  const url = `https://api.redgifs.com/v2/gifs/search?type=g&order=top&count=80&page=1&tags=${encodeURIComponent(tag)}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(6000) });
   if (res.status === 401) { token = null; throw new Error('RedGifs jeton expiré'); }
   if (!res.ok) throw new Error(`RedGifs recherche HTTP ${res.status}`);
   const data = await res.json();
@@ -163,7 +198,7 @@ async function search(text) {
   // Créateurs vérifiés en priorité ; sinon les autres clips qui passent les filtres
   const verified = safe.filter(g => g.verified === true);
   const gifs = verified.length >= 5 ? verified : safe;
-  console.log(`[GIF +18] « ${text} » : ${all.length} résultats, ${safe.length} retenus (${verified.length} vérifiés)`);
+  console.log(`[GIF +18] « ${text} » (tag ${tag}) : ${all.length} résultats, ${safe.length} retenus (${verified.length} vérifiés)`);
   if (gifs.length) searchCache.set(text, { at: Date.now(), gifs });
   return gifs;
 }

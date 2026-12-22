@@ -18,7 +18,8 @@ module.exports = {
 
   async autocomplete(interaction) {
     const q = interaction.options.getFocused().toLowerCase();
-    await interaction.respond(ACTIONS.filter(a => a.includes(q)).slice(0, 25).map(a => ({ name: a, value: a })));
+    const list = ['toutes', ...ACTIONS].filter(a => a.includes(q)).slice(0, 25);
+    await interaction.respond(list.map(a => ({ name: a === 'toutes' ? 'toutes (contrôle de chaque action +18)' : a, value: a })));
   },
 
   async execute(interaction) {
@@ -26,8 +27,35 @@ module.exports = {
       return interaction.reply({ content: '❌ Réservé aux administrateurs.', ephemeral: true });
     }
     const action = interaction.options.getString('action').toLowerCase().trim();
-    if (!ACTIONS.includes(action)) return interaction.reply({ content: `❌ Action inconnue : ${action}`, ephemeral: true });
+    if (action !== 'toutes' && !ACTIONS.includes(action)) return interaction.reply({ content: `❌ Action inconnue : ${action}`, ephemeral: true });
     await interaction.deferReply({ ephemeral: true });
+
+    // Contrôle de toutes les recherches +18 : une ligne par action
+    if (action === 'toutes') {
+      const nsfwAll = require('../../utils/nsfwGifs');
+      const out = ['**Contrôle des GIF +18 (RedGifs)**'];
+      const { log: l0, warn: w0 } = console;
+      const seen = [];
+      console.log = console.warn = (...a) => { const m = a.join(' '); if (m.startsWith('[GIF +18]')) seen.push(m); else l0(...a); };
+      try {
+        for (const [act, entry] of Object.entries(nsfwAll.SEARCH)) {
+          const raw = typeof entry === 'object' && !Array.isArray(entry) ? [].concat(entry.m, entry.f) : [].concat(entry);
+          const parts = [];
+          for (const q of raw) {
+            const n0 = seen.length;
+            const gifs = await nsfwAll.search(q).catch(err => { seen.push(err.message); return []; });
+            const tagLine = seen.slice(n0).find(x => x.includes('(tag ')) || '';
+            const tag = (tagLine.match(/\(tag ([^)]+)\)/) || [])[1] || q;
+            parts.push(`${gifs.length ? '✅' : '❌'} ${tag} ${gifs.length}`);
+          }
+          out.push(`/${act} : ${parts.join(' · ')}`);
+        }
+      } finally {
+        console.log = l0; console.warn = w0;
+      }
+      out.push('Chiffre = clips retenus pour ce tag. Une action est couverte si au moins un de ses tags est ✅ (homme et femme pour celles qui en ont deux).');
+      return interaction.editReply({ content: out.join('\n').slice(0, 1990) });
+    }
 
     const { db } = require('../../database/db');
     const { resolveGifUrl, isDirectImage, NEKOS } = require('../../utils/gifResolver');
