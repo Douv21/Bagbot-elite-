@@ -10,7 +10,7 @@ const NEKOS = {
   calin: 'hug', embrasser: 'kiss', patpat: 'pat', gifle: 'slap', chatouiller: 'tickle', mordre: 'bite',
   danser: 'dance', dormir: 'sleep', caresser: 'cuddle', reconforter: 'cuddle', flirter: 'wink', seduire: 'blowkiss',
   rose: 'blowkiss', reveiller: 'poke', cuisiner: 'feed', lit: 'lappillow', attrape: 'carry', batailleoreiller: 'bonk',
-  vin: 'sip', oups: 'facepalm'
+  vin: 'sip', oups: 'facepalm', reanimer: 'kiss'
 };
 
 const isDirectImage = url => /\.(gif|png|jpe?g|webp)(\?|$)/i.test(url) || /^https:\/\/(media\d*|i)\.giphy\.com\//.test(url) || /^https:\/\/media\d*\.tenor\.com\//.test(url);
@@ -52,4 +52,24 @@ async function fallbackGifs(actionName) {
   }
 }
 
-module.exports = { resolveGifUrl, fallbackGifs, isDirectImage, NEKOS };
+/**
+ * Ne garde que les GIF configurés qui peuvent vraiment s'afficher (fichier présent, lien d'image ou lien convertible).
+ * Un GIF cassé ne bloque donc plus le GIF automatique.
+ */
+async function usableGifs(gifs) {
+  const fs = require('fs');
+  const path = require('path');
+  const out = [];
+  for (const g of gifs || []) {
+    const u = String(g?.gif_url || '').trim();
+    if (u.startsWith('/uploads/')) {
+      if (fs.existsSync(path.join(__dirname, '../../public', u))) out.push(g);
+    } else if (/^https?:\/\//.test(u) && isDirectImage(await resolveGifUrl(u))) {
+      out.push(g);
+    }
+  }
+  if (gifs?.length && out.length < gifs.length) console.log(`[GIF] ${gifs.length - out.length} GIF configuré(s) ignoré(s) : fichier absent ou lien qui n'est pas une image`);
+  return out;
+}
+
+module.exports = { resolveGifUrl, fallbackGifs, usableGifs, isDirectImage, NEKOS };

@@ -1,0 +1,77 @@
+const { SlashCommandBuilder, PermissionFlagsBits, AttachmentBuilder } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+
+const ACTIONS = fs.readdirSync(path.join(__dirname, '../actions')).map(f => f.replace(/\.js$/, '')).sort();
+
+/**
+ * Diagnostic des GIF d'une action, utilisable depuis Discord (téléphone compris), réservé aux administrateurs.
+ * Réponse visible par vous seul : GIF configurés, source automatique, recherche RedGifs étape par étape.
+ */
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('testgif')
+    .setDescription('Admin : vérifier pourquoi une action affiche ou non un GIF')
+    .addStringOption(o => o.setName('action').setDescription('Action à tester').setRequired(true).setAutocomplete(true))
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false),
+
+  async autocomplete(interaction) {
+    const q = interaction.options.getFocused().toLowerCase();
+    await interaction.respond(ACTIONS.filter(a => a.includes(q)).slice(0, 25).map(a => ({ name: a, value: a })));
+  },
+
+  async execute(interaction) {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+      return interaction.reply({ content: '❌ Réservé aux administrateurs.', ephemeral: true });
+    }
+    const action = interaction.options.getString('action').toLowerCase().trim();
+    if (!ACTIONS.includes(action)) return interaction.reply({ content: `❌ Action inconnue : ${action}`, ephemeral: true });
+    await interaction.deferReply({ ephemeral: true });
+
+    const { db } = require('../../database/db');
+    const { resolveGifUrl, isDirectImage, NEKOS } = require('../../utils/gifResolver');
+    const nsfw = require('../../utils/nsfwGifs');
+    const lines = [`**Diagnostic GIF de /${action}**`];
+
+    // 1. GIF configurés (ce serveur, puis les autres, utilisés en MP)
+    const here = db.prepare('SELECT gif_url FROM action_gifs WHERE guild_id = ? AND action_name = ?').all(interaction.guildId, action);
+    const elsewhere = db.prepare('SELECT gif_url FROM action_gifs WHERE guild_id != ? AND action_name = ?').all(interaction.guildId, action);
+    lines.push(`📁 GIF configurés : **${here.length}** sur ce serveur, ${elsewhere.length} ailleurs`);
+    for (const g of here.slice(0, 5)) {
+      const u = String(g.gif_url || '');
+      let state;
+      if (u.startsWith('/uploads/')) state = fs.existsSync(path.join(__dirname, '../../../public', u)) ? '✅ fichier présent' : '❌ fichier introuvable';
+      else if (/^https?:\/\//.test(u)) state = isDirectImage(await resolveGifUrl(u)) ? '✅ lien d\'image' : '❌ lien de page, pas d\'image';
+      else state = '❌ lien invalide';
+      lines.push(`  • ${state} — ${u.slice(0, 90)}`);
+    }
+    if (here.length) lines.push('ℹ Les GIF marqués ❌ sont ignorés (le GIF automatique prend le relais) : supprimez-les dans le dashboard.');
+
+    // 2. Source automatique
+    if (NEKOS[action]) lines.push(`🌸 GIF automatique tout public : nekos.best (« ${NEKOS[action]} »)`);
+    if (!nsfw.SEARCH[action] && !NEKOS[action]) lines.push('⚠ Aucune source automatique pour cette action.');
+
+    // 3. Recherche RedGifs, journal capturé
+    let file = null;
+    if (nsfw.SEARCH[action]) {
+      lines.push(`🔞 ffmpeg : ${nsfw.hasFfmpeg() ? '✅ installé' : '❌ absent (sudo apt install ffmpeg) : vidéo au lieu de GIF'}`);
+      lines.push(`🔞 Salon NSFW : ${interaction.channel?.nsfw ? 'oui' : 'non (le GIF +18 ne s\'affiche que dans un salon NSFW ou en MP)'}`);
+      const log = [];
+      const keep = fn => (...a) => { if (String(a[0]).startsWith('[GIF +18]')) log.push(a.join(' ').replace('[GIF +18] ', '')); else fn(...a); };
+      const { log: l0, warn: w0 } = console;
+      console.log = keep(l0); console.warn = keep(w0);
+      try {
+        // Recherche faite comme dans un salon NSFW ; le GIF n'est joint que si ce salon l'est vraiment
+        file = await nsfw.fetchNsfwClip(action, { guild: interaction.guild, channel: { nsfw: true } }, interaction.member);
+      } finally {
+        console.log = l0; console.warn = w0;
+      }
+      log.slice(0, 12).forEach(x => lines.push(`  › ${x.slice(0, 160)}`));
+      lines.push(file ? `✅ Résultat : ${file.name}` : '❌ Résultat : aucun GIF obtenu');
+    }
+
+    const files = file && interaction.channel?.nsfw ? [new AttachmentBuilder(file.attachment, { name: file.name })] : [];
+    await interaction.editReply({ content: lines.join('\n').slice(0, 1990), files });
+  }
+};

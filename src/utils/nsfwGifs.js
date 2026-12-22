@@ -77,7 +77,11 @@ const SEARCH = {
   collier: 'collar',
   punir: 'bdsm',
   ordonner: 'femdom',
-  tromper: 'cheating'
+  tromper: 'cheating',
+  agenouiller: 'kneeling',
+  douche: 'shower sex',
+  masser: 'erotic massage',
+  laisse: 'leash'
 };
 
 // Tags RedGifs exigés : le clip doit porter l'un d'eux, sinon il ne montre pas l'acte demandé
@@ -107,7 +111,11 @@ const REQUIRED = {
   'collar': ['collar', 'leash'],
   'bdsm': ['bdsm', 'bondage'],
   'femdom': ['femdom'],
-  'cheating': ['cheating', 'cuckold', 'hotwife']
+  'cheating': ['cheating', 'cuckold', 'hotwife'],
+  'kneeling': ['kneeling', 'on knees', 'submissive'],
+  'shower sex': ['shower', 'shower sex'],
+  'erotic massage': ['massage', 'erotic massage', 'oil'],
+  'leash': ['leash', 'collar']
 };
 const hasTag = (g, wanted) => (g.tags || []).some(t => wanted.includes(String(t).toLowerCase().trim()));
 
@@ -153,10 +161,11 @@ async function search(text) {
   return gifs;
 }
 
-function allowedHere(interaction) {
+function allowedHere(interaction, actionName) {
   if (String(process.env.NSFW_DEFAULT_GIFS || '').toLowerCase() === 'off') return false;
   if (interaction.guild) return Boolean(interaction.channel?.nsfw);
-  return true; // MP : vérification +18 des deux membres déjà faite avant la commande
+  // MP : seulement pour les actions +18, dont les deux membres ont été vérifiés majeurs avant la commande
+  return require('./aiActionHelper').isActionNsfw(actionName);
 }
 
 /**
@@ -177,7 +186,7 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   try {
     const entry = SEARCH[actionName];
     if (!entry) return null;
-    if (!allowedHere(interaction)) { console.log(`[GIF +18] /${actionName} : salon non NSFW, pas de clip`); return null; }
+    if (!allowedHere(interaction, actionName)) { console.log(`[GIF +18] /${actionName} : salon non NSFW, pas de clip`); return null; }
     const pickGender = typeof entry === 'object' && !Array.isArray(entry);
     const raw = pickGender ? entry[getMemberGender(targetMember).gender === 'femme' ? 'f' : 'm'] : entry;
     const queries = Array.isArray(raw) ? raw : [raw];
@@ -220,4 +229,4 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   return null;
 }
 
-module.exports = { fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
+module.exports = { hasFfmpeg, fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
