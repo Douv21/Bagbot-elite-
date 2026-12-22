@@ -15,6 +15,7 @@ module.exports = {
     const guildId = interaction.guild ? interaction.guild.id : null;
     const userId = interaction.user.id;
     let target = interaction.options.getUser('cible');
+    if (target?.bot) target = null; // le bot ne peut pas être la cible d'une action
 
     if (!target) {
       if (interaction.guild) {

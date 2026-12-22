@@ -110,6 +110,7 @@ function composeSolo(actionName, member, recent = []) {
  * (rôles, donc genre) sur un serveur que les deux personnes partagent avec le bot.
  */
 async function findSharedMembers(author, target) {
+  if (!target || target.bot) target = author; // action seule : seul l'auteur compte
   let best = null;
   for (const guild of author.client?.guilds?.cache?.values() || []) {
     const fetchMember = user => guild.members.cache.get(user.id) || guild.members.fetch(user.id).catch(() => null);

@@ -1470,8 +1470,18 @@ client.on('interactionCreate', async interaction => {
   if (!interaction.guildId && command.category === 'actions' && require('./utils/aiActionHelper').isActionNsfw(interaction.commandName)) {
     const { resolveTarget } = require('./utils/actionRunner');
     const { findSharedMembers, areAdultsOn } = require('./utils/phraseEngine');
-    const target = await resolveTarget(interaction).catch(() => interaction.user);
-    const shared = await findSharedMembers(interaction.user, target);
+    let shared = null;
+    try {
+      // Action seule ou bot visé : seul l'auteur est vérifié. Toute erreur ou lenteur = refus (jamais d'accès par défaut).
+      const target = (await resolveTarget(interaction).catch(() => null)) || interaction.user;
+      shared = await Promise.race([
+        findSharedMembers(interaction.user, target),
+        new Promise(resolve => setTimeout(() => resolve(null), 2200))
+      ]);
+    } catch (gateErr) {
+      console.error('[Actions MP] Vérification +18 :', gateErr.message);
+      shared = null;
+    }
     if (!shared || !areAdultsOn(shared)) {
       return interaction.reply({
         content: '🔞 En message privé, les actions +18 sont réservées aux membres vérifiés majeurs d\'un serveur du bot. Vous devez l\'être tous les deux, et partager ce serveur.',

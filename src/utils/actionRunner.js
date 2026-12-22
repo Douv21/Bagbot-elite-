@@ -11,7 +11,7 @@ const path = require('path');
  */
 async function resolveTarget(interaction) {
   let target = interaction.options.getUser('cible');
-  if (target) return target;
+  if (target && !target.bot) return target;
 
   const userId = interaction.user.id;
 
