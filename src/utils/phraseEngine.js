@@ -73,6 +73,7 @@ function pickIngredients(actionName, isSfw, isPrivate = false) {
   const ton = hot ? action.hotTon : action.ton;
   const usable = list => (isPrivate ? list.filter(text => !PUBLIC_ONLY.test(text)) : list);
   return {
+    action: actionName,
     theme: action.theme,
     ton,
     ambiance: pick(usable(AMBIANCES[ton])),

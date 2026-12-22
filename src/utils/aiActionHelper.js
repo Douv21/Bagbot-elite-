@@ -17,6 +17,21 @@ const NSFW_ACTIONS = [
   'sodo', 'sucer', 'tirercheveux', 'touche', 'tromper', 'biffle', 'spank', 'vin'
 ];
 
+// Mots attendus dans une phrase +18 générée par l'IA, par action
+const ACT_WORDS = {
+  branler: /branl|bite|queue|chatte|clito|masturb|sexe/i,
+  sucer: /suc|bite|queue|chatte|clito|gland|lèch|lech|bouche|gorge|fellation|cunni/i,
+  doigter: /doigt|chatte|cul|clito|prostate/i,
+  lecher: /lèch|lech|langue|chatte|bite|queue|clito|cul/i,
+  fuck: /bais|pénètr|penetr|bite|queue|chatte|levrette|chevauch|pilonn|défonc|enfonc/i,
+  sodo: /cul|sodom|encul|anal|fesses/i,
+  '69': /69|tête-bêche|tête bêche|bite|queue|chatte/i,
+  biffle: /bite|queue|gode|joue|visage/i,
+  mouiller: /mouill|band|trempé|humide|chatte|bite|queue/i,
+  orgasme: /jouir|jouit|orgasme|gicl/i,
+  touche: /bite|queue|chatte|fesses|seins|entrejambe|couilles|pelot/i
+};
+
 function isActionNsfw(actionName) {
   return NSFW_ACTIONS.includes((actionName || '').toLowerCase().trim());
 }
@@ -76,6 +91,9 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     // Les deux prénoms doivent y être : sinon la phrase est partie ailleurs
     const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
     if (names.some(n => !phrase.includes(n))) { console.log('[Phrase] IA : prénoms absents →', phrase.slice(0, 120)); return null; }
+    // +18 : la phrase doit parler de l'acte demandé, sinon l'IA a dérivé (« poignée de porte »…)
+    const mustHave = ACT_WORDS[ingredients.action];
+    if (!isSfw && mustHave && !mustHave.test(phrase)) { console.log('[Phrase] IA : hors sujet →', phrase.slice(0, 120)); return null; }
     return phrase;
   } catch (err) {
     console.warn('[AI Action Helper]', err.message);

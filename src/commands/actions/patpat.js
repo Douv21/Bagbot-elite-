@@ -94,14 +94,22 @@ module.exports = {
     }
     const mention = target && target.id !== userId ? `<@${target.id}>` : null;
 
+    // Message public seulement sur un serveur où le bot est présent ; en MP entre membres, on répond à l'interaction
+    let sentInChannel = false;
     if (mention && interaction.guild && interaction.channel) {
-      await interaction.deleteReply().catch(() => null);
-      await interaction.channel.send({
-        content: mention,
-        embeds: [embed],
-        allowedMentions: { users: [target.id] }
-      });
-    } else {
+      try {
+        await interaction.channel.send({
+          content: mention,
+          embeds: [embed],
+          allowedMentions: { users: [target.id] }
+        });
+        sentInChannel = true;
+        await interaction.deleteReply().catch(() => null);
+      } catch (sendErr) {
+        console.warn('[Action] Envoi dans le salon impossible :', sendErr.message);
+      }
+    }
+    if (!sentInChannel) {
       try {
         await interaction.editReply({
           content: mention,
