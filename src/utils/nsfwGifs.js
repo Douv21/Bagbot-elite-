@@ -117,9 +117,10 @@ const REQUIRED = {
   'erotic massage': ['massage', 'erotic massage', 'oil'],
   'leash': ['leash', 'collar']
 };
-const hasTag = (g, wanted) => (g.tags || []).some(t => wanted.includes(String(t).toLowerCase().trim()));
+const tagName = t => String(typeof t === 'object' && t ? (t.name || t.tag || '') : t).toLowerCase().trim();
+const hasTag = (g, wanted) => (g.tags || []).some(t => { const n = tagName(t); return wanted.some(w => n === w || n.includes(w)); });
 
-const BLOCKED = /\b(teen|teens|young|younger|petite|tiny|small|schoolgirl|school|student|uniform|barely|18yo|19yo|babysitter|step\w*|daughter|son|sister|brother|mom|dad|family|innocent|virgin|first time|hentai|anime|cartoon|animated|animation|3d|sfm|blender|drawn|drawing|rule ?34|cgi|ai|loli|shota|rape|forced|force|drunk|sleeping|sleep|passed out|unconscious|hidden|spy|voyeur|leaked|leak|revenge|non ?consent|cnc)\b/i;
+const BLOCKED = /\b(teen|teens|young|younger|schoolgirl|school|student|uniform|barely|18yo|19yo|babysitter|step\w*|daughter|son|sister|brother|mom|dad|family|innocent|virgin|first time|hentai|anime|cartoon|animated|animation|3d|sfm|blender|drawn|drawing|rule ?34|cgi|ai|loli|shota|rape|forced|force|drunk|sleeping|sleep|passed out|unconscious|hidden|spy|voyeur|leaked|leak|revenge|non ?consent|cnc)\b/i;
 
 let token = null;
 let tokenUntil = 0;
@@ -146,13 +147,19 @@ async function search(text) {
   const data = await res.json();
   const all = data.gifs || [];
   const wanted = REQUIRED[text];
+  const why = { tag: 0, bloque: 0, url: 0 };
   const safe = all.filter(g => {
-    if (wanted && !hasTag(g, wanted)) return false;
-    const words = [...(g.tags || []), g.description || '', g.title || ''].join(' ');
-    if (BLOCKED.test(words)) return false;
-    if (g.duration && g.duration > 40) return false;
-    return Boolean(g.urls?.sd || g.urls?.hd);
+    // La durée n'est plus un critère : seules 4 s sont gardées, et la taille du téléchargement est limitée
+    if (!(g.urls?.sd || g.urls?.hd)) { why.url++; return false; }
+    if (wanted && !hasTag(g, wanted)) { why.tag++; return false; }
+    const words = [...(g.tags || []).map(tagName), g.description || '', g.title || ''].join(' ');
+    if (BLOCKED.test(words)) { why.bloque++; return false; }
+    return true;
   });
+  if (!safe.length && all.length) {
+    const sample = all[0] || {};
+    console.log(`[GIF +18] « ${text} » écartés : ${why.tag} sans le bon tag, ${why.bloque} tags interdits, ${why.url} sans vidéo · exemple de tags : ${JSON.stringify(sample.tags || null).slice(0, 120)}`);
+  }
   // Créateurs vérifiés en priorité ; sinon les autres clips qui passent les filtres
   const verified = safe.filter(g => g.verified === true);
   const gifs = verified.length >= 5 ? verified : safe;
