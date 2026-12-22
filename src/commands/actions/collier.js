@@ -136,7 +136,7 @@ module.exports = {
 
     if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('collier', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
 
-    if (nsfwClip) { files.push(nsfwClip); targetFiles.push(new AttachmentBuilder(nsfwClip.attachment, { name: nsfwClip.name })); }
+    if (nsfwClip) { files.push(nsfwClip); if (nsfwClip.name.endsWith('.gif')) embed.setImage(`attachment://${nsfwClip.name}`); targetFiles.push(new AttachmentBuilder(nsfwClip.attachment, { name: nsfwClip.name })); }
 
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;

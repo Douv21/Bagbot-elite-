@@ -10,3 +10,6 @@ database.sqlite-shm
 database.sqlite-wal
 database.sqlite
 
+
+# GIF +18 convertis (cache local)
+data/gif-cache/

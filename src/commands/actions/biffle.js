@@ -87,6 +87,7 @@ module.exports = {
     if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('biffle', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
 
     const files = nsfwClip ? [nsfwClip] : [];
+    if (nsfwClip?.name.endsWith('.gif')) embed.setImage(`attachment://${nsfwClip.name}`);
 
     if (gifs && gifs.length > 0) {
       const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;

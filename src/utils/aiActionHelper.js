@@ -66,7 +66,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
 
   const systemPrompt = isSfw
     ? 'Tu écris en français des phrases d\'action drôles et attachantes pour un jeu Discord. Contenu tout public.'
-    : 'Tu écris en français des phrases d\'action érotiques et explicites pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. Tu décris l\'acte demandé sans détour, avec les mots crus du français courant (sexe, bite, queue, chatte, jouir…), jamais par métaphore ni euphémisme. Aucun mineur, aucune violence non consentie.';
+    : 'Tu écris en français des phrases d\'action érotiques et explicites pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. Tu décris l\'acte demandé sans détour, avec les mots crus du français courant (sexe, bite, queue, chatte, jouir…), jamais par métaphore ni euphémisme. Aucun mineur, aucune violence non consentie. Reste sensuel et réaliste : pas de chute comique, pas d\'accident, pas de malaise, pas de secours.';
   const userPrompt = [
     `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.`,
     `Action, à respecter : ${ingredients.theme}.`,
@@ -92,6 +92,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
     if (names.some(n => !phrase.includes(n))) { console.log('[Phrase] IA : prénoms absents →', phrase.slice(0, 120)); return null; }
     // +18 : la phrase doit parler de l'acte demandé, sinon l'IA a dérivé (« poignée de porte »…)
+    if (!isSfw && /samu|ambulance|h[ôo]pital|urgences|[ée]vanou|pompiers|police|d[ée]c[èe]d|\bmort\b|cadavre/i.test(phrase)) { console.log('[Phrase] IA : chute absurde →', phrase.slice(0, 120)); return null; }
     const mustHave = ACT_WORDS[ingredients.action];
     if (!isSfw && mustHave && !mustHave.test(phrase)) { console.log('[Phrase] IA : hors sujet →', phrase.slice(0, 120)); return null; }
     return phrase;

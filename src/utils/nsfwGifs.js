@@ -1,7 +1,8 @@
 /**
  * Clips par défaut des actions +18, quand aucun GIF n'est configuré dans le dashboard.
  * Source : RedGifs (contenu adulte réel, créateurs vérifiés), via son jeton temporaire public.
- * RedGifs fournit des vidéos courtes (MP4) : le clip est joint au message, Discord le lit en boucle.
+ * RedGifs fournit des vidéos (MP4) : le bot en tire une boucle GIF de 4 s avec ffmpeg, affichée dans l'embed
+ * comme les autres GIF (sans ffmpeg, la vidéo est jointe telle quelle). Seuls les clips étiquetés avec l'acte sont pris.
  *
  * Garde-fous :
  *  - seulement dans un salon NSFW, ou en MP (où le bot exige déjà que les deux membres soient vérifiés +18) ;
@@ -10,6 +11,50 @@
  * Désactivable dans .env : NSFW_DEFAULT_GIFS=off
  */
 const { AttachmentBuilder } = require('discord.js');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFile, spawnSync } = require('child_process');
+
+// Conversion MP4 → GIF animé avec ffmpeg (installé sur le serveur : sudo apt install ffmpeg)
+let ffmpegOk = null;
+function hasFfmpeg() {
+  if (ffmpegOk === null) ffmpegOk = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0;
+  return ffmpegOk;
+}
+const GIF_DIR = path.join(__dirname, '../../data/gif-cache');
+
+function runFfmpeg(args, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    execFile('ffmpeg', args, { timeout: timeoutMs, maxBuffer: 1024 * 1024 }, err => (err ? reject(err) : resolve()));
+  });
+}
+
+/** Courte boucle GIF (4 s, 320 px, 12 i/s) ; une fois faite, elle est gardée en cache sur le disque. */
+async function toGif(id, mp4, duration) {
+  if (!hasFfmpeg()) return null;
+  fs.mkdirSync(GIF_DIR, { recursive: true });
+  const out = path.join(GIF_DIR, `${id}.gif`);
+  if (fs.existsSync(out)) return fs.readFileSync(out);
+  const input = path.join(os.tmpdir(), `bagbot-${id}-${Date.now()}.mp4`);
+  fs.writeFileSync(input, mp4);
+  try {
+    const start = duration && duration > 8 ? String(Math.min(3, Math.floor(duration / 4))) : '0';
+    for (const [width, fps] of [[320, 12], [240, 10]]) {
+      await runFfmpeg(['-y', '-ss', start, '-t', '4', '-i', input,
+        '-vf', `fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
+        '-loop', '0', '-an', out], 20000);
+      if (fs.statSync(out).size <= 7 * 1024 * 1024) return fs.readFileSync(out);
+    }
+    fs.rmSync(out, { force: true });
+  } catch (err) {
+    console.warn('[GIF +18] Conversion GIF impossible :', err.message);
+    fs.rmSync(out, { force: true });
+  } finally {
+    fs.rmSync(input, { force: true });
+  }
+  return null;
+}
 const { getMemberGender } = require('./genderHelper');
 
 // Recherche par action ; { m, f } = selon le genre de la cible
@@ -35,6 +80,34 @@ const SEARCH = {
   tromper: 'cheating'
 };
 
+// Tags RedGifs exigés : le clip doit porter l'un d'eux, sinon il ne montre pas l'acte demandé
+const REQUIRED = {
+  'handjob': ['handjob', 'hand job'],
+  'fingering': ['fingering'],
+  'blowjob': ['blowjob', 'blow job', 'deepthroat', 'sucking'],
+  'pussy licking': ['pussy licking', 'pussy eating', 'eating pussy', 'cunnilingus'],
+  'prostate massage': ['prostate', 'prostate massage'],
+  'ball licking': ['ball licking', 'ball sucking', 'balls'],
+  'sex': ['sex', 'fucking', 'missionary', 'doggystyle', 'doggy', 'riding', 'cowgirl'],
+  'anal': ['anal'],
+  '69': ['69', 'sixty nine'],
+  'cock slap': ['cock slap', 'cock slapping', 'dick slap'],
+  'hard cock': ['hard cock', 'erection', 'boner'],
+  'wet pussy': ['wet pussy', 'wet', 'squirt', 'dripping'],
+  'cumshot': ['cumshot', 'cum', 'cumming'],
+  'female orgasm': ['orgasm', 'female orgasm', 'squirt'],
+  'groping': ['groping', 'boob grab', 'ass grab'],
+  'spanking': ['spanking', 'spank'],
+  'striptease': ['striptease', 'strip', 'undressing'],
+  'orgy': ['orgy', 'group sex', 'gangbang'],
+  'hair pulling': ['hair pulling', 'hair pull'],
+  'collar': ['collar', 'leash'],
+  'bdsm': ['bdsm', 'bondage'],
+  'femdom': ['femdom'],
+  'cheating': ['cheating', 'cuckold', 'hotwife']
+};
+const hasTag = (g, wanted) => (g.tags || []).some(t => wanted.includes(String(t).toLowerCase().trim()));
+
 const BLOCKED = /\b(teen|teens|young|younger|petite|tiny|small|schoolgirl|school|student|uniform|barely|18yo|19yo|babysitter|step\w*|daughter|son|sister|brother|mom|dad|family|innocent|virgin|first time|hentai|anime|cartoon|animated|animation|3d|sfm|blender|drawn|drawing|rule ?34|cgi|ai|loli|shota|rape|forced|force|drunk|sleeping|sleep|passed out|unconscious|hidden|spy|voyeur|leaked|leak|revenge|non ?consent|cnc)\b/i;
 
 let token = null;
@@ -55,13 +128,15 @@ async function search(text) {
   const hit = searchCache.get(text);
   if (hit && Date.now() - hit.at < 6 * 60 * 60 * 1000) return hit.gifs;
   const t = await getToken();
-  const url = `https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(text)}&order=trending&count=80`;
+  const url = `https://api.redgifs.com/v2/gifs/search?search_text=${encodeURIComponent(text)}&order=top&count=80`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(5000) });
   if (res.status === 401) { token = null; throw new Error('RedGifs jeton expiré'); }
   if (!res.ok) throw new Error(`RedGifs recherche HTTP ${res.status}`);
   const data = await res.json();
   const all = data.gifs || [];
+  const wanted = REQUIRED[text];
   const safe = all.filter(g => {
+    if (wanted && !hasTag(g, wanted)) return false;
     const words = [...(g.tags || []), g.description || '', g.title || ''].join(' ');
     if (BLOCKED.test(words)) return false;
     if (g.duration && g.duration > 40) return false;
@@ -99,7 +174,12 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
       if (size > 8 * 1024 * 1024) { console.warn('[GIF +18] Clip trop lourd, suivant'); continue; }
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > 8 * 1024 * 1024) continue;
-      console.log(`[GIF +18] Clip joint pour /${actionName} (${Math.round(buf.length / 1024)} Ko)`);
+      const gif = await toGif(g.id, buf, g.duration);
+      if (gif) {
+        console.log(`[GIF +18] GIF joint pour /${actionName} (${Math.round(gif.length / 1024)} Ko, tags : ${(g.tags || []).slice(0, 5).join(', ')})`);
+        return new AttachmentBuilder(gif, { name: `${actionName}.gif` });
+      }
+      console.log(`[GIF +18] Vidéo jointe pour /${actionName} (ffmpeg absent ou conversion ratée)`);
       return new AttachmentBuilder(buf, { name: `${actionName}.mp4` });
     }
   } catch (err) {
@@ -108,4 +188,4 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   return null;
 }
 
-module.exports = { fetchNsfwClip, search, SEARCH, BLOCKED };
+module.exports = { fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
