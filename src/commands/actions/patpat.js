@@ -73,7 +73,7 @@ module.exports = {
 
     gifs = await require('../../utils/gifResolver').usableGifs(gifs);
 
-    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('patpat');
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('patpat', interaction);
 
     const usable = (gifs || []).map(g => g.gif_url).filter(Boolean);
     const randomGif = usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;

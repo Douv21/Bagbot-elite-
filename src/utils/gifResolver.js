@@ -39,9 +39,14 @@ async function resolveGifUrl(url) {
 }
 
 /** GIF par défaut d'une action tout public, sous la même forme que la table action_gifs. */
-async function fallbackGifs(actionName) {
+async function fallbackGifs(actionName, interaction = null) {
   const endpoint = NEKOS[actionName];
   if (!endpoint) return [];
+  // Une fois sur deux, là où c'est permis (salon NSFW, MP vérifié), on laisse place au GIF réaliste sensuel
+  if (interaction && Math.random() < 0.5) {
+    const nsfw = require('./nsfwGifs');
+    if (nsfw.SEARCH[actionName] && nsfw.allowedHere(interaction, actionName)) return [];
+  }
   try {
     const res = await fetch(`https://nekos.best/api/v2/${endpoint}?amount=5`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return [];

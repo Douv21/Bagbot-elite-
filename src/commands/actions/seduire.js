@@ -132,7 +132,13 @@ module.exports = {
 
     gifs = await require('../../utils/gifResolver').usableGifs(gifs);
 
-    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('seduire');
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('seduire', interaction);
+
+    let nsfwClip = null;
+
+    if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('seduire', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
+
+    if (nsfwClip) { files.push(nsfwClip); if (nsfwClip.name.endsWith('.gif')) embed.setImage(`attachment://${nsfwClip.name}`); targetFiles.push(new AttachmentBuilder(nsfwClip.attachment, { name: nsfwClip.name })); }
 
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;

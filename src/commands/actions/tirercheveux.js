@@ -132,7 +132,7 @@ module.exports = {
 
     gifs = await require('../../utils/gifResolver').usableGifs(gifs);
 
-    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('tirercheveux');
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('tirercheveux', interaction);
 
     let nsfwClip = null;
 

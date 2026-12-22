@@ -132,7 +132,7 @@ module.exports = {
 
     gifs = await require('../../utils/gifResolver').usableGifs(gifs);
 
-    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('dormir');
+    if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('dormir', interaction);
 
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;

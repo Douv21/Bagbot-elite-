@@ -2,7 +2,7 @@
  * Clips par défaut des actions +18, quand aucun GIF n'est configuré dans le dashboard.
  * Source : RedGifs (contenu adulte réel, créateurs vérifiés), via son jeton temporaire public.
  * RedGifs fournit des vidéos (MP4) : le bot en tire une boucle GIF de 4 s avec ffmpeg, affichée dans l'embed
- * comme les autres GIF (sans ffmpeg, la vidéo est jointe telle quelle). Seuls les clips étiquetés avec l'acte sont pris.
+ * comme les autres GIF. Jamais de vidéo : sans conversion réussie, pas de GIF. Seuls les clips étiquetés avec l'acte sont pris.
  *
  * Garde-fous :
  *  - seulement dans un salon NSFW, ou en MP (où le bot exige déjà que les deux membres soient vérifiés +18) ;
@@ -81,7 +81,15 @@ const SEARCH = {
   agenouiller: ['on knees', 'kneeling'],
   douche: 'shower sex',
   masser: 'erotic massage',
-  laisse: 'leash'
+  laisse: 'leash',
+  // Sensuel (en alternance avec les GIF manga, salon NSFW ou MP vérifié)
+  embrasser: ['kissing', 'making out'],
+  calin: ['cuddling', 'sensual'],
+  reconforter: ['cuddling', 'sensual'],
+  caresser: ['caressing', 'sensual'],
+  seduire: ['teasing', 'sensual'],
+  flirter: ['teasing', 'sensual'],
+  mordre: ['biting', 'neck kissing']
 };
 
 // Tags RedGifs exigés : le clip doit porter l'un d'eux, sinon il ne montre pas l'acte demandé
@@ -125,7 +133,15 @@ const REQUIRED = {
   'on knees': ['on knees', 'kneeling', 'knees'],
   'shower sex': ['shower', 'shower sex'],
   'erotic massage': ['massage', 'erotic massage', 'oil'],
-  'leash': ['leash', 'collar']
+  'leash': ['leash', 'collar'],
+  'kissing': ['kissing', 'kiss', 'making out', 'french kiss'],
+  'making out': ['making out', 'kissing', 'kiss'],
+  'cuddling': ['cuddling', 'cuddle', 'spooning'],
+  'sensual': ['sensual', 'romantic', 'passionate', 'intimate'],
+  'caressing': ['caressing', 'caress', 'touching', 'sensual'],
+  'teasing': ['teasing', 'tease', 'seductive', 'flirting'],
+  'biting': ['biting', 'bite', 'lip biting'],
+  'neck kissing': ['neck kissing', 'neck kiss', 'kissing']
 };
 const tagName = t => String(typeof t === 'object' && t ? (t.name || t.tag || '') : t).toLowerCase().trim();
 const hasTag = (g, wanted) => (g.tags || []).some(t => { const n = tagName(t); return wanted.some(w => n === w || n.includes(w)); });
@@ -292,11 +308,6 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
           lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
           return attach(gif, 'gif');
         }
-        if (buf.length <= 8 * 1024 * 1024) {
-          console.log(`[GIF +18] Vidéo jointe pour /${actionName} (ffmpeg absent ou conversion ratée)`);
-          lastServed.set(actionName, { id: g.id, file: null });
-          return attach(buf, 'mp4');
-        }
       }
     }
 
@@ -309,4 +320,4 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
   return null;
 }
 
-module.exports = { banLast, hasFfmpeg, fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
+module.exports = { allowedHere, banLast, hasFfmpeg, fetchNsfwClip, search, toGif, SEARCH, REQUIRED, BLOCKED };
