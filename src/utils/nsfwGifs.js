@@ -62,7 +62,7 @@ const SEARCH = {
   branler: { m: ['handjob', 'jerking off'], f: 'fingering' },
   sucer: { m: ['blowjob', 'deepthroat'], f: ['pussy licking', 'eating pussy', 'cunnilingus'] },
   doigter: { m: ['prostate massage', 'prostate'], f: 'fingering' },
-  lecher: { m: ['ball licking', 'ball sucking', 'blowjob'], f: ['pussy licking', 'eating pussy', 'cunnilingus'] },
+  lecher: ['pussy licking', 'eating pussy', 'cunnilingus'], // toujours un cunnilingus, quel que soit le genre
   fuck: 'sex',
   sodo: 'anal',
   '69': '69',
