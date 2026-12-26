@@ -412,6 +412,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       console.error('Erreur remplissage dropdowns:', e);
     }
+    document.dispatchEvent(new CustomEvent('dashboard:channels-ready', { detail: channelsList }));
 
     // 3. Charger la configuration
     try {
@@ -3385,6 +3386,59 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('select-action-view').addEventListener('change', fetchAndRenderGifs);
+
+  // --- NETTOYAGE D'UN MEMBRE : salons ciblés par /nettoyer-membre ---
+  (() => {
+    const list = document.getElementById('cleanup-channel-list');
+    if (!list) return;
+    const filter = document.getElementById('cleanup-channel-filter');
+    const count = document.getElementById('cleanup-count');
+    let channels = [];
+    let selected = new Set();
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const updateCount = () => { count.textContent = `${selected.size} salon(s) sélectionné(s)`; };
+    const render = () => {
+      const q = (filter.value || '').toLowerCase();
+      // Salons textuels, annonces, forums et vocaux (les vocaux ont aussi un fil de discussion)
+      const usable = channels.filter(c => [0, 2, 5, 13, 15].includes(c.type) && c.name.toLowerCase().includes(q));
+      list.innerHTML = usable.map(c => {
+        const icon = c.type === 15 ? '💬' : (c.type === 2 || c.type === 13) ? '🔊' : '#';
+        return `<label style="display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.04);cursor:pointer">
+          <input type="checkbox" value="${c.id}" ${selected.has(c.id) ? 'checked' : ''}> <span>${icon} ${esc(c.name)}</span></label>`;
+      }).join('') || '<span class="text-muted">Aucun salon.</span>';
+      updateCount();
+    };
+    list.addEventListener('change', e => {
+      if (e.target.type !== 'checkbox') return;
+      e.target.checked ? selected.add(e.target.value) : selected.delete(e.target.value);
+      updateCount();
+    });
+    filter.addEventListener('input', render);
+    document.getElementById('btn-cleanup-all').addEventListener('click', () => {
+      list.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = true; selected.add(cb.value); });
+      updateCount();
+    });
+    document.getElementById('btn-cleanup-none').addEventListener('click', () => {
+      list.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = false; selected.delete(cb.value); });
+      updateCount();
+    });
+    document.getElementById('btn-cleanup-save').addEventListener('click', () => {
+      fetch('/api/config/member-cleanup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel_ids: [...selected] })
+      }).then(r => r.json()).then(d => {
+        if (d.success) showToast(`✅ ${d.channel_ids.length} salon(s) enregistré(s) pour /nettoyer-membre`);
+        else showToast(`❌ Erreur : ${d.error}`, true);
+      }).catch(err => showToast(`❌ Erreur réseau : ${err.message}`, true));
+    });
+    document.addEventListener('dashboard:channels-ready', e => {
+      channels = (e.detail || []).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+      fetch('/api/config/member-cleanup').then(r => r.ok ? r.json() : { channel_ids: [] }).then(d => {
+        selected = new Set(d.channel_ids || []);
+        render();
+      }).catch(render);
+    });
+  })();
 
   // --- PHRASES PERSONNALISÉES PAR ACTION ---
   (() => {

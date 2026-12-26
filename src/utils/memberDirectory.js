@@ -15,6 +15,26 @@ db.prepare(`
 `).run();
 db.prepare('CREATE INDEX IF NOT EXISTS idx_known_members_guild ON known_members (guild_id, username, display_name)').run();
 
+// Historique de tous les pseudos vus pour un membre (pour le retrouver même s'il en a changé)
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS known_member_names (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    seen_at INTEGER,
+    PRIMARY KEY (guild_id, user_id, name)
+  )
+`).run();
+const nameStmt = db.prepare('INSERT OR IGNORE INTO known_member_names (guild_id, user_id, name, seen_at) VALUES (?, ?, ?, ?)');
+
+// Salons choisis dans le dashboard pour /nettoyer-membre
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS member_cleanup_config (
+    guild_id TEXT PRIMARY KEY,
+    channel_ids TEXT
+  )
+`).run();
+
 const upsertStmt = db.prepare(`
   INSERT INTO known_members (guild_id, user_id, username, display_name, global_name, in_guild, updated_at)
   VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -39,7 +59,15 @@ function upsertKnownMember(guildId, userOrMember, inGuild = 1) {
   if (!guildId || !userOrMember) return;
   const { userId, username, displayName, globalName } = extractNames(userOrMember);
   if (!userId || userOrMember?.bot || userOrMember?.user?.bot) return;
-  upsertStmt.run(guildId, userId, username, displayName, globalName, inGuild ? 1 : 0, Math.floor(Date.now() / 1000));
+  const now = Math.floor(Date.now() / 1000);
+  upsertStmt.run(guildId, userId, username, displayName, globalName, inGuild ? 1 : 0, now);
+  rememberNames(guildId, userId, [username, displayName, globalName], now);
+}
+
+function rememberNames(guildId, userId, names, now = Math.floor(Date.now() / 1000)) {
+  for (const n of new Set(names.filter(Boolean).map(x => String(x).trim()).filter(Boolean))) {
+    try { nameStmt.run(guildId, userId, n.slice(0, 100), now); } catch (_) { /* ignore */ }
+  }
 }
 
 const syncTx = db.transaction((guildId, members) => {
@@ -49,6 +77,7 @@ const syncTx = db.transaction((guildId, members) => {
     const { userId, username, displayName, globalName } = extractNames(m);
     if (!userId) continue;
     upsertStmt.run(guildId, userId, username, displayName, globalName, 1, now);
+    rememberNames(guildId, userId, [username, displayName, globalName], now);
   }
 });
 
@@ -82,8 +111,35 @@ function getConfiguredMediaChannelIds(guildId) {
   return [...new Set(ids)];
 }
 
-async function collectConfiguredChannels(guild) {
-  const ids = getConfiguredMediaChannelIds(guild.id);
+function getCleanupChannelIds(guildId) {
+  if (!guildId) return [];
+  const row = db.prepare('SELECT channel_ids FROM member_cleanup_config WHERE guild_id = ?').get(guildId);
+  return String(row?.channel_ids || '').split(',').map(x => x.trim()).filter(x => /^\d{17,20}$/.test(x));
+}
+
+function setCleanupChannelIds(guildId, ids) {
+  const clean = [...new Set((ids || []).map(String).filter(x => /^\d{17,20}$/.test(x)))];
+  db.prepare('INSERT INTO member_cleanup_config (guild_id, channel_ids) VALUES (?, ?) ON CONFLICT(guild_id) DO UPDATE SET channel_ids = excluded.channel_ids')
+    .run(guildId, clean.join(','));
+  return clean;
+}
+
+/** Tous les fils archivés d'un salon (publics et privés), page par page. */
+async function fetchAllArchived(ch, add) {
+  for (const type of ['public', 'private']) {
+    let before;
+    for (let page = 0; page < 50; page++) {
+      const res = await ch.threads.fetchArchived({ type, limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+      if (!res?.threads?.size) break;
+      res.threads.forEach(add);
+      if (!res.hasMore) break;
+      before = res.threads.last()?.id;
+    }
+  }
+}
+
+async function collectConfiguredChannels(guild, channelIds = null) {
+  const ids = channelIds || getConfiguredMediaChannelIds(guild.id);
   const channels = [];
   const seen = new Set();
 
@@ -109,8 +165,7 @@ async function collectConfiguredChannels(guild) {
     if (ch.threads) {
       const act = await ch.threads.fetchActive().catch(() => null);
       if (act?.threads) act.threads.forEach(add);
-      const arch = await ch.threads.fetchArchived({ limit: 100 }).catch(() => null);
-      if (arch?.threads) arch.threads.forEach(add);
+      await fetchAllArchived(ch, add);
     }
   }
 
@@ -184,9 +239,22 @@ function searchMembersByQuery(guild, query) {
     }
   }
 
+  // 4. Anciens pseudos
+  const history = new Map();
+  for (const r of db.prepare('SELECT user_id, name FROM known_member_names WHERE guild_id = ?').all(guild.id)) {
+    if (!history.has(r.user_id)) history.set(r.user_id, []);
+    history.get(r.user_id).push(r.name);
+  }
+
   const results = [];
   for (const item of byId.values()) {
-    const fields = [item.displayName, item.username, item.globalName, item.userId].map(s => String(s || '').toLowerCase());
+    const past = history.get(item.userId) || [];
+    const fields = [item.displayName, item.username, item.globalName, item.userId, ...past].map(s => String(s || '').toLowerCase());
+    const current = [item.displayName, item.username, item.globalName].map(s => String(s || '').toLowerCase());
+    if (q && !current.some(f => f.includes(q))) {
+      const old = past.find(n => n.toLowerCase().includes(q));
+      if (old) item.formerName = old;
+    }
     if (!q || fields.some(f => f.includes(q))) {
       let score = 2;
       if (q && fields.some(f => f === q)) score = 0;
@@ -209,6 +277,8 @@ module.exports = {
   syncGuildMembers,
   markMemberLeft,
   getConfiguredMediaChannelIds,
+  getCleanupChannelIds,
+  setCleanupChannelIds,
   collectConfiguredChannels,
   seedMediaChannelsAuthors,
   searchMembersByQuery

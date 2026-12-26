@@ -1662,6 +1662,22 @@
           <!-- Tab: Automod -->
           <div id="tab-automod" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-user-shield"></i> Configuration de l'Auto-Modération</h2>
+
+            <div class="card glass mb-4" id="card-member-cleanup">
+              <h3><i class="fa-solid fa-broom"></i> Nettoyage d'un membre (/nettoyer-membre)</h3>
+              <p class="section-subtitle">Choisissez les salons où <code>/nettoyer-membre</code> supprime les messages d'un membre : par son identifiant, donc quel que soit son pseudo (actuel ou ancien), même s'il a quitté le serveur, sur tout l'historique. Les fils et posts de forum de ces salons sont inclus.</p>
+              <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0">
+                <input type="search" id="cleanup-channel-filter" class="inner-input" placeholder="Filtrer les salons…" style="flex:1;min-width:180px">
+                <button type="button" class="btn btn-secondary" id="btn-cleanup-all">Tout cocher</button>
+                <button type="button" class="btn btn-secondary" id="btn-cleanup-none">Tout décocher</button>
+              </div>
+              <div id="cleanup-channel-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:320px;overflow:auto;padding:4px"></div>
+              <div style="display:flex;gap:.6rem;align-items:center;margin-top:.8rem;flex-wrap:wrap">
+                <button type="button" class="btn btn-primary" id="btn-cleanup-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les salons</button>
+                <span id="cleanup-count" class="text-muted"></span>
+              </div>
+            </div>
+
             <form id="form-automod" class="glass-form">
               <div class="card glass mb-4">
                 <h3>Filtres d'Auto-Modération</h3>

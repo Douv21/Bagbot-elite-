@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('disc
 const { sendLog } = require('../../utils/helpers');
 const {
   getConfiguredMediaChannelIds,
+  getCleanupChannelIds,
   collectConfiguredChannels,
   seedMediaChannelsAuthors,
   searchMembersByQuery,
@@ -33,7 +34,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('nettoyer-membre')
-    .setDescription('Supprimer les images (Selfie / Nude / Tease) d\'un membre par pseudo (même parti)')
+    .setDescription('Supprimer les messages d\'un membre (même parti) dans les salons choisis sur le dashboard')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .setContexts([0])
     .setIntegrationTypes([0])
@@ -43,12 +44,21 @@ module.exports = {
         .setRequired(true)
         .setAutocomplete(true)
     )
+    .addStringOption(option =>
+      option.setName('type')
+        .setDescription('Quels messages supprimer (défaut : tous)')
+        .setRequired(false)
+        .addChoices(
+          { name: 'Tous ses messages', value: 'tous' },
+          { name: 'Seulement ses images', value: 'images' }
+        )
+    )
     .addIntegerOption(option =>
       option.setName('jours')
-        .setDescription('Ancienneté max des images à supprimer en jours (défaut : 365 jours)')
+        .setDescription('Limiter aux N derniers jours (défaut : tout l\'historique)')
         .setRequired(false)
         .setMinValue(1)
-        .setMaxValue(365)
+        .setMaxValue(3650)
     ),
 
   async autocomplete(interaction) {
@@ -57,7 +67,8 @@ module.exports = {
     const choices = matches.map(m => {
       const tag = m.username ? `@${m.username}` : '';
       const badge = m.inGuild ? '' : ' [Parti]';
-      const label = `${m.displayName}${tag ? ` (${tag})` : ''}${badge} — ${m.userId}`;
+      const former = m.formerName ? ` · ex « ${m.formerName} »` : '';
+      const label = `${m.displayName}${tag ? ` (${tag})` : ''}${former}${badge} — ${m.userId}`;
       return {
         name: label.slice(0, 100),
         value: m.userId
@@ -67,10 +78,12 @@ module.exports = {
   },
 
   async execute(interaction) {
-    const configuredIds = getConfiguredMediaChannelIds(interaction.guildId);
+    // Salons choisis dans le dashboard (onglet Automod > Nettoyage membre) ; à défaut, salons Selfie / Nude de la Star
+    const cleanupIds = getCleanupChannelIds(interaction.guildId);
+    const configuredIds = cleanupIds.length ? cleanupIds : getConfiguredMediaChannelIds(interaction.guildId);
     if (configuredIds.length === 0) {
       return interaction.reply({
-        content: '❌ Aucun salon **Selfie / Outfit** ou **Nude / Tease** n\'est configuré sur le Dashboard (onglet **Star de la semaine**).',
+        content: '❌ Aucun salon choisi. Sur le Dashboard : onglet **Automod**, bloc **Nettoyage d\'un membre**, sélectionnez les salons.',
         ephemeral: true
       });
     }
@@ -79,8 +92,11 @@ module.exports = {
 
     const rawInput = (interaction.options.getString('membre') || '').trim();
     const cleanedMentionOrId = rawInput.replace(/[<@!>]/g, '').trim();
-    const days = interaction.options.getInteger('jours') || 365;
-    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    const days = interaction.options.getInteger('jours');
+    const onlyImages = interaction.options.getString('type') === 'images';
+    const cutoffMs = days ? Date.now() - days * 24 * 60 * 60 * 1000 : 0; // 0 = tout l'historique
+    const matchesType = msg => !onlyImages || isImageMessage(msg);
+    const what = onlyImages ? 'images' : 'messages';
     const bulkCutoffMs = Date.now() - 14 * 24 * 60 * 60 * 1000 + 60000;
 
     let targetId = /^\d{17,20}$/.test(cleanedMentionOrId) ? cleanedMentionOrId : null;
@@ -108,14 +124,14 @@ module.exports = {
 
       // 3. Si toujours introuvable (ex: ancien membre ayant quitté avant l'indexation), scanner les salons Selfie/Nude/Tease
       if (matches.length === 0) {
-        await interaction.editReply({ content: `🔎 Recherche du pseudo \`${rawInput}\` dans les salons Selfie / Nude / Tease...` });
+        await interaction.editReply({ content: `🔎 Recherche du pseudo \`${rawInput}\` dans l'historique des salons…` });
         await seedMediaChannelsAuthors(interaction.guild, 5);
         matches = searchMembersByQuery(interaction.guild, rawInput);
       }
 
       if (matches.length === 0) {
         return interaction.editReply({
-          content: `❌ Aucun membre trouvé pour le pseudo \`${rawInput}\` (même dans l'historique des salons Selfie / Nude / Tease).`
+          content: `❌ Aucun membre trouvé pour le pseudo \`${rawInput}\` (même dans l'historique des salons).`
         });
       }
 
@@ -135,7 +151,7 @@ module.exports = {
       targetLabel = `${finalMatches[0].displayName} (<@${targetId}>)`;
     }
 
-    const { rootIds, channels } = await collectConfiguredChannels(interaction.guild);
+    const { rootIds, channels } = await collectConfiguredChannels(interaction.guild, configuredIds);
     const botMember = interaction.guild.members.me;
 
     let scannedChannels = 0;
@@ -144,7 +160,7 @@ module.exports = {
     let skippedChannels = 0;
 
     await interaction.editReply({
-      content: `🧹 Suppression des images de ${targetLabel} (\`${targetId}\`) dans les **${rootIds.length}** salon(s) Selfie / Nude / Tease configurés (${channels.length} salon(s)/fil(s) au total)...`
+      content: `🧹 Suppression des ${what} de ${targetLabel} (\`${targetId}\`) dans **${rootIds.length}** salon(s) (${channels.length} salon(s)/fil(s) au total)${days ? `, ${days} derniers jours` : ', tout l\'historique'}…`
     });
 
     for (const ch of channels) {
@@ -158,7 +174,7 @@ module.exports = {
       // Si c'est un post de forum dont le message de départ est une image du membre
       if (ch.isThread && ch.isThread() && ch.ownerId === targetId && perms.has(PermissionFlagsBits.ManageThreads)) {
         const starter = await ch.fetchStarterMessage().catch(() => null);
-        if (starter && starter.createdTimestamp >= cutoffMs && isImageMessage(starter)) {
+        if (starter && starter.createdTimestamp >= cutoffMs && matchesType(starter)) {
           const ok = await ch.delete(`Nettoyage images ${targetId} par ${interaction.user.tag}`).then(() => true).catch(() => false);
           if (ok) { deletedThreads++; continue; }
         }
@@ -170,7 +186,8 @@ module.exports = {
       let keepFetching = true;
       let pages = 0;
 
-      while (keepFetching && pages < 30) {
+      // Tout l'historique du salon : pas de limite de pages
+      while (keepFetching) {
         pages++;
         const batch = await ch.messages.fetch({ limit: 100, ...(beforeId ? { before: beforeId } : {}) }).catch(() => null);
         if (!batch || batch.size === 0) break;
@@ -183,7 +200,7 @@ module.exports = {
             keepFetching = false;
             break;
           }
-          if (msg.author?.id === targetId && isImageMessage(msg)) {
+          if (msg.author?.id === targetId && matchesType(msg)) {
             if (msg.createdTimestamp > bulkCutoffMs) {
               toBulk.push(msg);
             } else {
@@ -194,6 +211,9 @@ module.exports = {
 
         beforeId = batch.last()?.id;
         if (batch.size < 100) break;
+        if (pages % 20 === 0) {
+          await interaction.editReply({ content: `🧹 #${ch.name} : ${pages * 100} messages parcourus, ${toBulk.length + toSingle.length} à supprimer… (${scannedChannels}/${channels.length} salons)` }).catch(() => null);
+        }
       }
 
       for (let i = 0; i < toBulk.length; i += 100) {
@@ -216,11 +236,12 @@ module.exports = {
 
     const channelsList = rootIds.map(id => `<#${id}>`).join(', ');
     const embed = new EmbedBuilder()
-      .setTitle('🧹 Nettoyage des Images Selfie / Nude / Tease')
+      .setTitle(onlyImages ? '🧹 Nettoyage des images d\'un membre' : '🧹 Nettoyage des messages d\'un membre')
       .setDescription(
         `**Membre ciblé :** ${targetLabel} (\`${targetId}\`)\n` +
         `**Salons ciblés (Dashboard) :** ${channelsList}\n` +
-        `**Images supprimées :** **${deletedCount}**\n` +
+        `**Période :** ${days ? `${days} derniers jours` : 'tout l\'historique'}\n` +
+        `**${onlyImages ? 'Images' : 'Messages'} supprimés :** **${deletedCount}**\n` +
         `**Posts/Fils supprimés :** **${deletedThreads}**\n` +
         `**Salons/fils analysés :** ${scannedChannels} (${skippedChannels} ignorés faute de permissions)\n` +
         `**Modérateur :** <@${interaction.user.id}>`
@@ -228,7 +249,9 @@ module.exports = {
       .setColor('#E67E22')
       .setTimestamp();
 
-    await interaction.editReply({ content: null, embeds: [embed] });
+    // Au-delà de 15 min, Discord n'accepte plus la modification de la réponse : on prévient en MP
+    const shown = await interaction.editReply({ content: null, embeds: [embed] }).then(() => true).catch(() => false);
+    if (!shown) await interaction.user.send({ embeds: [embed] }).catch(() => null);
     sendLog(interaction.guild, 'moderation', embed);
   }
 };

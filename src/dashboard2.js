@@ -1594,6 +1594,32 @@ app.post('/api/config/action-gifs/delete', (req, res) => {
   }
 });
 
+// Salons du nettoyage d'un membre (/nettoyer-membre)
+app.get('/api/config/member-cleanup', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const { getCleanupChannelIds } = require('./utils/memberDirectory');
+    res.json({ channel_ids: getCleanupChannelIds(guildId) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/config/member-cleanup', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const ids = Array.isArray(req.body?.channel_ids) ? req.body.channel_ids : [];
+    const { setCleanupChannelIds } = require('./utils/memberDirectory');
+    res.json({ success: true, channel_ids: setCleanupChannelIds(guildId, ids) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Déplacer un GIF rangé sous la mauvaise action
 app.post('/api/config/action-gifs/move', (req, res) => {
   try {
