@@ -128,13 +128,13 @@ const ACTIONS = {
     '{A} tapote le visage de {T} avec {a:sa bite dure|son gode-ceinture}, un sourire vicieux aux lèvres.',
     '{A} gifle {T} avec {a:sa queue|son gode-ceinture} avant de {a:la|le} lui glisser entre les lèvres.',
     '{A} frotte {a:sa bite|son gode-ceinture} contre les lèvres de {T}, puis lui en met une petite claque.' ] },
-  branler: { ton: 'cru', theme: 'branler la bite ou masturber la chatte de l\'autre avec la main', base: [
-    '{A} empoigne {t:la queue|la chatte} de {T} et {t:la branle|la masse} sans ralentir.',
-    '{A} glisse la main dans le {t:boxer|string} de {T} et {t:lui branle la bite|lui caresse la chatte} jusqu\'à {t:le|la} faire gémir.',
-    '{A} {t:fait coulisser sa main sur la bite dure|fait tourner ses doigts sur le clito} de {T}, de plus en plus vite.',
-    '{A} {t:branle|masturbe} {T} sans {t:le|la} quitter des yeux, {t:sa queue palpitant dans sa main|sa chatte trempée sous ses doigts}.',
-    '{A} crache dans sa main et {t:branle la queue|caresse la chatte} de {T} avec une lenteur cruelle.',
-    '{A} {t:branle la bite|frotte la chatte} de {T} et ralentit chaque fois qu\'{t:il|elle} est sur le point de jouir.' ] },
+  branler: { ton: 'cru', theme: 'une femme qui branle la bite d\'un homme avec la main', base: [
+    '{A} empoigne la queue de {T} et la branle sans ralentir.',
+    '{A} glisse la main dans le boxer de {T} et lui branle la bite jusqu\'à le faire gémir.',
+    '{A} fait coulisser sa main sur la bite dure de {T}, de plus en plus vite.',
+    '{A} branle {T} sans le quitter des yeux, sa queue palpitant dans sa main.',
+    '{A} crache dans sa main et branle la queue de {T} avec une lenteur cruelle.',
+    '{A} branle la bite de {T} et ralentit chaque fois qu\'il est sur le point de jouir.' ] },
   collier: { ton: 'domination', theme: 'passer un collier au cou, symbole d\'appartenance consentie', base: [
     '{A} referme un collier de cuir autour du cou de {T} et vérifie qu\'un doigt passe encore dessous.',
     '{A} fait cliqueter la boucle du collier sur la nuque de {T}.',
@@ -148,12 +148,12 @@ const ACTIONS = {
     '{A} retire le dernier rempart de tissu de {T} du bout des dents.',
     '{A} sème les vêtements de {T} de la porte d\'entrée jusqu\'au lit.',
     '{A} déballe {T} comme un cadeau attendu depuis des mois.' ] },
-  doigter: { ton: 'cru', theme: 'doigter la chatte ou le cul de l\'autre', base: [
-    '{A} enfonce deux doigts dans {t:le cul|la chatte trempée} de {T} et cherche l\'endroit qui {t:le|la} fait craquer.',
-    '{A} écarte les cuisses de {T} et {t:lui doigte le cul|lui doigte la chatte} lentement, puis plus fort.',
-    '{A} va et vient avec ses doigts en {T}, le pouce sur {t:sa bite|son clito}.',
-    '{A} {t:masse la prostate|fouille la chatte} de {T} du bout des doigts jusqu\'à {t:le|la} faire gémir.',
-    '{A} glisse un doigt, puis deux, dans {t:le cul|la chatte} de {T}, sans {t:le|la} quitter des yeux.' ] },
+  doigter: { ton: 'cru', theme: 'un homme qui doigte la chatte d\'une femme', base: [
+    '{A} enfonce deux doigts dans la chatte trempée de {T} et cherche l\'endroit qui la fait craquer.',
+    '{A} écarte les cuisses de {T} et lui doigte la chatte lentement, puis plus fort.',
+    '{A} va et vient avec ses doigts en {T}, le pouce sur son clito.',
+    '{A} caresse et fouille la chatte de {T} du bout des doigts jusqu\'à la faire gémir.',
+    '{A} glisse un doigt, puis deux, dans la chatte de {T}, sans la quitter des yeux.' ] },
   fuck: { ton: 'cru', theme: 'baiser l\'autre, rapport sexuel avec pénétration', base: [
     '{A} baise {T} sans retenue, jusqu\'à faire trembler la tête de lit.',
     '{A} plaque {T} contre le mur et {t:le|la} baise sans attendre.',
@@ -162,12 +162,12 @@ const ACTIONS = {
     '{A} renverse {T} sur la table et {t:le|la} baise sans se soucier du bruit.',
     '{A} {a:enfonce sa queue en|frotte sa chatte contre} {T}, de plus en plus fort.',
     '{A} écarte les jambes de {T} et {t:le|la} baise à fond, peau contre peau.' ] },
-  lecher: { ton: 'cru', theme: 'lécher la bite, la chatte ou le cul de l\'autre', base: [
-    '{A} descend entre les cuisses de {T} et {t:lui lèche les couilles et la bite|lui lèche la chatte} à grands coups de langue.',
-    '{A} fait tourner sa langue sur {t:le gland|le clito} de {T}, sans s\'arrêter.',
-    '{A} lèche {T} du cou jusqu\'{t:à la bite|à la chatte}, sans rien oublier.',
-    '{A} écarte les fesses de {T} et lui lèche le cul, lentement.',
-    '{A} passe la langue sur {t:la queue|la chatte} de {T}, de bas en haut, encore et encore.' ] },
+  lecher: { ton: 'cru', theme: 'un homme qui lèche la chatte d\'une femme (cunnilingus)', base: [
+    '{A} descend entre les cuisses de {T} et lui lèche la chatte à grands coups de langue.',
+    '{A} fait tourner sa langue sur le clito de {T}, sans s\'arrêter.',
+    '{A} lèche {T} du cou jusqu\'à la chatte, sans rien oublier.',
+    '{A} écarte les cuisses de {T} et lui dévore la chatte avec sa langue, lentement.',
+    '{A} passe la langue sur la chatte de {T}, de bas en haut, encore et encore.' ] },
   mordre: { ton: 'torride', theme: 'morsure sensuelle, dans le cou ou sur la lèvre', base: [
     '{A} plante doucement ses dents dans le cou de {T} et y laisse une signature.',
     '{A} mordille le lobe de l\'oreille de {T} en y glissant une promesse indécente.',
@@ -219,13 +219,13 @@ const ACTIONS = {
     '{A} retrousse le tissu et fait rosir {T} d\'une main très sûre d\'elle.',
     '{A} donne une claque, puis marque une pause : {T} ne sait jamais quand tombera la suivante.',
     '{A} demande à {T} de compter, et fait exprès de {t:le|la} faire recommencer à zéro.' ] },
-  sucer: { ton: 'cru', theme: 'sucer la bite (fellation) ou lécher la chatte (cunnilingus) de l\'autre', base: [
-    '{A} s\'agenouille devant {T} et {t:lui prend la bite au fond de la gorge|lui dévore la chatte à pleine bouche}.',
-    '{A} {t:suce la queue|lèche la chatte} de {T} avec gourmandise, en levant les yeux vers {t:lui|elle}.',
-    '{A} fait glisser ses lèvres {t:le long de la bite|sur la chatte} de {T}, sans se presser.',
-    '{A} {t:avale la queue|aspire le clito} de {T} jusqu\'à {t:le|la} faire trembler.',
-    '{A} {t:pompe la bite|lèche la chatte} de {T} jusqu\'à ce qu\'{t:il|elle} ne puisse plus parler.',
-    '{A} écarte les cuisses de {T} et {t:lui suce le gland|lui lèche le clito} à petits coups de langue.' ] },
+  sucer: { ton: 'cru', theme: 'une femme qui suce la bite d\'un homme (fellation)', base: [
+    '{A} s\'agenouille devant {T} et lui prend la bite au fond de la gorge.',
+    '{A} suce la queue de {T} avec gourmandise, en levant les yeux vers lui.',
+    '{A} fait glisser ses lèvres le long de la bite de {T}, sans se presser.',
+    '{A} avale la queue de {T} jusqu\'à le faire trembler.',
+    '{A} pompe la bite de {T} jusqu\'à ce qu\'il ne puisse plus parler.',
+    '{A} entoure le gland de {T} de ses lèvres et le suce à petits coups de langue.' ] },
   tirercheveux: { ton: 'domination', theme: 'empoigner les cheveux pour guider et dominer', base: [
     '{A} enroule les cheveux de {T} autour de son poing et lui renverse la tête en arrière.',
     '{A} tire les cheveux de {T} juste assez pour dégager son cou, et s\'y perdre.',

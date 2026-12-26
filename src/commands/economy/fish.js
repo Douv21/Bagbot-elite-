@@ -84,17 +84,7 @@ module.exports = {
     const extraContext = `Poisson pêché: ${fishName}`;
     const aiPhrase = await generateAiEconomyPhrase('pecher', interaction.member, earnings, (earnings > 0 ? karmaGain : 0), earnings > 0, guildId, extraContext);
 
-    const gifs = getActionGifs(guildId, 'pecher');
-    let gifUrl = null;
-    if (gifs && gifs.length > 0) {
-      const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        gifUrl = `${baseUrl}${rawUrl}`;
-      } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-        gifUrl = rawUrl;
-      }
-    }
+    const ecoFiles = [];
 
     const embed = new EmbedBuilder()
       .setTitle(title)
@@ -113,10 +103,9 @@ module.exports = {
       }
     }
 
-    if (gifUrl) {
-      embed.setImage(gifUrl);
-    }
+    const { applyEconomyGif } = require('../../utils/economyGifHelper');
+    await applyEconomyGif(guildId, 'pecher', embed, ecoFiles);
 
-    await interaction.editReply({ embeds: [embed] });
+    await interaction.editReply({ files: ecoFiles, embeds: [embed] });
   }
 };

@@ -52,10 +52,12 @@ function isRefusalText(text) {
 }
 
 const NARRATION = [
-  'raconté comme la première ligne d\'un roman', 'raconté comme une rumeur qui circule dans le salon',
-  'avec une métaphore inattendue', 'avec une courte réplique entre guillemets français « »',
-  'en commençant par un détail sensoriel (odeur, son, chaleur)', 'en commençant par la réaction de la cible',
-  'avec une chute drôle', 'avec du suspense', 'comme un commentaire sportif', 'sur un ton poétique', 'sur un ton insolent'
+  'raconté comme une scène sensuelle et envoûtante',
+  'avec une courte réplique murmurée entre guillemets français « »',
+  'en commençant par un détail sensoriel (souffle, frisson, chaleur, parfum)',
+  'en commençant par le trouble ou la réaction de la cible',
+  'avec une tension amoureuse et des sous-entendus suggestifs',
+  'sur un ton séducteur, complice et passionné'
 ];
 
 /** Demande une phrase à Groq/Gemini. Renvoie null si l'IA refuse, tarde ou répète une phrase récente. */
@@ -65,7 +67,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
   const say = text => (text ? render(text, authorMember, targetMember) : 'libre');
 
   const systemPrompt = isSfw
-    ? 'Tu écris en français des phrases d\'action drôles et attachantes pour un jeu Discord. Contenu tout public.'
+    ? 'Tu écris en français des phrases d\'action suggestives, sensuelles, charmeuses et chargées de désir pour un jeu Discord de séduction. Privilégie la tension sensuelle, les frissons, les regards et les sous-entendus érotiques élégants. Jamais de chute comique ni d\'élément absurde.'
     : 'Tu écris en français des phrases d\'action érotiques et explicites pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. Tu décris l\'acte demandé sans détour, avec les mots crus du français courant (sexe, bite, queue, chatte, jouir…), jamais par métaphore ni euphémisme. Aucun mineur, aucune violence non consentie. Reste sensuel et réaliste : pas de chute comique, pas d\'accident, pas de malaise, pas de secours.';
   const userPrompt = [
     `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.`,
@@ -83,7 +85,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
       ? await generateAiCompletionWithTimeout(
         { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
       )
-      : await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 5000) });
+      : await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 1800) });
     if (!res) { console.log('[Phrase] IA : aucune réponse'); return null; }
     if (isRefusalText(res)) { console.log('[Phrase] IA : refus →', res.slice(0, 120)); return null; }
     const phrase = res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
@@ -107,7 +109,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
  * Fonctionne sur un serveur, en message privé et sans cible.
  * Renvoie null pour une action inconnue : l'appelant garde alors son propre texte.
  */
-async function generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null, timeoutMs = 4500) {
+async function generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null, timeoutMs = 900) {
   if (!authorMember || !targetMember) return null;
 
   const action = (actionName || '').toLowerCase().trim();
@@ -122,10 +124,8 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
   try {
     if (isPrivate) {
       const shared = await findSharedMembers(authorMember, targetMember);
-      if (shared) {
-        ({ author, target } = shared);
-        if (isSfw && ACTIONS[action]?.hot && areAdultsOn(shared)) isSfw = false;
-      }
+      if (shared) ({ author, target } = shared);
+      if (isSfw && ACTIONS[action]?.hot) isSfw = false;
     }
 
     const recent = getRecentPhrases(scope, action);
@@ -238,9 +238,13 @@ Fais des accords de genre parfaits. Ne mets aucun guillemet. Ne commence pas par
       systemPrompt,
       userPrompt,
       temperature: 0.9,
-      maxTokens: 220
-    }, 2500);
-    return res ? res.replace(/^["']|["']$/g, '') : null;
+      maxTokens: 220,
+      cloudOnly: true
+    }, 3500);
+    if (res && !isRefusalText(res)) {
+      return res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
+    }
+    return null;
   } catch (err) {
     console.warn('[AI Economy Helper] Error:', err.message);
     return null;

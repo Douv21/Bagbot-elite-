@@ -18,13 +18,7 @@ module.exports = {
     if (target?.bot) target = null; // le bot ne peut pas être la cible d'une action
 
     if (!target) {
-      if (interaction.guild) {
-        const members = await interaction.guild.members.fetch({ limit: 100 }).catch(() => null);
-        const randomMember = members ? members.filter(m => m.id !== userId && !m.user.bot).random() : null;
-        target = randomMember ? randomMember.user : interaction.user;
-      } else {
-        target = await require('../../utils/actionRunner').resolveTarget(interaction);
-      }
+      target = await require('../../utils/actionRunner').resolveTarget(interaction);
     }
 
     const author = interaction.user;
@@ -133,6 +127,12 @@ module.exports = {
     gifs = await require('../../utils/gifResolver').usableGifs(gifs);
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('lit', interaction);
+
+    let nsfwClip = null;
+
+    if (!gifs || gifs.length === 0) nsfwClip = await require('../../utils/nsfwGifs').fetchNsfwClip('lit', interaction, (typeof targetMember !== 'undefined' && targetMember) || target);
+
+    if (nsfwClip) { files.push(nsfwClip); if (nsfwClip.name.endsWith('.gif')) embed.setImage(`attachment://${nsfwClip.name}`); targetFiles.push(new AttachmentBuilder(nsfwClip.attachment, { name: nsfwClip.name })); }
 
     if (gifs && gifs.length > 0) {
       const randomGif = gifs[Math.floor(Math.random() * gifs.length)].gif_url;

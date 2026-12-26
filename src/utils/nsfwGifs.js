@@ -57,12 +57,12 @@ async function toGif(id, mp4, duration) {
 }
 const { getMemberGender } = require('./genderHelper');
 
-// Recherche par action ; { m, f } = selon le genre de la cible
+// Recherche par action (actions +18 uniquement ; les actions normales utilisent nekos.best via gifResolver.js)
 const SEARCH = {
-  branler: { m: ['handjob', 'jerking off'], f: 'fingering' },
-  sucer: { m: ['blowjob', 'deepthroat'], f: ['pussy licking', 'eating pussy', 'cunnilingus'] },
-  doigter: { m: ['prostate massage', 'prostate'], f: 'fingering' },
-  lecher: ['pussy licking', 'eating pussy', 'cunnilingus'], // toujours un cunnilingus, quel que soit le genre
+  branler: ['handjob', 'titfuck', 'titty fuck'],
+  sucer: ['blowjob', 'deepthroat'],
+  doigter: 'fingering',
+  lecher: ['pussy licking', 'eating pussy', 'cunnilingus'],
   fuck: 'sex',
   sodo: 'anal',
   '69': '69',
@@ -78,24 +78,18 @@ const SEARCH = {
   punir: 'bdsm',
   ordonner: 'femdom',
   tromper: 'cheating',
-  agenouiller: ['on knees', 'kneeling'],
-  douche: 'shower sex',
+  agenouiller: ['submissive', 'blowjob', 'on knees'],
+  douche: ['shower sex', 'shower'],
+  lit: ['passionate', 'lingerie', 'bed'],
   masser: 'erotic massage',
-  laisse: 'leash',
-  // Sensuel (en alternance avec les GIF manga, salon NSFW ou MP vérifié)
-  embrasser: ['kissing', 'making out'],
-  calin: ['cuddling', 'sensual'],
-  reconforter: ['cuddling', 'sensual'],
-  caresser: ['caressing', 'sensual'],
-  seduire: ['teasing', 'sensual'],
-  flirter: ['teasing', 'sensual'],
-  mordre: ['biting', 'neck kissing']
+  laisse: 'leash'
 };
-
 // Tags RedGifs exigés : le clip doit porter l'un d'eux, sinon il ne montre pas l'acte demandé
 const REQUIRED = {
   'handjob': ['handjob', 'hand job', 'jerking', 'jerking off', 'stroking', 'handjob pov'],
   'jerking off': ['handjob', 'hand job', 'jerking', 'jerking off', 'jerk off', 'stroking'],
+  'titfuck': ['titfuck', 'titty fuck', 'titjob', 'boobjob', 'paizuri'],
+  'titty fuck': ['titty fuck', 'titfuck', 'titjob', 'boobjob'],
   'fingering': ['fingering'],
   'blowjob': ['blowjob', 'blow job', 'deepthroat', 'sucking'],
   'pussy licking': ['pussy licking', 'pussy eating', 'eating pussy', 'cunnilingus'],
@@ -119,6 +113,7 @@ const REQUIRED = {
   'collar': ['collar', 'leash'],
   'bdsm': ['bdsm', 'bondage'],
   'femdom': ['femdom'],
+  'submissive': ['submissive', 'bdsm', 'blowjob', 'kneeling'],
   'cheating': ['cheating', 'cuckold', 'hotwife'],
   'deepthroat': ['deepthroat', 'blowjob'],
   'eating pussy': ['pussy licking', 'pussy eating', 'eating pussy', 'cunnilingus'],
@@ -132,6 +127,10 @@ const REQUIRED = {
   'kneeling': ['kneeling', 'on knees', 'knees'],
   'on knees': ['on knees', 'kneeling', 'knees'],
   'shower sex': ['shower', 'shower sex'],
+  'shower': ['shower', 'shower sex'],
+  'passionate': ['passionate', 'sensual', 'romantic', 'kissing'],
+  'lingerie': ['lingerie', 'lace', 'bra', 'panties', 'sexy'],
+  'bed': ['bed', 'bedroom', 'lingerie', 'passionate'],
   'erotic massage': ['massage', 'erotic massage', 'oil'],
   'leash': ['leash', 'collar'],
   'kissing': ['kissing', 'kiss', 'making out', 'french kiss'],
@@ -141,12 +140,25 @@ const REQUIRED = {
   'caressing': ['caressing', 'caress', 'touching', 'sensual'],
   'teasing': ['teasing', 'tease', 'seductive', 'flirting'],
   'biting': ['biting', 'bite', 'lip biting'],
-  'neck kissing': ['neck kissing', 'neck kiss', 'kissing']
+  'neck kissing': ['neck kissing', 'neck kiss', 'kissing'],
+  'kitchen sex': ['kitchen', 'cooking', 'counter'],
+  'apron': ['apron', 'kitchen', 'cooking'],
+  'lap dance': ['lap dance', 'lapdance', 'dancing', 'dance'],
+  'strip dance': ['strip', 'striptease', 'dance', 'dancing'],
+  'twerk': ['twerk', 'twerking', 'dance'],
+  'spooning': ['spooning', 'cuddling', 'bed'],
+  'bed': ['bed', 'bedroom', 'lingerie', 'passionate'],
+  'lingerie': ['lingerie', 'lace', 'bra', 'panties', 'sexy'],
+  'passionate': ['passionate', 'sensual', 'romantic', 'kissing'],
+  'tickling': ['tickling', 'tickle', 'teasing'],
+  'morning sex': ['morning', 'bed', 'passionate'],
+  'against the wall': ['wall', 'standing', 'passionate'],
+  'romantic': ['romantic', 'sensual', 'passionate', 'kissing']
 };
 const tagName = t => String(typeof t === 'object' && t ? (t.name || t.tag || '') : t).toLowerCase().trim();
 const hasTag = (g, wanted) => (g.tags || []).some(t => { const n = tagName(t); return wanted.some(w => n === w || n.includes(w)); });
 
-const BLOCKED = /\b(teen|teens|young|younger|schoolgirl|school|student|uniform|barely|18yo|19yo|babysitter|step\w*|daughter|son|sister|brother|mom|dad|family|innocent|virgin|first time|hentai|anime|cartoon|animated|animation|3d|sfm|blender|drawn|drawing|rule ?34|cgi|ai|loli|shota|rape|forced|force|drunk|sleeping|sleep|passed out|unconscious|hidden|spy|voyeur|leaked|leak|revenge|non ?consent|cnc)\b/i;
+const BLOCKED = /\b(teen|teens|young|younger|schoolgirl|school|student|uniform|barely|18yo|19yo|babysitter|step\w*|daughter|son|sister|brother|mom|dad|family|innocent|virgin|first time|hentai|anime|cartoon|animated|animation|3d|sfm|blender|drawn|drawing|rule ?34|cgi|ai|loli|shota|rape|forced|force|drunk|sleeping|sleep|passed out|unconscious|hidden|spy|voyeur|leaked|leak|revenge|non ?consent|cnc|golden ?shower|pee|piss|urine|scat)\b/i;
 
 let token = null;
 let tokenUntil = 0;
@@ -228,11 +240,21 @@ async function search(text) {
   const data = await res.json();
   const all = data.gifs || [];
   const wanted = REQUIRED[text];
+  const EXCLUDE_SEX = ['sex', 'fucking', 'doggystyle', 'doggy', 'missionary', 'cowgirl', 'reverse cowgirl', 'riding', 'anal', 'creampie', 'threesome', 'gangbang', 'orgy', 'blowjob', 'deepthroat', 'pussy licking'];
+  const EXCLUDE_FOR = {
+    'handjob': EXCLUDE_SEX,
+    'jerking off': EXCLUDE_SEX,
+    'titfuck': EXCLUDE_SEX,
+    'titty fuck': EXCLUDE_SEX,
+    'fingering': ['sex', 'fucking', 'doggystyle', 'missionary', 'cowgirl', 'riding', 'anal', 'creampie', 'blowjob']
+  };
+  const excluded = EXCLUDE_FOR[text];
   const why = { tag: 0, bloque: 0, url: 0 };
   const safe = all.filter(g => {
     // La durée n'est plus un critère : seules 4 s sont gardées, et la taille du téléchargement est limitée
     if (!(g.urls?.sd || g.urls?.hd)) { why.url++; return false; }
     if (wanted && !hasTag(g, wanted)) { why.tag++; return false; }
+    if (excluded && hasTag(g, excluded)) { why.bloque++; return false; }
     const words = [...(g.tags || []).map(tagName), g.description || '', g.title || ''].join(' ');
     if (BLOCKED.test(words)) { why.bloque++; return false; }
     return true;
@@ -255,8 +277,8 @@ async function search(text) {
 function allowedHere(interaction, actionName) {
   if (String(process.env.NSFW_DEFAULT_GIFS || '').toLowerCase() === 'off') return false;
   if (interaction.guild) return Boolean(interaction.channel?.nsfw);
-  // MP : seulement pour les actions +18, dont les deux membres ont été vérifiés majeurs avant la commande
-  return require('./aiActionHelper').isActionNsfw(actionName);
+  // En MP : autoriser tous les GIF NSFW, sensuels et érotiques disponibles dans SEARCH
+  return Boolean(SEARCH[actionName]);
 }
 
 /**
@@ -283,33 +305,41 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
     const queries = Array.isArray(raw) ? raw : [raw];
     const attach = (buf, ext) => new AttachmentBuilder(buf, { name: `${actionName}.${ext}` });
 
-    // Une fois une petite collection constituée, on la réutilise une fois sur deux (plus rapide, moins de requêtes)
+    const fetchOneClip = async () => {
+      for (const text of [...queries].sort(() => Math.random() - 0.5)) {
+        let gifs = [];
+        try { gifs = await search(text); } catch (err) { console.warn('[GIF +18]', err.message); }
+        const pool = [...gifs].sort(() => Math.random() - 0.5);
+        for (const g of pool.slice(0, 3)) {
+          const res = await fetch(g.urls.sd || g.urls.hd, { signal: AbortSignal.timeout(9000) }).catch(err => { console.warn('[GIF +18] Téléchargement :', err.message); return null; });
+          if (!res || !res.ok) { if (res) console.warn(`[GIF +18] Téléchargement HTTP ${res.status}`); continue; }
+          if (Number(res.headers.get('content-length') || 0) > 15 * 1024 * 1024) { console.warn('[GIF +18] Vidéo trop lourde, suivante'); continue; }
+          const buf = Buffer.from(await res.arrayBuffer());
+          const gif = await toGif(path.join(slug(text), g.id), buf, g.duration);
+          if (gif) {
+            console.log(`[GIF +18] GIF joint pour /${actionName} (« ${text} », ${Math.round(gif.length / 1024)} Ko, tags : ${(g.tags || []).slice(0, 5).join(', ')})`);
+            lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
+            return attach(gif, 'gif');
+          }
+        }
+      }
+      return null;
+    };
+
+    // Réponse instantanée depuis le cache disque dès qu'au moins 2 GIF existent, avec enrichissement en arrière-plan
     const cached = queries.flatMap(cachedGifs);
     const fromCache = () => {
       const file = cached[Math.floor(Math.random() * cached.length)];
       lastServed.set(actionName, { id: path.basename(file, '.gif'), file });
       return attach(fs.readFileSync(file), 'gif');
     };
-    if (cached.length >= 6 && Math.random() < 0.5) return fromCache();
-
-    for (const text of queries) {
-      let gifs = [];
-      try { gifs = await search(text); } catch (err) { console.warn('[GIF +18]', err.message); }
-      const pool = [...gifs].sort(() => Math.random() - 0.5);
-      for (const g of pool.slice(0, 4)) {
-        const res = await fetch(g.urls.sd || g.urls.hd, { signal: AbortSignal.timeout(10000) }).catch(err => { console.warn('[GIF +18] Téléchargement :', err.message); return null; });
-        if (!res || !res.ok) { if (res) console.warn(`[GIF +18] Téléchargement HTTP ${res.status}`); continue; }
-        // Jusqu'à 30 Mo à télécharger : seul le GIF de 4 s est envoyé à Discord
-        if (Number(res.headers.get('content-length') || 0) > 30 * 1024 * 1024) { console.warn('[GIF +18] Vidéo trop lourde, suivante'); continue; }
-        const buf = Buffer.from(await res.arrayBuffer());
-        const gif = await toGif(path.join(slug(text), g.id), buf, g.duration);
-        if (gif) {
-          console.log(`[GIF +18] GIF joint pour /${actionName} (« ${text} », ${Math.round(gif.length / 1024)} Ko, tags : ${(g.tags || []).slice(0, 5).join(', ')})`);
-          lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
-          return attach(gif, 'gif');
-        }
-      }
+    if (cached.length >= 1) {
+      if (cached.length < 8) setImmediate(() => { fetchOneClip().catch(() => {}); });
+      return fromCache();
     }
+
+    const fresh = await fetchOneClip();
+    if (fresh) return fresh;
 
     // Réseau ou RedGifs en échec : un GIF déjà converti plutôt que rien
     if (cached.length) return fromCache();

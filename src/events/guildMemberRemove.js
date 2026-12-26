@@ -9,6 +9,10 @@ module.exports = {
   name: 'guildMemberRemove',
   async execute(member, client) {
     const guildId = member.guild.id;
+    try {
+      const { markMemberLeft } = require('../utils/memberDirectory');
+      markMemberLeft(member);
+    } catch (_) {}
 
     // --- TRACKING D'INVITATIONS ---
     try {

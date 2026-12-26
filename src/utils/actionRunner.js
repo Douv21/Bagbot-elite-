@@ -15,6 +15,35 @@ async function resolveTarget(interaction) {
 
   const userId = interaction.user.id;
 
+  // Sur un serveur : choisir aléatoirement un membre du genre opposé depuis le cache (rapide)
+  if (interaction.guild) {
+    try {
+      let members = interaction.guild.members.cache;
+      if (members.filter(m => m.id !== userId && !m.user.bot).size < 3) {
+        const fetched = await interaction.guild.members.fetch({ limit: 100 }).catch(() => null);
+        if (fetched && fetched.size > 0) members = fetched;
+      }
+      const candidates = members.filter(m => m.id !== userId && !m.user.bot);
+      if (candidates.size > 0) {
+        const cmdName = (interaction.commandName || '').toLowerCase();
+        const authorGender = getMemberGender(interaction.member);
+        let wantedGender = authorGender.gender === 'femme' ? 'homme' : 'femme';
+        if (cmdName === 'doigter' || cmdName === 'lecher') wantedGender = 'femme';
+        else if (cmdName === 'sucer' || cmdName === 'branler') wantedGender = 'homme';
+        const opposite = candidates.filter(m => {
+          const g = getMemberGender(m);
+          return g.known && g.gender === wantedGender;
+        });
+        const pool = opposite.size > 0 ? opposite : candidates;
+        const picked = pool.random();
+        if (picked) return picked.user;
+      }
+    } catch (e) {
+      console.warn('[ActionRunner] Guild target resolution error:', e.message);
+    }
+    return interaction.user;
+  }
+
   // MP ou groupe entre membres : participants notés à la réception de la commande
   const recipients = interaction.client?.dmRecipients?.get(interaction.id);
   if (recipients) {
@@ -107,7 +136,7 @@ function getValidActionGifUrl(guildId, actionName) {
  * Même génération, avec un délai IA plus court. Une phrase locale prend le relais si l'IA tarde.
  */
 async function generateAiActionPhraseFast(actionName, actionDescription, authorMember, targetMember, isSfwOverride = null) {
-  return generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride, 2500);
+  return generateAiActionPhrase(actionName, actionDescription, authorMember, targetMember, isSfwOverride, 1500);
 }
 
 module.exports = {

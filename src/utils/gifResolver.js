@@ -10,7 +10,8 @@ const NEKOS = {
   calin: 'hug', embrasser: 'kiss', patpat: 'pat', gifle: 'slap', chatouiller: 'tickle', mordre: 'bite',
   danser: 'dance', dormir: 'sleep', caresser: 'cuddle', reconforter: 'cuddle', flirter: 'wink', seduire: 'blowkiss',
   rose: 'blowkiss', reveiller: 'poke', cuisiner: 'feed', lit: 'lappillow', attrape: 'carry', batailleoreiller: 'bonk',
-  vin: 'sip', oups: 'facepalm', reanimer: 'kiss'
+  vin: 'sip', oups: 'facepalm', reanimer: 'kiss',
+  douche: 'blush', masser: 'cuddle', agenouiller: 'blush', laisse: 'smug', deshabiller: 'blush'
 };
 
 const isDirectImage = url => /\.(gif|png|jpe?g|webp)(\?|$)/i.test(url) || /^https:\/\/(media\d*|i)\.giphy\.com\//.test(url) || /^https:\/\/media\d*\.tenor\.com\//.test(url);
@@ -42,8 +43,8 @@ async function resolveGifUrl(url) {
 async function fallbackGifs(actionName, interaction = null) {
   const endpoint = NEKOS[actionName];
   if (!endpoint) return [];
-  // Une fois sur deux, là où c'est permis (salon NSFW, MP vérifié), on laisse place au GIF réaliste sensuel
-  if (interaction && Math.random() < 0.5) {
+  // Priorité aux GIF sensuels/érotiques/NSFW (RedGifs) là où c'est autorisé (salon NSFW ou MP)
+  if (interaction) {
     const nsfw = require('./nsfwGifs');
     if (nsfw.SEARCH[actionName] && nsfw.allowedHere(interaction, actionName)) return [];
   }
@@ -67,8 +68,11 @@ async function usableGifs(gifs) {
   const out = [];
   for (const g of gifs || []) {
     const u = String(g?.gif_url || '').trim();
-    if (u.startsWith('/uploads/')) {
-      if (fs.existsSync(path.join(__dirname, '../../public', u))) out.push(g);
+    if (u.startsWith('/action-gifs/') || u.startsWith('/uploads/')) {
+      const fname = path.basename(u);
+      const pData = path.join(__dirname, '../../data/action_gifs', fname);
+      const pPub = path.join(__dirname, '../../public/uploads', fname);
+      if (fs.existsSync(pData) || fs.existsSync(pPub)) out.push(g);
     } else if (/^https?:\/\//.test(u) && isDirectImage(await resolveGifUrl(u))) {
       out.push(g);
     }

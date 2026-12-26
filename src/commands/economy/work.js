@@ -47,17 +47,7 @@ module.exports = {
     const aiPhrase = await generateAiEconomyPhrase('travailler', interaction.member, earnings, karmaGain, true, guildId);
     const defaultDesc = `💼 **${interaction.member.displayName}** a travaillé dur pour la communauté et récolte ses fruits !`;
 
-    const gifs = getActionGifs(guildId, 'travailler');
-    let gifUrl = null;
-    if (gifs && gifs.length > 0) {
-      const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        gifUrl = `${baseUrl}${rawUrl}`;
-      } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-        gifUrl = rawUrl;
-      }
-    }
+    const ecoFiles = [];
 
     const successEmbed = new EmbedBuilder()
       .setTitle('💼 Travail accompli !')
@@ -72,11 +62,11 @@ module.exports = {
       successEmbed.addFields({ name: '✨ Karma gagné', value: `+${karmaGain} karma`, inline: true });
     }
 
-    if (gifUrl) {
-      successEmbed.setImage(gifUrl);
-    }
+    const { applyEconomyGif } = require('../../utils/economyGifHelper');
+    await applyEconomyGif(guildId, 'travailler', successEmbed, ecoFiles);
 
     await interaction.editReply({
+      files: ecoFiles,
       embeds: [successEmbed]
     });
   }

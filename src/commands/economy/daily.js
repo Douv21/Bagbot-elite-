@@ -51,17 +51,7 @@ module.exports = {
     const aiPhrase = await generateAiEconomyPhrase('daily', interaction.member, reward, karmaReward, true, guildId);
     const defaultDesc = `🎁 **${interaction.member.displayName}** a réclamé sa récompense quotidienne avec succès !`;
 
-    const gifs = getActionGifs(guildId, 'daily');
-    let gifUrl = null;
-    if (gifs && gifs.length > 0) {
-      const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        gifUrl = `${baseUrl}${rawUrl}`;
-      } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-        gifUrl = rawUrl;
-      }
-    }
+    const ecoFiles = [];
 
     const successEmbed = new EmbedBuilder()
       .setTitle('🎁 Récompense Quotidienne Réclamée !')
@@ -76,11 +66,11 @@ module.exports = {
       successEmbed.addFields({ name: '✨ Karma gagné', value: `+${karmaReward} karma`, inline: true });
     }
 
-    if (gifUrl) {
-      successEmbed.setImage(gifUrl);
-    }
+    const { applyEconomyGif } = require('../../utils/economyGifHelper');
+    await applyEconomyGif(guildId, 'daily', successEmbed, ecoFiles);
 
     return interaction.editReply({
+      files: ecoFiles,
       embeds: [successEmbed]
     });
   }

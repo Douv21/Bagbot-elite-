@@ -1466,30 +1466,6 @@ client.on('interactionCreate', async interaction => {
     return interaction.reply({ content: '❌ Le bot n\'est pas sur ce serveur : utilisez ses commandes sur ses serveurs ou en message privé.', ephemeral: true });
   }
 
-  // Actions +18 en message privé : les deux personnes doivent être des adultes vérifiés sur un serveur commun
-  if (!interaction.guildId && command.category === 'actions' && require('./utils/aiActionHelper').isActionNsfw(interaction.commandName)) {
-    const { resolveTarget } = require('./utils/actionRunner');
-    const { findSharedMembers, areAdultsOn } = require('./utils/phraseEngine');
-    let shared = null;
-    try {
-      // Action seule ou bot visé : seul l'auteur est vérifié. Toute erreur ou lenteur = refus (jamais d'accès par défaut).
-      const target = (await resolveTarget(interaction).catch(() => null)) || interaction.user;
-      shared = await Promise.race([
-        findSharedMembers(interaction.user, target),
-        new Promise(resolve => setTimeout(() => resolve(null), 2200))
-      ]);
-    } catch (gateErr) {
-      console.error('[Actions MP] Vérification +18 :', gateErr.message);
-      shared = null;
-    }
-    if (!shared || !areAdultsOn(shared)) {
-      return interaction.reply({
-        content: '🔞 En message privé, les actions +18 sont réservées aux membres vérifiés majeurs d\'un serveur du bot. Vous devez l\'être tous les deux, et partager ce serveur.',
-        ephemeral: true
-      });
-    }
-  }
-
   const guildId = interaction.guildId;
   if (guildId) {
     const { getCommandPermission, getQuarantineConfig } = require('./database/db');
@@ -1819,7 +1795,12 @@ client.once('ready', async () => {
     // Mettre en cache tous les membres de tous les serveurs au démarrage
     client.guilds.cache.forEach(guild => {
       guild.members.fetch()
-        .then(() => console.log(`[Cache] Membres de ${guild.name} mis en cache.`))
+        .then(() => {
+          console.log(`[Cache] Membres de ${guild.name} mis en cache.`);
+          const { syncGuildMembers, seedMediaChannelsAuthors } = require('./utils/memberDirectory');
+          syncGuildMembers(guild);
+          seedMediaChannelsAuthors(guild, 2).catch(() => {});
+        })
         .catch(err => console.error(`[Cache] Impossible de mettre en cache les membres de ${guild.name}:`, err));
     });
 

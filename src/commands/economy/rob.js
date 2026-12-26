@@ -108,17 +108,7 @@ module.exports = {
     const extraContext = `Cible du vol: ${targetMember ? targetMember.displayName : target.username}.`;
     const aiPhrase = await generateAiEconomyPhrase('voler', interaction.member, amountMoney, karmaChange, success, guildId, extraContext);
 
-    const gifs = getActionGifs(guildId, 'voler');
-    let gifUrl = null;
-    if (gifs && gifs.length > 0) {
-      const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        gifUrl = `${baseUrl}${rawUrl}`;
-      } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
-        gifUrl = rawUrl;
-      }
-    }
+    const ecoFiles = [];
 
     const embed = new EmbedBuilder()
       .setTitle(title)
@@ -144,6 +134,7 @@ module.exports = {
       await interaction.deleteReply().catch(() => null);
       await interaction.channel.send({
         content: mention,
+        files: ecoFiles,
         embeds: [embed],
         allowedMentions: { users: [target.id] }
       });

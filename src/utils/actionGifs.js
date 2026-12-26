@@ -7,8 +7,8 @@ const { db } = require('../database/db');
 async function getDmActionGifs(actionName, user, target) {
   const guildIds = [];
   for (const guild of user?.client?.guilds?.cache?.values() || []) {
-    const has = async u => !u || guild.members.cache.has(u.id) || !!(await guild.members.fetch(u.id).catch(() => null));
-    if (await has(user) && await has(target)) guildIds.push(guild.id);
+    const has = u => !u || guild.members.cache.has(u.id);
+    if (has(user) && has(target)) guildIds.push(guild.id);
   }
   if (guildIds.length) {
     const marks = guildIds.map(() => '?').join(',');
