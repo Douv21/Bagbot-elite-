@@ -14,7 +14,7 @@ Claude (connecteur MCP personnalisé)
   -> passerelle Bagbot protégée par BAGBOT_ASSISTANT_TOKEN
 ```
 
-**Attention : cette architecture n'est pas encore déployable telle quelle.** Le code existant de `src/dashboard2.js` écoute déjà sur `0.0.0.0:49602` par défaut, ce qui entre en conflit avec le listener HTTPS MCP proposé sur `192.168.1.133:49602`. Il faut d'abord choisir une architecture qui libère ou partage ce port sans casser l'accès au tableau de bord. Aucun changement de code ne modifie SSH, les règles NAT, le pare-feu, PM2 ou les services Debian. Le serveur HTTP MCP n'est pas lancé automatiquement par le bot.
+Le port `49602` est désormais réservé au listener MCP HTTPS. `src/dashboard2.js` reste intégré au tableau de bord principal sur `49601`, mais son listener autonome utilise `49603` par défaut. Si l'ancien `.env` contient encore `DASHBOARD2_PORT=49602`, le code le bascule automatiquement sur `49603` et journalise un avertissement. Aucun changement de code ne modifie SSH, les règles NAT, le pare-feu, PM2 ou les services Debian. Le serveur HTTP MCP n'est pas lancé automatiquement par le bot.
 
 ## Outils exposés
 
@@ -29,7 +29,7 @@ Tous les outils restent en lecture seule. Aucun message, historique, membre indi
 
 L'endpoint distant utilise un secret dédié `BAGBOT_MCP_HTTP_TOKEN`, distinct de `BAGBOT_ASSISTANT_TOKEN`, avec comparaison en temps constant, limitation de débit et limite de taille JSON. Ne jamais réutiliser le token du pont local comme clé du connecteur Claude.
 
-Par défaut, le listener écoute sur `192.168.1.133:49602`, l'adresse LAN statique confirmée dans la configuration Freebox. Le port public 443 est redirigé vers ce port TCP. Si l'adresse LAN change, modifier `BAGBOT_MCP_HTTP_HOST`. Le serveur ne se lie pas à loopback car les paquets NAT arrivent sur l'adresse LAN de Debian.
+Par défaut, le listener MCP écoute sur `192.168.1.133:49602`, l'adresse LAN statique confirmée dans la configuration Freebox. Le port public 443 est redirigé vers ce port TCP. Si l'adresse LAN change, modifier `BAGBOT_MCP_HTTP_HOST`. Le serveur ne se lie pas à loopback car les paquets NAT arrivent sur l'adresse LAN de Debian.
 
 ## Certificat HTTPS directement sur l'IP
 
@@ -50,6 +50,7 @@ Dans le fichier `.env` local, définir :
 - `BAGBOT_MCP_HTTP_TOKEN` : nouveau secret indépendant d'au moins 40 caractères.
 - `BAGBOT_MCP_HTTP_HOST=192.168.1.133`
 - `BAGBOT_MCP_HTTP_PORT=49602`
+- `DASHBOARD2_PORT=49603` (listener autonome du Dashboard 2 ; le Dashboard principal demeure sur `49601`)
 - `BAGBOT_MCP_TLS_CERT` et `BAGBOT_MCP_TLS_KEY` : chemins du certificat IP et de sa clé privée.
 
 Ne pas placer les vrais secrets dans GitHub, les journaux ou ChatGPT.
@@ -66,6 +67,7 @@ Dans Claude, choisir l'authentification par clé API/Bearer et saisir la valeur 
 ## Limites et validation
 
 - Le port 443 doit réellement aboutir à Debian:49602 et le certificat doit être reconnu publiquement.
+- Le Dashboard principal conserve son port `49601` ; le listener autonome du Dashboard 2 est déplacé sur `49603`.
 - Le serveur doit être lancé séparément et rester actif pour que Claude puisse l'utiliser.
 - Le dépôt ne contient pas de suite de tests existante ; aucune validation runtime sur Debian n'a été effectuée.
 - La branche n'installe rien et ne redémarre aucun service.
