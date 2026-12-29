@@ -290,6 +290,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (guildSelect && guildSelect.value) {
       noGuildSelected.style.display = 'none';
       configForms.style.display = 'block';
+      tabBtns.forEach(btn => btn.classList.remove('active'));
+      tabContents.forEach(tab => tab.classList.remove('active'));
+      const welcomeBtn = document.querySelector('.tab-btn[data-tab="tab-welcome"]');
+      const welcomeTab = document.getElementById('tab-welcome');
+      if (welcomeBtn) welcomeBtn.classList.add('active');
+      if (welcomeTab) welcomeTab.classList.add('active');
     } else {
       noGuildSelected.style.display = 'block';
       configForms.style.display = 'none';
