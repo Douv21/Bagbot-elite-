@@ -1,82 +1,72 @@
-# Connexion privée de ChatGPT à Bagbot
+# Connexion MCP distante de Claude à Bagbot
 
-## Architecture
+## État et architecture
 
-Le connecteur MCP est un processus local en entrée standard/sortie standard (stdio). Il appelle uniquement l'API assistant Bagbot liée à `127.0.0.1:49605`. Aucun port HTTP MCP n'est ouvert, aucun port de box n'est ajouté et le dashboard conserve sa configuration actuelle.
-
-Le client officiel OpenAI Secure MCP Tunnel s'exécute sur Debian et initie une connexion HTTPS sortante vers OpenAI. Il relaie les appels ChatGPT vers le processus MCP local. La redirection publique existante du dashboard n'est pas utilisée par cette intégration.
+Cette branche conserve l'adaptateur local stdio et ajoute un endpoint MCP distant Streamable HTTP avec HTTPS natif Node.js.
 
 ```text
-ChatGPT
-  -> endpoint MCP hébergé par OpenAI
-  -> tunnel-client (connexion HTTPS sortante depuis Debian)
-  -> assistant-mcp.js (stdio local)
+Claude (connecteur MCP personnalisé)
+  -> https://82.65.75.176/mcp (TCP public 443)
+  -> Freebox : TCP 443 vers 192.168.1.133:49602
+  -> assistant-mcp-http.js (HTTPS + authentification Bearer)
+  -> assistantMcpServer.js (outils MCP en lecture seule)
   -> http://127.0.0.1:49605/assistant/v1
-  -> Bagbot / Discord
+  -> passerelle Bagbot protégée par BAGBOT_ASSISTANT_TOKEN
 ```
+
+Le tableau de bord reste sur son port existant. Aucun changement de code ne modifie SSH, les règles NAT, le pare-feu, PM2 ou les services Debian. Le serveur HTTP MCP n'est pas lancé automatiquement par le bot : il doit être installé et démarré séparément après configuration.
 
 ## Outils exposés
 
 - `bagbot_health` : état du bot et nombre de serveurs.
-- `bagbot_list_servers` : liste des serveurs où le bot est présent.
+- `bagbot_list_servers` : serveurs où le bot est présent.
 - `bagbot_get_server` : salons, catégories et rôles d'un serveur.
 - `bagbot_list_commands` : commandes chargées.
 
-Tous les outils sont en lecture seule. Aucun message, historique, membre individuel, secret IA, session ou contenu SQLite n'est exposé. Aucun outil ne modifie Discord ou le bot.
+Tous les outils restent en lecture seule. Aucun message, historique, membre individuel, secret IA, session ou contenu SQLite n'est exposé. Aucun outil ne modifie Discord ou le bot.
 
-## Pré-requis
+## Authentification et écoute
 
-1. Bagbot installé et démarré sur Debian avec la passerelle locale de la PR précédente.
-2. Dans le `.env` local de Bagbot, définir `BAGBOT_ASSISTANT_TOKEN` avec un secret aléatoire unique d'au moins 40 caractères. Ne pas le transmettre dans ChatGPT ou Discord et ne jamais le committer.
-3. Installer les dépendances du projet après récupération de cette branche/PR : `npm install`.
-4. Un tunnel Secure MCP créé dans les paramètres Platform OpenAI, associé au bon espace de travail ChatGPT.
-5. Une clé API d'exécution limitée aux permissions de tunnel nécessaires (Tunnels Read + Use). Ne pas utiliser une clé administrateur.
+L'endpoint distant utilise un secret dédié `BAGBOT_MCP_HTTP_TOKEN`, distinct de `BAGBOT_ASSISTANT_TOKEN`, avec comparaison en temps constant, limitation de débit et limite de taille JSON. Ne jamais réutiliser le token du pont local comme clé du connecteur Claude.
 
-## Démarrage local et test
+Par défaut, le listener écoute sur `192.168.1.133:49602`, l'adresse LAN statique confirmée dans la configuration Freebox. Le port public 443 est redirigé vers ce port TCP. Si l'adresse LAN change, modifier `BAGBOT_MCP_HTTP_HOST`. Le serveur ne se lie pas à loopback car les paquets NAT arrivent sur l'adresse LAN de Debian.
 
-Depuis le dossier du dépôt Bagbot :
+## Certificat HTTPS directement sur l'IP
+
+Let's Encrypt délivre désormais des certificats pour des adresses IP, mais ils sont valides environ 160 heures (un peu plus de six jours). Ils exigent le profil `shortlived` et un renouvellement automatisé. Certbot 5.4 ou supérieur prend en charge les demandes IP en mode webroot. Voir :
+- https://letsencrypt.org/2026/03/11/shorter-certs-certbot
+- https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability
+
+**Point réseau à résoudre avant l'émission du certificat :** le challenge HTTP-01 de Let's Encrypt nécessite que le port public TCP 80 puisse servir le fichier de validation. La Freebox ne montre actuellement qu'une redirection 443 vers 49602. Aucun changement de port 80 n'est effectué par cette branche. Ne pas lancer l'émission en production tant que le challenge et le renouvellement n'ont pas été planifiés. Le plugin Certbot standalone occupe temporairement le port 80 ; le mode webroot évite d'arrêter le serveur HTTP existant mais nécessite un chemin de validation servi publiquement.
+
+Certbot ne configure pas encore automatiquement le serveur web pour ces certificats IP. Les chemins habituels sont :
+`/etc/letsencrypt/live/82.65.75.176/fullchain.pem` et `/etc/letsencrypt/live/82.65.75.176/privkey.pem`.
+Le processus MCP surveille les fichiers et recharge son contexte TLS quand Certbot remplace le certificat.
+
+## Configuration locale (à faire sur Debian, après autorisation)
+
+Dans le fichier `.env` local, définir :
+- `BAGBOT_ASSISTANT_TOKEN` : jeton de la passerelle locale existante.
+- `BAGBOT_MCP_HTTP_TOKEN` : nouveau secret indépendant d'au moins 40 caractères.
+- `BAGBOT_MCP_HTTP_HOST=192.168.1.133`
+- `BAGBOT_MCP_HTTP_PORT=49602`
+- `BAGBOT_MCP_TLS_CERT` et `BAGBOT_MCP_TLS_KEY` : chemins du certificat IP et de sa clé privée.
+
+Ne pas placer les vrais secrets dans GitHub, les journaux ou ChatGPT.
+
+Après installation des dépendances du projet, démarrage manuel (aucun service persistant automatique) :
 
 ```bash
-npm install
-npm run assistant:mcp
+npm run assistant:mcp:http
 ```
 
-Le processus MCP utilise stdout uniquement pour le protocole. Les erreurs sont envoyées sur stderr. Il ne démarre aucun listener réseau. Il a besoin de `BAGBOT_ASSISTANT_TOKEN` et appelle par défaut `http://127.0.0.1:49605/assistant/v1`.
+URL à saisir dans le connecteur MCP distant Claude : `https://82.65.75.176/mcp`.
+Dans Claude, choisir l'authentification par clé API/Bearer et saisir la valeur de `BAGBOT_MCP_HTTP_TOKEN` localement dans l'interface Claude.
 
-Si l'API locale utilise une autre adresse/port, définir `BAGBOT_ASSISTANT_BASE_URL` dans l'environnement du processus MCP. Ne pas y mettre une adresse publique.
+## Limites et validation
 
-## Secure MCP Tunnel
-
-Suivre la documentation officielle OpenAI :
-- https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
-- https://github.com/openai/tunnel-client
-
-Créer le tunnel et la clé d'exécution depuis Platform. Garder les secrets hors du dépôt et des journaux. Sur Debian, installer le binaire officiel `tunnel-client`, puis utiliser la procédure guidée de la version installée :
-
-```bash
-tunnel-client help quickstart
-```
-
-Le profil stdio doit lancer le serveur local avec la commande suivante (adapter le chemin absolu au dossier réel du dépôt) :
-
-```text
-node /CHEMIN/ABSOLU/Bagbot-elite-/src/assistant-mcp.js
-```
-
-La commande de configuration officielle est basée sur `tunnel-client init --sample sample_mcp_stdio_local`, avec le nom du profil, le `tunnel_id` créé dans Platform et la commande ci-dessus. Entrer la clé d'exécution dans l'environnement sécurisé du terminal, pas dans la ligne de commande, et ne jamais la coller dans une conversation.
-
-Avant tout démarrage durable, exécuter `tunnel-client doctor --profile <profil> --explain`, examiner le résultat, puis démarrer avec `tunnel-client run --profile <profil>`. Vérifier l'état `healthy/ready` selon les commandes documentées par la version installée.
-
-## Connexion dans ChatGPT
-
-Dans ChatGPT sur le Web, ouvrir les paramètres des Apps/Plugins, ajouter un serveur MCP personnalisé, choisir la connexion Tunnel et sélectionner le tunnel associé au même espace de travail. Examiner les outils découverts et n'activer que ceux attendus. Les libellés et permissions disponibles dépendent du compte et de l'espace de travail.
-
-La connexion MCP personnalisée n'est pas automatiquement créée par le dépôt : elle nécessite une action dans les interfaces OpenAI Platform et ChatGPT. Le client tunnel doit rester actif pour que les outils soient disponibles.
-
-## Limites de sécurité
-
-- Ne pas rediriger le port local 49605 ni un nouveau port sur la box.
-- Ne pas modifier SSH, pare-feu, NAT, reverse proxy, PM2 ou services Debian pour cette étape.
-- Ne pas lancer le tunnel-client comme service persistant avant d'avoir validé le profil et le test manuel.
-- Les outils de cette version restent strictement en lecture seule. Les futures opérations d'écriture nécessiteront une authentification/autorisation propriétaire distincte et une confirmation explicite ; l'identifiant Discord propriétaire seul ne prouve pas l'identité de l'appelant MCP.
-- Si le tunnel ou les permissions OpenAI ne sont pas disponibles sur le compte, ne pas remplacer ce mécanisme par une exposition publique du dashboard.
+- Le port 443 doit réellement aboutir à Debian:49602 et le certificat doit être reconnu publiquement.
+- Le serveur doit être lancé séparément et rester actif pour que Claude puisse l'utiliser.
+- Le dépôt ne contient pas de suite de tests existante ; aucune validation runtime sur Debian n'a été effectuée.
+- La branche n'installe rien et ne redémarre aucun service.
+- Les outils de cette version restent strictement en lecture seule. Les futures opérations d'écriture nécessiteront des permissions distinctes, une journalisation et une confirmation explicite ; l'identifiant Discord propriétaire seul ne prouve pas l'identité de l'appelant MCP.
