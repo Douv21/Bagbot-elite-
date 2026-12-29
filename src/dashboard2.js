@@ -73,12 +73,13 @@ const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAi
 const { resetEventDrops } = require('./utils/eventLeaderboardManager');
 
 const app = express();
-const configuredPort = Number(process.env.DASHBOARD2_PORT || 49603);
-// 49602 est réservé à la passerelle MCP HTTPS (NAT public 443).
-// Évite qu'une ancienne valeur .env fasse entrer le dashboard en conflit avec MCP.
-const PORT = configuredPort === 49602 ? 49603 : configuredPort;
-if (configuredPort === 49602) {
-  console.warn('[Dashboard2] DASHBOARD2_PORT=49602 est réservé à MCP ; écoute autonome déplacée sur 49603.');
+const configuredPort = Number(process.env.DASHBOARD2_PORT || 49604);
+// 49602 est réservé à la passerelle MCP HTTPS et 49603 au monitoring du minage.
+// Si une ancienne configuration .env utilise l'un de ces ports, le dashboard bascule sur 49604.
+const RESERVED_DASHBOARD_PORTS = new Set([49602, 49603]);
+const PORT = RESERVED_DASHBOARD_PORTS.has(configuredPort) ? 49604 : configuredPort;
+if (RESERVED_DASHBOARD_PORTS.has(configuredPort)) {
+  console.warn(`[Dashboard2] DASHBOARD2_PORT=${configuredPort} est réservé ; écoute autonome déplacée sur 49604.`);
 }
 
 // Trust proxy (pour HTTPS/Nginx)
@@ -4375,7 +4376,7 @@ if (require.main === module) {
         console.log(`💡 Note : Pour que ce lien fonctionne depuis l'extérieur de votre réseau, vous devez rediriger le port ${PORT} vers l'IP locale de votre machine (192.168.1.133) dans la configuration de votre box internet.`);
       }
     } catch (err) {
-      console.log('Impossible de récupérer automatiquement l\\'IP publique (pas de connexion internet ou API inaccessible).');
+      console.log("Impossible de récupérer automatiquement l'IP publique (pas de connexion internet ou API inaccessible).");
     }
   });
   server2.on('error', (err) => {
