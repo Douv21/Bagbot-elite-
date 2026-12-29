@@ -34,67 +34,71 @@ function safeTokenEqual(expected, supplied) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-const app = express();
-app.disable('x-powered-by');
-app.use(express.json({ limit: '256kb', strict: true }));
+async function main() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb', strict: true }));
 
-// Claude's outbound IPs may change, so authenticate by a dedicated bearer key.
-const windowMs = 60 * 1000;
-const maxRequests = 120;
-let windowStarted = Date.now();
-let requestCount = 0;
-app.use('/mcp', (req, res, next) => {
-  const match = (req.get('authorization') || '').match(/^Bearer ([^\\s]+)$/i);
-  if (!match || !safeTokenEqual(TOKEN, match[1])) {
-    return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
+  // Claude's outbound IPs may change, so authenticate by a dedicated bearer key.
+  const windowMs = 60 * 1000;
+  const maxRequests = 120;
+  let windowStarted = Date.now();
+  let requestCount = 0;
+  app.use('/mcp', (req, res, next) => {
+    const match = (req.get('authorization') || '').match(/^Bearer ([^\s]+)$/i);
+    if (!match || !safeTokenEqual(TOKEN, match[1])) {
+      return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
+    }
+    const now = Date.now();
+    if (now - windowStarted >= windowMs) { windowStarted = now; requestCount = 0; }
+    requestCount += 1;
+    if (requestCount > maxRequests) return res.status(429).json({ error: 'Rate limit exceeded' });
+    next();
+  });
+
+  const mcpServer = createAssistantMcpServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await mcpServer.connect(transport);
+
+  app.post('/mcp', (req, res) => transport.handleRequest(req, res, req.body));
+  app.get('/mcp', (req, res) => transport.handleRequest(req, res));
+  app.delete('/mcp', (req, res) => transport.handleRequest(req, res));
+  app.all('/mcp', (req, res) => res.status(405).set('Allow', 'GET, POST, DELETE').end());
+
+  const server = https.createServer({ ...readTlsMaterial(), minVersion: 'TLSv1.2' }, app);
+  server.listen(PORT, HOST, () => console.error('[Bagbot MCP HTTP] HTTPS listener ready on ' + HOST + ':' + PORT + '/mcp'));
+
+  // Let's Encrypt IP certificates are short-lived. Reload the TLS context when
+  // the ACME client replaces certificate/key files; no service restart needed.
+  let lastCertMtime = 0;
+  let lastKeyMtime = 0;
+  function refreshTlsIfChanged() {
+    try {
+      const certMtime = fs.statSync(CERT_PATH).mtimeMs;
+      const keyMtime = fs.statSync(KEY_PATH).mtimeMs;
+      if (certMtime === lastCertMtime && keyMtime === lastKeyMtime) return;
+      server.setSecureContext(readTlsMaterial());
+      lastCertMtime = certMtime;
+      lastKeyMtime = keyMtime;
+      console.error('[Bagbot MCP HTTP] TLS certificate context reloaded.');
+    } catch (error) {
+      console.error('[Bagbot MCP HTTP] TLS reload failed:', error.message);
+    }
   }
-  const now = Date.now();
-  if (now - windowStarted >= windowMs) { windowStarted = now; requestCount = 0; }
-  requestCount += 1;
-  if (requestCount > maxRequests) return res.status(429).json({ error: 'Rate limit exceeded' });
-  next();
-});
+  refreshTlsIfChanged();
+  const tlsReloadTimer = setInterval(refreshTlsIfChanged, 30 * 1000);
+  tlsReloadTimer.unref();
 
-const mcpServer = createAssistantMcpServer();
-const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-mcpServer.connect(transport).catch(error => {
-  console.error('[Bagbot MCP HTTP] MCP transport initialization failed:', error.message);
+  function shutdown() {
+    clearInterval(tlsReloadTimer);
+    transport.close().catch(() => null);
+    server.close(() => process.exit(0));
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch(error => {
+  console.error('[Bagbot MCP HTTP] Startup failed:', error.stack || error.message || String(error));
   process.exit(1);
 });
-
-app.post('/mcp', (req, res) => transport.handleRequest(req, res, req.body));
-app.get('/mcp', (req, res) => transport.handleRequest(req, res));
-app.delete('/mcp', (req, res) => transport.handleRequest(req, res));
-app.all('/mcp', (req, res) => res.status(405).set('Allow', 'GET, POST, DELETE').end());
-
-const server = https.createServer({ ...readTlsMaterial(), minVersion: 'TLSv1.2' }, app);
-server.listen(PORT, HOST, () => console.error('[Bagbot MCP HTTP] HTTPS listener ready on ' + HOST + ':' + PORT + '/mcp'));
-
-// Let's Encrypt IP certificates are short-lived. Reload the TLS context when
-// the ACME client replaces certificate/key files; no service restart needed.
-let lastCertMtime = 0;
-let lastKeyMtime = 0;
-function refreshTlsIfChanged() {
-  try {
-    const certMtime = fs.statSync(CERT_PATH).mtimeMs;
-    const keyMtime = fs.statSync(KEY_PATH).mtimeMs;
-    if (certMtime === lastCertMtime && keyMtime === lastKeyMtime) return;
-    server.setSecureContext(readTlsMaterial());
-    lastCertMtime = certMtime;
-    lastKeyMtime = keyMtime;
-    console.error('[Bagbot MCP HTTP] TLS certificate context reloaded.');
-  } catch (error) {
-    console.error('[Bagbot MCP HTTP] TLS reload failed:', error.message);
-  }
-}
-refreshTlsIfChanged();
-const tlsReloadTimer = setInterval(refreshTlsIfChanged, 30 * 1000);
-tlsReloadTimer.unref();
-
-function shutdown() {
-  clearInterval(tlsReloadTimer);
-  transport.close().catch(() => null);
-  server.close(() => process.exit(0));
-}
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
