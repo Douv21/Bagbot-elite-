@@ -1533,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Élément supprimé !');
-            loadOwnerAiKeys();
+            loadGuildConfiguration();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -1726,7 +1726,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Catégorie de ticket supprimée !');
-            loadOwnerAiKeys();
+            loadGuildConfiguration();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -1972,7 +1972,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .then(resData => {
         if (resData.success) {
           showToast('Planning de remise à zéro du Karma enregistré !');
-          loadOwnerAiKeys();
+          loadGuildConfiguration();
         } else {
           showToast('Erreur: ' + resData.error, true);
         }
