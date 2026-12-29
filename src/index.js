@@ -4013,6 +4013,9 @@ client.on('guildMemberUpdate', async (oldMember, newMember) => {
   }
 });
 
+// Passerelle ChatGPT : endpoints strictement en lecture seule, protégés par jeton.
+apiApp.use('/assistant/v1', require('./utils/assistantBridge')(client));
+
 apiApp.listen(API_PORT, '127.0.0.1', () => {
   console.log(`✓ Bot Local API running on port ${API_PORT}`);
 });
