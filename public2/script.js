@@ -6530,7 +6530,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Statut de la clé mis à jour !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -6576,7 +6576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Clé supprimée avec succès !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -6681,7 +6681,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resData.success) {
           showToast(keyId ? 'Clé d\'API modifiée avec succès !' : 'Clé d\'API ajoutée avec succès au pool !');
           resetAiKeyForm();
-          loadGuildConfiguration();
+          loadOwnerAiKeys();
         } else {
           showToast('Erreur: ' + resData.error, true);
         }
