@@ -104,6 +104,17 @@ async function requireDashboardAccess(req, res, next) {
 
     const user = req.session?.user;
     if (!user?.id) return res.status(401).json({ error: 'Connexion requise.' });
+    // Les réglages globaux du bot ne dépendent d'aucun serveur sélectionné.
+    // Refus explicite si aucun propriétaire n'est configuré : ne jamais ouvrir ces routes
+    // par défaut à un administrateur ou à un accès délégué de serveur.
+    if (matches(BOT_WIDE_API, path)) {
+      const owners = ownerIds();
+      if (!owners.length || !owners.includes(String(user.id))) {
+        return res.status(403).json({ error: 'Réglage réservé au propriétaire du bot. Vérifiez DASHBOARD_OWNER_IDS.' });
+      }
+      return next();
+    }
+
     if (matches(LOGIN_ONLY_API, path)) return next();
 
     const requested = [
@@ -123,10 +134,6 @@ async function requireDashboardAccess(req, res, next) {
       }
     }
 
-    const owners = ownerIds();
-    if (owners.length && matches(BOT_WIDE_API, path) && !owners.includes(user.id)) {
-      return res.status(403).json({ error: 'Réglage réservé au propriétaire du bot.' });
-    }
     next();
   } catch (error) {
     console.error('[Dashboard] Erreur de contrôle d\'accès :', error);
