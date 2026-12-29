@@ -4375,7 +4375,7 @@ if (require.main === module) {
         console.log(`💡 Note : Pour que ce lien fonctionne depuis l'extérieur de votre réseau, vous devez rediriger le port ${PORT} vers l'IP locale de votre machine (192.168.1.133) dans la configuration de votre box internet.`);
       }
     } catch (err) {
-      console.log('Impossible de récupérer automatiquement l\\'IP publique (pas de connexion internet ou API inaccessible).');
+      console.log("Impossible de récupérer automatiquement l'IP publique (pas de connexion internet ou API inaccessible).");
     }
   });
   server2.on('error', (err) => {
