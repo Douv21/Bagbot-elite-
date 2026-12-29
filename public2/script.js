@@ -167,6 +167,15 @@ document.addEventListener('DOMContentLoaded', () => {
         sidebarOverlay.classList.remove('open');
       }
 
+      if (tabId !== 'tab-owner-admin') {
+        const ownerPanel = document.getElementById('tab-owner-admin');
+        if (ownerPanel) {
+          ownerPanel.style.display = 'none';
+          ownerPanel.classList.remove('active');
+        }
+        if (guildSelect && guildSelect.value) configForms.style.display = 'block';
+      }
+
       if (tabId === 'tab-owner-admin') {
         showOwnerAdmin();
         loadOwnerAiKeys();
@@ -286,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
       configForms.style.display = 'none';
     }
     const categoryHub = document.getElementById('category-hub');
-    if (categoryHub) categoryHub.style.display = '';
+    if (categoryHub) categoryHub.style.display = 'none';
   }
 
   document.getElementById('btn-open-owner-admin')?.addEventListener('click', () => {
