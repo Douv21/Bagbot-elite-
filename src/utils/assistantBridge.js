@@ -32,9 +32,7 @@ function loadTokens() {
       if (typeof token === 'string' && token.length >= 40) tokens.set(client, token);
     }
   }
-  if (!tokens.size && process.env.BAGBOT_ASSISTANT_TOKEN) {
-    tokens.set('shared', process.env.BAGBOT_ASSISTANT_TOKEN);
-  }
+  if (process.env.BAGBOT_ASSISTANT_TOKEN) tokens.set('internal-mcp', process.env.BAGBOT_ASSISTANT_TOKEN);
   return tokens;
 }
 
