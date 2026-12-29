@@ -92,7 +92,14 @@ const NATIVE_ONLY_API = [/^\/access$/, /^\/config\/permissions$/];
 const BOT_WIDE_API = [/^\/config\/ai\/keys\//, /^\/bot\/global-avatar$/];
 const GUILD_IN_PATH = /^\/(?:bot\/(?:custom-commands|word-reactions|server-bot-profile)|shop-items)(?:\/settings)?\/(\d{15,21})(?:\/|$)/;
 
-const ownerIds = () => (process.env.DASHBOARD_OWNER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+// Propriétaire principal autorisé à administrer tous les serveurs depuis le dashboard.
+ // Une variable d'environnement explicite peut remplacer cette valeur ou ajouter d'autres propriétaires.
+const DEFAULT_DASHBOARD_OWNER_IDS = ['943487722738311219'];
+const ownerIds = () => {
+  const configured = (process.env.DASHBOARD_OWNER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+  return configured.length ? configured : DEFAULT_DASHBOARD_OWNER_IDS;
+};
+const isBotOwner = userId => ownerIds().includes(String(userId));
 const matches = (list, path) => list.some(re => re.test(path));
 
 /** À monter sur /api, après la session et la lecture du corps, avant toutes les routes. */
@@ -104,6 +111,14 @@ async function requireDashboardAccess(req, res, next) {
 
     const user = req.session?.user;
     if (!user?.id) return res.status(401).json({ error: 'Connexion requise.' });
+    // Le propriétaire du bot dispose de tous les droits dashboard sur tous les serveurs.
+    // L'authentification Discord reste obligatoire : ce raccourci ne contourne jamais la connexion.
+    if (isBotOwner(user.id)) return next();
+
+    if (matches(BOT_WIDE_API, path)) {
+      return res.status(403).json({ error: 'Réglage réservé au propriétaire du bot.' });
+    }
+
     if (matches(LOGIN_ONLY_API, path)) return next();
 
     const requested = [
@@ -123,10 +138,6 @@ async function requireDashboardAccess(req, res, next) {
       }
     }
 
-    const owners = ownerIds();
-    if (owners.length && matches(BOT_WIDE_API, path) && !owners.includes(user.id)) {
-      return res.status(403).json({ error: 'Réglage réservé au propriétaire du bot.' });
-    }
     next();
   } catch (error) {
     console.error('[Dashboard] Erreur de contrôle d\'accès :', error);
@@ -136,6 +147,7 @@ async function requireDashboardAccess(req, res, next) {
 
 /** Ne garde que les serveurs que l'utilisateur peut configurer. */
 async function filterManageableGuilds(userId, guilds) {
+  if (isBotOwner(userId)) return guilds;
   const allowed = await Promise.all(guilds.map(g => canManageGuild(userId, g.id)));
   return guilds.filter((_, i) => allowed[i]);
 }
@@ -147,4 +159,4 @@ function maskAiKey(key) {
   return { ...key, api_key: value.length > 12 ? `${value.slice(0, 4)}…${value.slice(-4)}` : '••••' };
 }
 
-module.exports = { createLoginLink, consumeLoginLink, canManageGuild, getAccess, clearPermissionCache, parseIds, requireDashboardAccess, filterManageableGuilds, maskAiKey };
+module.exports = { createLoginLink, consumeLoginLink, canManageGuild, getAccess, clearPermissionCache, parseIds, isBotOwner, requireDashboardAccess, filterManageableGuilds, maskAiKey };
