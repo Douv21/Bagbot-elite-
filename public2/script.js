@@ -6493,7 +6493,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const modelCard = document.querySelector('#tab-ai #form-ai-config')?.closest('.card');
     if (modelCard && !section.contains(modelCard)) {
       const heading = section.querySelector('.section-title');
-      if (heading) heading.insertAdjacentElement('afterend', modelCard);
+      const headingContainer = heading ? heading.parentElement : null;
+      if (headingContainer) headingContainer.insertAdjacentElement('afterend', modelCard);
+      else if (heading) heading.insertAdjacentElement('afterend', modelCard);
       else section.prepend(modelCard);
     }
     fetch('/api/config/ai', { cache: 'no-store' })
