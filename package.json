@@ -4,9 +4,11 @@
   "description": "Bot Discord complet avec modération, économie, leveling et logs",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "assistant:mcp": "node src/assistant-mcp.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
     "@napi-rs/canvas": "^0.1.53",
     "better-sqlite3": "^9.6.0",
     "discord.js": "^14.15.3",
