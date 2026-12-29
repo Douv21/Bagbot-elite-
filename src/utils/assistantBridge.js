@@ -25,14 +25,8 @@ const CHANGE_TTL_MS = 5 * 60 * 1000;
 
 function loadTokens() {
   const tokens = new Map();
-  const raw = process.env.BAGBOT_ASSISTANT_TOKENS;
-  if (raw) {
-    const parsed = JSON.parse(raw);
-    for (const [client, token] of Object.entries(parsed)) {
-      if (typeof token === 'string' && token.length >= 40) tokens.set(client, token);
-    }
-  }
-  if (process.env.BAGBOT_ASSISTANT_TOKEN) tokens.set('internal-mcp', process.env.BAGBOT_ASSISTANT_TOKEN);
+  const internalToken = process.env.BAGBOT_ASSISTANT_TOKEN || '';
+  if (internalToken.length >= 40) tokens.set('internal-mcp', internalToken);
   return tokens;
 }
 
@@ -333,6 +327,7 @@ function createAssistantBridge(client) {
         if (p.parentId) cleanSnowflake(p.parentId, 'parentId');
         if (p.parentId && !guild.channels.cache.has(p.parentId)) throw new Error('Catégorie parente introuvable.');
         if (p.topic !== undefined && (typeof p.topic !== 'string' || p.topic.length > 1024)) throw new Error('Sujet invalide.');
+        if (p.nsfw !== undefined && typeof p.nsfw !== 'boolean') throw new Error('nsfw invalide.');
       } else if (action === 'update_channel') {
         cleanSnowflake(p.channelId, 'channelId');
         if (!guild.channels.cache.has(p.channelId)) throw new Error('Salon introuvable.');
@@ -348,13 +343,18 @@ function createAssistantBridge(client) {
       } else if (action === 'create_role') {
         requiredString('name', 100);
         validateSafePermissions(p.permissions);
-        if (p.color !== undefined && typeof p.color !== 'string') throw new Error('Couleur invalide.');
+        if (p.color !== undefined && (typeof p.color !== 'string' || !/^#?[0-9a-f]{6}$/i.test(p.color))) throw new Error('Couleur invalide (format hexadécimal attendu).');
+        if (p.hoist !== undefined && typeof p.hoist !== 'boolean') throw new Error('hoist invalide.');
+        if (p.mentionable !== undefined && typeof p.mentionable !== 'boolean') throw new Error('mentionable invalide.');
       } else if (action === 'update_role') {
         cleanSnowflake(p.roleId, 'roleId');
         const role = guild.roles.cache.get(p.roleId);
         if (!role || role.managed || role.id === guild.id) throw new Error('Rôle non modifiable.');
         if (p.name !== undefined) requiredString('name', 100);
         if (p.permissions !== undefined) validateSafePermissions(p.permissions);
+        if (p.color !== undefined && (typeof p.color !== 'string' || !/^#?[0-9a-f]{6}$/i.test(p.color))) throw new Error('Couleur invalide (format hexadécimal attendu).');
+        if (p.hoist !== undefined && typeof p.hoist !== 'boolean') throw new Error('hoist invalide.');
+        if (p.mentionable !== undefined && typeof p.mentionable !== 'boolean') throw new Error('mentionable invalide.');
       } else if (action === 'set_channel_permissions') {
         cleanSnowflake(p.channelId, 'channelId');
         cleanSnowflake(p.roleId, 'roleId');
