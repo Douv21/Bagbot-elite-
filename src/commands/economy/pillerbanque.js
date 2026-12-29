@@ -127,6 +127,7 @@ module.exports = {
       .setTitle(title)
       .setDescription(aiPhrase || (success ? `🏦 Vous avez réussi à braquer la banque de <@${target.id}> !` : `🚨 L'alarme de la banque de <@${target.id}> s'est déclenchée et vous avez dû payer une lourde amende !`))
       .setColor(color)
+      .setFooter({ text: `Action de ${interaction.member?.displayName || interaction.user.globalName || interaction.user.username}`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) })
       .setTimestamp();
 
     const { applyEconomyGif } = require('../../utils/economyGifHelper');

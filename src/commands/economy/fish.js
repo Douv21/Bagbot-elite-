@@ -90,6 +90,7 @@ module.exports = {
       .setTitle(title)
       .setDescription(aiPhrase || defaultDesc)
       .setColor(color)
+      .setFooter({ text: `Action de ${interaction.member?.displayName || interaction.user.globalName || interaction.user.username}`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) })
       .setTimestamp();
 
     if (earnings > 0) {

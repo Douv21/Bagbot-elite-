@@ -68,6 +68,7 @@ module.exports = {
       .setTitle(title)
       .setDescription(aiPhrase || (success ? `🕵️ Vous avez réussi votre méfait !` : `👮 Vous avez été arrêté par les autorités !`))
       .setColor(color)
+      .setFooter({ text: `Action de ${interaction.member?.displayName || interaction.user.globalName || interaction.user.username}`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) })
       .setTimestamp();
 
     if (success) {

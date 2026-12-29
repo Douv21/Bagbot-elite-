@@ -56,6 +56,7 @@ module.exports = {
         { name: '💰 Pièces gagnées', value: `+${earnings} pièces`, inline: true }
       )
       .setColor(0x3498db)
+      .setFooter({ text: `Action de ${interaction.member?.displayName || interaction.user.globalName || interaction.user.username}`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) })
       .setTimestamp();
 
     if (karmaGain > 0) {
