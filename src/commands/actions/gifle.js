@@ -91,7 +91,9 @@ module.exports = {
 
     if (guildId) {
       embed.setDescription(`${actionMessage}\n\n💰 **+${reward} pièces**  ·  ✨ **+${karmaReward} Karma**`);
-      embed.setFooter({ text: `Solde: ${totalCoins} pièces · +${karmaReward} karma` });
+      embed.setFooter({ text: `Action de ${(interaction.member?.displayName || interaction.user.globalName || interaction.user.username)} · Solde : ${totalCoins} pièces · +${karmaReward} karma`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) });
+    } else {
+      embed.setFooter({ text: `Action de ${(interaction.member?.displayName || interaction.user.globalName || interaction.user.username)} · 💬 en message privé`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) });
     }
     const mention = target && target.id !== userId ? `<@${target.id}>` : null;
 
