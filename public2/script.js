@@ -842,7 +842,7 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('xp_max', lvl.xp_max ?? 25);
         safeSetVal('xp_base', lvl.xp_base ?? 120);
         safeSetVal('xp_factor', lvl.xp_factor ?? 1.35);
-        safeSetVal('curve_base', lvl.curve_base ?? 400);
+        safeSetVal('curve_base', lvl.curve_base ?? 600);
         safeSetVal('curve_step', lvl.curve_step ?? 80);
         safeSetVal('curve_power', lvl.curve_power ?? 1.5);
         safeSetVal('xp_cooldown', lvl.xp_cooldown ?? 3);
@@ -2908,7 +2908,7 @@ document.addEventListener('DOMContentLoaded', () => {
       xp_max: parseInt(document.getElementById('xp_max').value),
       xp_base: parseInt(document.getElementById('xp_base').value) || 120,
       xp_factor: parseFloat(document.getElementById('xp_factor').value) || 1.35,
-      curve_base: parseInt(document.getElementById('curve_base').value) || 400,
+      curve_base: parseInt(document.getElementById('curve_base').value) || 600,
       curve_step: parseInt(document.getElementById('curve_step').value) || 0,
       curve_power: parseFloat(document.getElementById('curve_power').value) || 1.5,
       xp_cooldown: parseInt(document.getElementById('xp_cooldown').value) || 0,
@@ -6022,7 +6022,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateXpCurvePreview() {
-    const base = parseInt(document.getElementById('curve_base').value) || 400;
+    const base = parseInt(document.getElementById('curve_base').value) || 600;
     const step = parseInt(document.getElementById('curve_step').value) || 0;
     const power = parseFloat(document.getElementById('curve_power').value) || 1.5;
     const need = l => Math.max(1, Math.round(base + step * Math.pow(Math.max(0, l), power)));

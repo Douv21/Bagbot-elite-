@@ -98,7 +98,7 @@ function sendLog(guild, eventType, embed, options = {}) {
  * que l'ancienne courbe exponentielle (×1,35 par niveau).
  */
 function xpNeededForLevel(lvlConfig, lvl) {
-  const base = Number(lvlConfig?.curve_base ?? 400);
+  const base = Number(lvlConfig?.curve_base ?? 600);
   const step = Number(lvlConfig?.curve_step ?? 80);
   const power = Number(lvlConfig?.curve_power ?? 1.5);
   return Math.max(1, Math.round(base + step * Math.pow(Math.max(0, lvl), power)));

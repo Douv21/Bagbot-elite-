@@ -1372,7 +1372,7 @@ app.post('/api/config/leveling', (req, res) => {
       announce_msg || 'Bravo {user} ! Tu passes au niveau {level} !',
       xp_base !== undefined ? parseInt(xp_base) : 120,
       xp_factor !== undefined ? parseFloat(xp_factor) : 1.35,
-      Math.max(1, num(curve_base, 400)),
+      Math.max(1, num(curve_base, 600)),
       Math.max(0, num(curve_step, 80)),
       Math.min(3, Math.max(0.5, num(curve_power, 1.5, parseFloat))),
       Math.max(0, num(xp_cooldown, 3)),
