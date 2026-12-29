@@ -6,10 +6,10 @@ const fetch = require('node-fetch');
 const { z } = require('zod');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 
-const GUILD_ID = /^\\d{17,20}$/;
+const GUILD_ID = /^\d{17,20}$/;
 
 function createAssistantMcpServer() {
-  const baseUrl = (process.env.BAGBOT_ASSISTANT_BASE_URL || 'http://127.0.0.1:49605/assistant/v1').replace(/\\/+$/, '');
+  const baseUrl = (process.env.BAGBOT_ASSISTANT_BASE_URL || 'http://127.0.0.1:49605/assistant/v1').replace(/\/+$/, '');
   const token = process.env.BAGBOT_ASSISTANT_TOKEN || '';
   const server = new McpServer({ name: 'bagbot-assistant', version: '1.1.0' });
 
