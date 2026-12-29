@@ -4363,23 +4363,26 @@ app.post('/api/star/force-election', async (req, res) => {
 
 module.exports = app;
 
-const server2 = app.listen(PORT, '0.0.0.0', async () => {
-  console.log(`✓ Dashboard premium running on port ${PORT}`);
-  
-  try {
-    const ipRes = await fetch('https://api.ipify.org?format=json').then(r => r.json());
-    if (ipRes && ipRes.ip) {
-      console.log(`🔗 Lien d'accès externe (IP publique) : http://${ipRes.ip}:${PORT}`);
-      console.log(`💡 Note : Pour que ce lien fonctionne depuis l'extérieur de votre réseau, vous devez rediriger le port ${PORT} vers l'IP locale de votre machine (192.168.1.133) dans la configuration de votre box internet.`);
+// Le bot principal importe ce module pour réutiliser l'application Express.
+// Le serveur autonome ne doit démarrer que lorsque ce fichier est l'entrée PM2.
+if (require.main === module) {
+  const server2 = app.listen(PORT, '0.0.0.0', async () => {
+    console.log(`✓ Dashboard premium running on port ${PORT}`);
+    try {
+      const ipRes = await fetch('https://api.ipify.org?format=json').then(r => r.json());
+      if (ipRes && ipRes.ip) {
+        console.log(`🔗 Lien d'accès externe (IP publique) : http://${ipRes.ip}:${PORT}`);
+        console.log(`💡 Note : Pour que ce lien fonctionne depuis l'extérieur de votre réseau, vous devez rediriger le port ${PORT} vers l'IP locale de votre machine (192.168.1.133) dans la configuration de votre box internet.`);
+      }
+    } catch (err) {
+      console.log('Impossible de récupérer automatiquement l\\'IP publique (pas de connexion internet ou API inaccessible).');
     }
-  } catch (err) {
-    console.log('Impossible de récupérer automatiquement l\'IP publique (pas de connexion internet ou API inaccessible).');
-  }
-});
-server2.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.log(`Port ${PORT} déjà utilisé par un autre service PM2 (bagbot-dashboard2).`);
-  } else {
-    console.error('Erreur serveur dashboard2:', err);
-  }
-});
+  });
+  server2.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} déjà utilisé ; le dashboard autonome ne peut pas démarrer.`);
+    } else {
+      console.error('Erreur serveur dashboard2:', err);
+    }
+  });
+}
