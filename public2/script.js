@@ -959,20 +959,6 @@ document.addEventListener('DOMContentLoaded', () => {
           })
           .catch(console.error);
 
-        fetch('/api/config/ai')
-          .then(res => res.json())
-          .then(data => {
-            const config = data.config || {};
-
-            safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
-            safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
-            safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
-            safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
-            safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
-
-          })
-          .catch(console.error);
-
         fetch('/api/config/action-rewards')
           .then(res => res.json())
           .then(rewards => {
@@ -6429,6 +6415,24 @@ document.addEventListener('DOMContentLoaded', () => {
   function loadOwnerAiKeys() {
     const section = document.getElementById('tab-owner-admin');
     if (!window.currentUser || !window.currentUser.isBotOwner || !section) return;
+    // Le formulaire des modèles est déplacé dans le panneau global : il n'existe plus de réglage par serveur.
+    const modelCard = document.querySelector('#tab-ai #form-ai-config')?.closest('.card');
+    if (modelCard && !section.contains(modelCard)) {
+      const heading = section.querySelector('.section-title');
+      if (heading) heading.insertAdjacentElement('afterend', modelCard);
+      else section.prepend(modelCard);
+    }
+    fetch('/api/config/ai', { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
+      .then(data => {
+        const config = data.config || {};
+        safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
+        safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
+        safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
+        safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
+        safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
+      })
+      .catch(err => showToast(err.message, true));
     fetch('/api/config/ai/keys', { cache: 'no-store' })
       .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
       .then(data => renderAiKeys(data.keys || []))
