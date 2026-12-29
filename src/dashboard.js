@@ -365,7 +365,7 @@ app.get('/callback', async (req, res) => {
       const tPort = req.session.targetPort;
       delete req.session.targetPort;
       if (tPort === '49602') {
-        return res.redirect('http://82.65.75.176:49602/?auth_success=1');
+        return res.redirect(`${req.protocol}://${req.get('host') || req.hostname}/?auth_success=1`);
       }
       res.redirect('/');
     });
