@@ -73,7 +73,13 @@ const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAi
 const { resetEventDrops } = require('./utils/eventLeaderboardManager');
 
 const app = express();
-const PORT = process.env.DASHBOARD2_PORT || 49602;
+const configuredPort = Number(process.env.DASHBOARD2_PORT || 49603);
+// 49602 est réservé à la passerelle MCP HTTPS (NAT public 443).
+// Évite qu'une ancienne valeur .env fasse entrer le dashboard en conflit avec MCP.
+const PORT = configuredPort === 49602 ? 49603 : configuredPort;
+if (configuredPort === 49602) {
+  console.warn('[Dashboard2] DASHBOARD2_PORT=49602 est réservé à MCP ; écoute autonome déplacée sur 49603.');
+}
 
 // Trust proxy (pour HTTPS/Nginx)
 app.set('trust proxy', 1);
@@ -378,7 +384,7 @@ app.get('/callback', async (req, res) => {
       const tPort = req.session.targetPort;
       delete req.session.targetPort;
       if (tPort === '49602') {
-        return res.redirect(`${req.protocol}://${req.hostname}:49602/?auth_success=1`);
+        return res.redirect(`${req.protocol}://${req.get('host') || req.hostname}/?auth_success=1`);
       }
       res.redirect('/');
     });
@@ -2059,7 +2065,7 @@ app.post('/api/config/send-simple-embed', async (req, res) => {
       if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
       if (trimmed.startsWith('/')) {
         const protocol = req.protocol || 'http';
-        const host = req.get('host') || '127.0.0.1:49602';
+        const host = req.get('host') || '127.0.0.1:49603';
         return `${protocol}://${host}${trimmed}`;
       }
       return trimmed;
