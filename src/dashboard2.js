@@ -69,7 +69,7 @@ const {
   getEventDropConfig,
   updateEventDropConfig
 } = require('./database/db');
-const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAiKey } = require('./utils/dashboardAuth');
+const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAiKey, isBotOwner } = require('./utils/dashboardAuth');
 const { resetEventDrops } = require('./utils/eventLeaderboardManager');
 
 const app = express();
@@ -423,7 +423,8 @@ app.get('/api/user', (req, res) => {
         global_name: u.global_name || u.username,
         avatar: u.avatar,
         avatar_url: avatarUrl,
-        guilds: u.guilds
+        guilds: u.guilds,
+        isBotOwner: isBotOwner(u.id)
       }
     });
   } else {
@@ -3627,13 +3628,17 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
 
 app.get('/api/config/ai', (req, res) => {
   try {
-    const guildId = getReqGuildId(req);
-    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
-
-    const keys = getAiKeys();
     const { currentModels } = require('./utils/aiModels');
-    const config = currentModels(getAiConfig(guildId));
-    res.json({ keys: keys.map(maskAiKey), config });
+    res.json({ config: currentModels(getAiConfig()) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/config/ai/keys', (req, res) => {
+  try {
+    res.json({ keys: getAiKeys().map(maskAiKey) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
@@ -3797,19 +3802,14 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
 
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const guildId = getReqGuildId(req);
-    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
-
     const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
-
-    updateAiConfig(guildId, {
+    updateAiConfig(null, {
       preferred_provider: preferred_provider || 'auto',
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
       gemini_model: gemini_model || 'gemini-3.5-flash-lite'
     });
-
     res.json({ success: true });
   } catch (error) {
     console.error(error);

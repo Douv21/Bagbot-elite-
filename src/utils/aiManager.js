@@ -415,7 +415,7 @@ async function callPollinationsFallback(systemPrompt, userPrompt, messagesHistor
  * Moteur principal de génération d'IA avec Pool Multi-Clés et Basculement Automatique (Ollama Freebox -> Groq -> Gemini -> Fallback)
  */
 async function generateAiCompletion({ guildId = null, category = 'text', systemPrompt = '', userPrompt = '', imageUrl = null, temperature = 0.7, maxTokens = 1000, messagesHistory = null, skipGroqForNsfw = false, cloudOnly = false }) {
-  const config = currentModels((guildId && getAiConfig(guildId)) || {});
+  const config = currentModels(getAiConfig() || {});
 
   const activeKeys = getAiKeys(null, category).filter(k => k.is_active === 1);
   const ollamaKeys = activeKeys.filter(k => k.provider === 'ollama');
@@ -555,7 +555,7 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
  * provider : 'auto', 'groq' ou 'gemini'. Renvoie { data, provider } ; lève une erreur lisible sinon.
  */
 async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000, deep = false }) {
-  const config = currentModels(getAiConfig(guildId) || {});
+  const config = currentModels(getAiConfig() || {});
   const keys = getAiKeys(null, 'server').filter(k => k.is_active === 1);
   const order = provider === 'auto' ? ['gemini', 'groq'] : [provider];
   const usable = keys.filter(k => order.includes(k.provider)).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));

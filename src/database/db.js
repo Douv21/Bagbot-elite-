@@ -1068,7 +1068,8 @@ function initDatabase() {
     )
   `).run();
 
-  // 29. Configuration globale IA par guilde
+  // 29. Configuration IA globale, identique pour tous les serveurs.
+  // L'ancienne table par guilde est conservée pour compatibilité et migration sans perte.
   db.prepare(`
     CREATE TABLE IF NOT EXISTS ai_config (
       guild_id TEXT PRIMARY KEY,
@@ -1079,6 +1080,24 @@ function initDatabase() {
       gemini_model TEXT DEFAULT 'gemini-3.5-flash-lite'
     )
   `).run();
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS ai_config_global (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      preferred_provider TEXT DEFAULT 'auto',
+      groq_text_model TEXT DEFAULT 'openai/gpt-oss-120b',
+      groq_vision_model TEXT DEFAULT 'qwen/qwen3.8-27b',
+      groq_server_model TEXT DEFAULT 'openai/gpt-oss-120b',
+      gemini_model TEXT DEFAULT 'gemini-3.5-flash-lite'
+    )
+  `).run();
+  // Migration initiale : reprendre une configuration existante sans écraser un réglage global déjà créé.
+  db.prepare(`
+    INSERT OR IGNORE INTO ai_config_global
+      (id, preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model)
+    SELECT 1, preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model
+    FROM ai_config ORDER BY rowid LIMIT 1
+  `).run();
+  db.prepare('INSERT OR IGNORE INTO ai_config_global (id) VALUES (1)').run();
 
   // 30. Système Star de la Semaine
   db.prepare(`
@@ -1575,19 +1594,24 @@ const deleteAiKey = (id) => {
   return db.prepare('DELETE FROM ai_keys WHERE id = ?').run(id);
 };
 
-const getAiConfig = (guildId) => {
-  let config = db.prepare('SELECT * FROM ai_config WHERE guild_id = ?').get(guildId);
+// Les paramètres des modèles sont globaux. guildId est accepté en argument
+// uniquement pour compatibilité avec les anciens appels, mais n'influence plus le résultat.
+const getAiConfig = (_guildId = null) => {
+  let config = db.prepare('SELECT * FROM ai_config_global WHERE id = 1').get();
   if (!config) {
-    db.prepare('INSERT OR IGNORE INTO ai_config (guild_id) VALUES (?)').run(guildId);
-    config = db.prepare('SELECT * FROM ai_config WHERE guild_id = ?').get(guildId);
+    db.prepare('INSERT OR IGNORE INTO ai_config_global (id) VALUES (1)').run();
+    config = db.prepare('SELECT * FROM ai_config_global WHERE id = 1').get();
   }
   return config;
 };
 
-const updateAiConfig = (guildId, updates) => {
-  const fields = Object.keys(updates).map(k => `${k} = ?`).join(', ');
-  const values = Object.values(updates);
-  return db.prepare(`UPDATE ai_config SET ${fields} WHERE guild_id = ?`).run(...values, guildId);
+const updateAiConfig = (_guildId, updates) => {
+  const fields = Object.keys(updates).filter(k => [
+    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model'
+  ].includes(k));
+  if (!fields.length) return { changes: 0 };
+  const values = fields.map(k => updates[k]);
+  return db.prepare(`UPDATE ai_config_global SET ${fields.map(k => `${k} = ?`).join(', ')} WHERE id = 1`).run(...values);
 };
 
 const incrementCountingStat = (channelId, userId) => {

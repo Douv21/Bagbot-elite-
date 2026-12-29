@@ -167,7 +167,9 @@ document.addEventListener('DOMContentLoaded', () => {
         sidebarOverlay.classList.remove('open');
       }
 
-      if (tabId === 'tab-gifs') {
+      if (tabId === 'tab-owner-admin') {
+        loadOwnerAiKeys();
+      } else if (tabId === 'tab-gifs') {
         fetchAndRenderGifs();
       } else if (tabId === 'tab-casino') {
         loadCasinoConfig();
@@ -192,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.authenticated) {
         currentUser = data.user;
         window.currentUser = data.user;
+        document.querySelectorAll('[data-owner-only]').forEach(el => { el.hidden = !data.user.isBotOwner; });
         showDashboard();
       } else {
         showLogin();
@@ -953,22 +956,6 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
               try { resetPanelForm(currentTicketOptions); } catch (e) {}
             }
-          })
-          .catch(console.error);
-
-        fetch('/api/config/ai')
-          .then(res => res.json())
-          .then(data => {
-            const config = data.config || {};
-            const keys = data.keys || [];
-
-            safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
-            safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
-            safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
-            safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
-            safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
-
-            try { renderAiKeys(keys); } catch (e) {}
           })
           .catch(console.error);
 
@@ -6425,6 +6412,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- RENDERS ET GESTIONNAIRES IA MULTI-CLÉS ---
 
+  function loadOwnerAiKeys() {
+    const section = document.getElementById('tab-owner-admin');
+    if (!window.currentUser || !window.currentUser.isBotOwner || !section) return;
+    // Le formulaire des modèles est déplacé dans le panneau global : il n'existe plus de réglage par serveur.
+    const modelCard = document.querySelector('#tab-ai #form-ai-config')?.closest('.card');
+    if (modelCard && !section.contains(modelCard)) {
+      const heading = section.querySelector('.section-title');
+      if (heading) heading.insertAdjacentElement('afterend', modelCard);
+      else section.prepend(modelCard);
+    }
+    fetch('/api/config/ai', { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
+      .then(data => {
+        const config = data.config || {};
+        safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
+        safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
+        safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
+        safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
+        safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
+      })
+      .catch(err => showToast(err.message, true));
+    fetch('/api/config/ai/keys', { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
+      .then(data => renderAiKeys(data.keys || []))
+      .catch(err => showToast(err.message, true));
+  }
+
   function renderAiKeys(keys) {
     const tbody = document.getElementById('ai-keys-list-tbody');
     if (!tbody) return;
@@ -6520,7 +6534,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Statut de la clé mis à jour !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -6566,7 +6580,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Clé supprimée avec succès !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -6671,7 +6685,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resData.success) {
           showToast(keyId ? 'Clé d\'API modifiée avec succès !' : 'Clé d\'API ajoutée avec succès au pool !');
           resetAiKeyForm();
-          loadGuildConfiguration();
+          loadOwnerAiKeys();
         } else {
           showToast('Erreur: ' + resData.error, true);
         }

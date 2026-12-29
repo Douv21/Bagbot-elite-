@@ -89,7 +89,7 @@ const LOGIN_ONLY_API = [/^\/guilds$/, /^\/selected-guild$/, /^\/server-tags$/, /
 // Réglages communs à tous les serveurs : réservables au propriétaire du bot via DASHBOARD_OWNER_IDS
 // Qui a accès au dashboard et aux commandes : jamais modifiable par un accès délégué
 const NATIVE_ONLY_API = [/^\/access$/, /^\/config\/permissions$/];
-const BOT_WIDE_API = [/^\/config\/ai\/keys\//, /^\/bot\/global-avatar$/];
+const BOT_WIDE_API = [/^\/config\/ai(?:\/|$)/, /^\/bot\/global-avatar$/];
 const GUILD_IN_PATH = /^\/(?:bot\/(?:custom-commands|word-reactions|server-bot-profile)|shop-items)(?:\/settings)?\/(\d{15,21})(?:\/|$)/;
 
 // Propriétaire principal autorisé à administrer tous les serveurs depuis le dashboard.
