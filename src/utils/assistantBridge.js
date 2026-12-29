@@ -72,7 +72,8 @@ function createAssistantBridge(client) {
     if (!match) return res.status(401).json({ success: false, error: 'Unauthorized' });
     const identity = [...tokens.entries()].find(([, token]) => safeEqual(token, match[1]));
     if (!identity) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    req.assistantClient = identity[0];
+    const requestedClient = req.get('x-bagbot-client') || identity[0];
+    req.assistantClient = /^[a-z0-9._-]{1,40}$/i.test(requestedClient) ? requestedClient : identity[0];
     next();
   }
 
