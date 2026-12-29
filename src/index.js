@@ -4021,7 +4021,7 @@ async function checkExpiredSuites(client) {
   try {
     const now = Date.now();
     const { getAllPrivateSuites, deletePrivateSuite } = require('./database/db');
-    const suites = getAllPrivateSuites().filter(suite => !targetGuildId || String(suite.guild_id) === String(targetGuildId));
+    const suites = getAllPrivateSuites();
     
     for (const suite of suites) {
       const guild = client.guilds.cache.get(suite.guild_id) || await client.guilds.fetch(suite.guild_id).catch(() => null);
@@ -4061,7 +4061,7 @@ async function syncExistingChannels(client, targetGuildId = null) {
     const { sendOrUpdateTicketPanel } = require('./utils/tickets');
 
     // 1. Resynchronisation des Suites Privées actives en base de données (ex: Jormungand)
-    const suites = getAllPrivateSuites();
+    const suites = getAllPrivateSuites().filter(suite => !targetGuildId || String(suite.guild_id) === String(targetGuildId));
     const processedChannelIds = new Set();
 
     for (const suite of suites) {

@@ -1113,7 +1113,6 @@ app.post('/api/config/sync-channels', async (req, res) => {
     }).catch(() => null);
 
     let resendCount = 0;
-    const guildId = getReqGuildId(req);
     const { getTicketPanels } = require('./database/db');
     const panels = getTicketPanels(guildId);
     for (const p of panels) {
