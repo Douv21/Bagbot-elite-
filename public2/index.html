@@ -167,6 +167,10 @@
         <section id="no-guild-selected" class="view-servers">
           <h1>Quel serveur voulez-vous régler&nbsp;?</h1>
           <p class="lead">Seuls les serveurs que vous administrez apparaissent.</p>
+          <div class="owner-selection-actions" data-owner-only hidden style="margin: 0 0 22px;">
+            <button type="button" id="btn-open-owner-admin" class="btn btn-warning"><i class="fa-solid fa-crown" aria-hidden="true"></i> Administration propriétaire</button>
+            <p class="login-hint">Réglages globaux du bot, indépendants du serveur sélectionné.</p>
+          </div>
           <div id="servers-grid" class="servers-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
         </section>
 
@@ -3900,8 +3904,29 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
         </div>
 
         <div id="tab-owner-admin" class="tab-content">
-          <h2 class="section-title"><i class="fa-solid fa-crown"></i> Administration propriétaire</h2>
-          <p class="lead">Configuration globale du bot : les modèles, préférences et clés API ci-dessous sont partagés par tous les serveurs et ne sont modifiables que par le propriétaire du bot.</p>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <h2 class="section-title"><i class="fa-solid fa-crown"></i> Administration propriétaire</h2>
+            <button type="button" id="btn-owner-admin-back" class="btn btn-secondary"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour aux serveurs</button>
+          </div>
+          <p class="lead">Configuration globale du bot : les modèles, préférences, clés API et logo global ci-dessous sont partagés par tous les serveurs et ne sont modifiables que par le propriétaire du bot.</p>
+          <div class="card glass mb-4" id="owner-global-logo-card">
+            <h3><i class="fa-solid fa-globe" aria-hidden="true"></i> Logo global du bot</h3>
+            <p>Cette action change l’avatar officiel du bot sur Discord, pour l’ensemble des serveurs. Elle ne modifie pas les logos personnalisés propres à chaque serveur.</p>
+            <div class="form-row">
+              <div class="form-group" style="flex:1; min-width:220px;">
+                <label for="global-logo-url">URL du logo global</label>
+                <input type="text" id="global-logo-url" class="inner-input" placeholder="https://exemple.com/logo.png ou /uploads/...">
+              </div>
+              <div class="form-group" style="align-self:end;">
+                <label class="btn btn-secondary" for="global-logo-file-input"><i class="fa-solid fa-upload" aria-hidden="true"></i> Téléverser une image</label>
+                <input type="file" id="global-logo-file-input" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none;">
+              </div>
+            </div>
+            <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+              <img id="global-logo-preview" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Aperçu du logo global" style="width:88px;height:88px;border-radius:50%;object-fit:cover;">
+              <button type="button" id="btn-set-global-logo" class="btn btn-warning"><i class="fa-solid fa-globe" aria-hidden="true"></i> Appliquer comme logo global</button>
+            </div>
+          </div>
             <!-- Card 2: Formulaire d'ajout ou modification de Clés d'API -->
             <div class="card glass mb-4">
               <h3>🔑 <span id="ai-key-form-title">Ajouter une Clé d'API (Multi-Clés Pool)</span></h3>
@@ -4210,10 +4235,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                       <button type="button" id="btn-reset-sbp-logo" class="btn btn-danger" style="padding: 12px 18px; font-weight: 600; background: #e74c3c; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">
                         <i class="fa-solid fa-rotate-left"></i> Réinitialiser ce serveur
                       </button>
-                      <button type="button" id="btn-set-global-logo" class="btn btn-warning" style="padding: 12px 18px; font-weight: 600; background: #f39c12; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem;">
-                        <i class="fa-solid fa-globe"></i> Appliquer comme Logo Global (Tous les serveurs)
-                      </button>
-                      <button type="submit" class="btn btn-save" style="padding: 12px 24px; font-weight: 700; font-size: 0.85rem;">
+                       <button type="submit" class="btn btn-save" style="padding: 12px 24px; font-weight: 700; font-size: 0.85rem;">
                         <i class="fa-solid fa-floppy-disk"></i> Enregistrer le Logo Serveur
                       </button>
                     </div>
