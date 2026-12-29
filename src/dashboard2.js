@@ -458,7 +458,9 @@ app.get('/api/server-tags', async (req, res) => {
     const botResponse = await fetch(`http://127.0.0.1:${botApiPort}/server-tags`).catch(() => null);
     if (botResponse && botResponse.ok) {
       const data = await botResponse.json();
-      return res.json(data);
+      const manageable = await filterManageableGuilds(req.session.user.id, (data.tags || []).map(tag => ({ id: tag.guildId })));
+      const allowedIds = new Set(manageable.map(guild => String(guild.id)));
+      return res.json({ ...data, tags: (data.tags || []).filter(tag => allowedIds.has(String(tag.guildId))) });
     }
     const tagsMap = [];
     if (client && client.guilds && client.guilds.cache) {
@@ -467,7 +469,9 @@ app.get('/api/server-tags', async (req, res) => {
         tagsMap.push({ guildId: g.id, guildName: g.name, tag });
       }
     }
-    res.json({ success: true, tags: tagsMap });
+    const manageable = await filterManageableGuilds(req.session.user.id, tagsMap.map(tag => ({ id: tag.guildId })));
+    const allowedIds = new Set(manageable.map(guild => String(guild.id)));
+    res.json({ success: true, tags: tagsMap.filter(tag => allowedIds.has(String(tag.guildId))) });
   } catch (error) {
     console.error('Error fetching server tags:', error);
     res.json({ success: false, tags: [] });
@@ -480,7 +484,9 @@ app.get('/api/bot/server-tags', async (req, res) => {
     const botResponse = await fetch(`http://127.0.0.1:${botApiPort}/server-tags`).catch(() => null);
     if (botResponse && botResponse.ok) {
       const data = await botResponse.json();
-      return res.json(data);
+      const manageable = await filterManageableGuilds(req.session.user.id, (data.tags || []).map(tag => ({ id: tag.guildId })));
+      const allowedIds = new Set(manageable.map(guild => String(guild.id)));
+      return res.json({ ...data, tags: (data.tags || []).filter(tag => allowedIds.has(String(tag.guildId))) });
     }
     res.json({ success: false, tags: [] });
   } catch (error) {
@@ -1100,18 +1106,19 @@ app.post('/api/config/shop-settings', (req, res) => {
 app.post('/api/config/sync-channels', async (req, res) => {
   try {
     const botApiPort = process.env.BOT_API_PORT || 49605;
-    await fetch(`http://127.0.0.1:${botApiPort}/bot/sync-channels-hook`, { method: 'POST' }).catch(() => null);
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'Aucun serveur sélectionné' });
+    await fetch(`http://127.0.0.1:${botApiPort}/bot/sync-channels-hook`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guildId })
+    }).catch(() => null);
 
     let resendCount = 0;
-    const guildId = getReqGuildId(req);
-    if (guildId) {
-      const { getTicketPanels } = require('./database/db');
-      const panels = getTicketPanels(guildId);
-      for (const p of panels) {
-        if (p.channel_id) {
-          const result = await sendTicketPanelViaBot(p.id, true);
-          if (result.success) resendCount++;
-        }
+    const { getTicketPanels } = require('./database/db');
+    const panels = getTicketPanels(guildId);
+    for (const p of panels) {
+      if (p.channel_id) {
+        const result = await sendTicketPanelViaBot(p.id, true);
+        if (result.success) resendCount++;
       }
     }
 
@@ -2022,7 +2029,7 @@ app.post('/api/config/autorole-embeds/delete', async (req, res) => {
     try {
       const { deleteAutoroleEmbed, deleteRecurringEmbed } = require('./database/db');
       deleteAutoroleEmbed(guildId, message_id);
-      deleteRecurringEmbed(message_id);
+      deleteRecurringEmbed(guildId, message_id);
     } catch (e) {}
 
     res.json({ success: true, message: 'Message Embed supprimé avec succès !' });
@@ -2418,7 +2425,8 @@ app.post('/api/config/recurring-embeds/delete', (req, res) => {
     if (!id) return res.status(400).json({ error: 'ID requis' });
 
     const { deleteRecurringEmbed } = require('./database/db');
-    deleteRecurringEmbed(guildId, id);
+    const result = deleteRecurringEmbed(guildId, id);
+    if (!result.changes) return res.status(404).json({ error: 'Embed récurrent introuvable sur ce serveur.' });
     res.json({ success: true, message: 'Message récurrent supprimé avec succès !' });
   } catch (error) {
     console.error('Erreur delete recurring embed:', error);
@@ -2917,7 +2925,8 @@ app.post('/api/config/quests/update', (req, res) => {
     if (!id) return res.status(400).json({ error: 'ID de quête manquant' });
 
     const { updateQuest } = require('./database/db');
-    updateQuest(id, data);
+    const result = updateQuest(guildId, id, data);
+    if (!result.changes) return res.status(404).json({ error: 'Quête introuvable sur ce serveur.' });
     res.json({ success: true, message: 'Quête mise à jour avec succès !' });
   } catch (err) {
     console.error('Erreur POST /api/config/quests/update:', err);
@@ -2934,7 +2943,8 @@ app.post('/api/config/quests/delete', (req, res) => {
     if (!id) return res.status(400).json({ error: 'ID de quête manquant' });
 
     const { deleteQuest } = require('./database/db');
-    deleteQuest(id);
+    const result = deleteQuest(guildId, id);
+    if (!result.changes) return res.status(404).json({ error: 'Quête introuvable sur ce serveur.' });
     res.json({ success: true, message: 'Quête supprimée avec succès !' });
   } catch (err) {
     console.error('Erreur POST /api/config/quests/delete:', err);
@@ -3550,7 +3560,9 @@ app.post('/api/config/tickets/panel/update', async (req, res) => {
     const { id, title, description, color, thumbnail, selector_type, channel_id, image_url, allowed_options } = req.body || {};
     if (!id) return res.status(400).json({ error: 'Missing panel ID' });
 
-    updateTicketPanelById(id, {
+    const panel = getTicketPanelById(guildId, id);
+    if (!panel) return res.status(404).json({ error: 'Panneau introuvable sur ce serveur.' });
+    updateTicketPanelById(guildId, id, {
       title: title || '🎫 Support / Tickets',
       description: description || '',
       color: color || '#5865F2',
@@ -3584,6 +3596,8 @@ app.post('/api/config/tickets/panel/resend', async (req, res) => {
     const { id } = req.body || {};
     if (!id) return res.status(400).json({ error: 'ID de panel requis' });
 
+    const panel = getTicketPanelById(guildId, id);
+    if (!panel) return res.status(404).json({ error: 'Panneau introuvable sur ce serveur.' });
     const sendRes = await sendTicketPanelViaBot(id, true);
 
     if (!sendRes.success) {
@@ -3606,8 +3620,9 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
     const { id } = req.body || {};
     if (!id) return res.status(400).json({ error: 'Missing panel ID' });
 
-    const panel = getTicketPanelById(id);
-    if (panel && panel.channel_id && panel.message_id) {
+    const panel = getTicketPanelById(guildId, id);
+    if (!panel) return res.status(404).json({ error: 'Panneau introuvable sur ce serveur.' });
+    if (panel.channel_id && panel.message_id) {
       const botApiPort = process.env.BOT_API_PORT || 49605;
       await fetch(`http://127.0.0.1:${botApiPort}/bot/tickets/panel/delete-message`, {
         method: 'POST',
@@ -3616,7 +3631,7 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
       }).catch(() => null);
     }
 
-    deleteTicketPanel(id);
+    deleteTicketPanel(guildId, id);
     res.json({ success: true });
   } catch (error) {
     console.error(error);
