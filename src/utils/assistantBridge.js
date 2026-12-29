@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const express = require('express');
 
 const SNOWFLAKE = /^\d{17,20}$/;
-const router = express.Router();
+function createAssistantBridge(client) {\nconst router = express.Router();
 
 function tokenMatches(expected, supplied) {
   if (!expected || !supplied) return false;
@@ -140,4 +140,4 @@ router.get('/guilds/:guildId/commands', (req, res) => {
   res.json({ success: true, count: commands.length, commands });
 });
 
-module.exports = router;
+return router;\n}\n\nmodule.exports = createAssistantBridge;
