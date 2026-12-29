@@ -308,6 +308,8 @@ function createAssistantBridge(client) {
   });
 
   router.post('/changes/prepare', async (req, res) => {
+    const now = Date.now();
+    for (const [id, item] of pendingChanges) if (item.expiresAt < now) pendingChanges.delete(id);
     if (process.env.BAGBOT_MCP_WRITE_ENABLED !== 'true') {
       return res.status(403).json({ success: false, error: 'Écriture désactivée. Définir BAGBOT_MCP_WRITE_ENABLED=true après validation.' });
     }
@@ -376,12 +378,6 @@ function createAssistantBridge(client) {
     }
   });
 
-  // Purge expired proposals periodically when requests arrive.
-  router.use((req, res, next) => {
-    const now = Date.now();
-    for (const [id, item] of pendingChanges) if (item.expiresAt < now) pendingChanges.delete(id);
-    next();
-  });
 
   return router;
 }
