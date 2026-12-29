@@ -78,7 +78,11 @@ module.exports = {
           state = mo > 9.5 ? `⚠ fichier de ${mo.toFixed(1)} Mo (trop lourd pour une pièce jointe : envoyé par lien public)` : `✅ fichier présent (${mo.toFixed(1)} Mo)`;
         }
       } else if (DISCORD_CDN.test(u)) state = discordLinkExpired(u) ? '⚠ lien Discord expiré (sera copié sur le serveur au prochain usage si possible)' : 'ℹ lien Discord (copié sur le serveur au prochain usage)';
-      else if (/^https?:\/\//.test(u)) state = isDirectImage(await resolveGifUrl(u)) ? '✅ lien d\'image' : '❌ lien de page, pas d\'image';
+      else if (/^https?:\/\//.test(u)) {
+        const direct = await resolveGifUrl(u);
+        state = !isDirectImage(direct) ? '❌ lien de page, pas d\'image'
+          : direct !== u ? `✅ lien converti en lien direct (${direct.slice(0, 60)})` : '✅ lien d\'image';
+      }
       else state = '❌ lien invalide';
       lines.push(`  • ${state} — ${u.slice(0, 90)}`);
     }

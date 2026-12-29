@@ -35,6 +35,8 @@ async function resolveGifUrl(url) {
       }
     }
   } catch (_) { /* on garde le lien d'origine */ }
+  // Lien Tenor « /m/ » (lien de partage) : Discord y voit une page web, pas une image → lien direct du fichier
+  out = out.replace(/^https?:\/\/media\d*\.tenor\.com\/m\//i, 'https://media.tenor.com/');
   cache.set(u, out);
   return out;
 }
