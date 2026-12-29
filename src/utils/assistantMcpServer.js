@@ -5,6 +5,7 @@
 const fetch = require('node-fetch');
 const { z } = require('zod');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
+const { getClient } = require('./assistantMcpContext');
 
 const GUILD_ID = /^\d{17,20}$/;
 const ACTIONS = [
@@ -24,6 +25,7 @@ function createAssistantMcpServer() {
       headers: {
         Authorization: 'Bearer ' + token,
         Accept: 'application/json',
+        'X-Bagbot-Client': getClient(),
         ...(payload ? { 'Content-Type': 'application/json' } : {})
       },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
