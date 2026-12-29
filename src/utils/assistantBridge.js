@@ -67,7 +67,8 @@ function validateSafePermissions(value) {
 
 function createAssistantBridge(client) {
   const router = express.Router();
-  const tokens = loadTokens();\n  const approverId = process.env.BAGBOT_MCP_APPROVER_ID || '';
+  const tokens = loadTokens();
+  const approverId = process.env.BAGBOT_MCP_APPROVER_ID || '';
 
   function requireAssistantToken(req, res, next) {
     if (!tokens.size) {
@@ -312,7 +313,7 @@ function createAssistantBridge(client) {
     }
   });
 
-  router.post('/changes/prepare', (req, res) => {
+  router.post('/changes/prepare', async (req, res) => {
     if (process.env.BAGBOT_MCP_WRITE_ENABLED !== 'true') {
       return res.status(403).json({ success: false, error: 'Écriture désactivée. Définir BAGBOT_MCP_WRITE_ENABLED=true après validation.' });
     }
