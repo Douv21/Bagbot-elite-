@@ -1,91 +1,129 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } = require('discord.js');
 const { db } = require('../../database/db');
+
+const PER_PAGE = 10;
+const fmt = n => Number(n || 0).toLocaleString('fr-FR');
 
 const BOARDS = {
   argent: {
-    title: '💰 Top Argent',
-    color: '#F1C40F',
+    title: '💸 Les Mécènes du Désir',
+    intro: '*Ceux qui font pleuvoir les pièces… et qui peuvent tout s\'offrir.* 🔥',
+    color: '#D4AF37',
     sql: 'SELECT user_id, wallet, bank, (COALESCE(wallet,0) + COALESCE(bank,0)) AS score FROM economy WHERE guild_id = ? AND (COALESCE(wallet,0) + COALESCE(bank,0)) > 0 ORDER BY score DESC',
-    line: r => `**${fmt(r.score)}** pièces  ·  👛 ${fmt(r.wallet)}  ·  🏦 ${fmt(r.bank)}`,
-    empty: 'Personne n\'a encore de pièces.'
+    value: r => `**${fmt(r.score)}** 💰`,
+    detail: r => `👛 ${fmt(r.wallet)} · 🏦 ${fmt(r.bank)}`,
+    empty: '💸 Personne n\'a encore fait sonner ses pièces… À vous de jouer.'
   },
   karma: {
-    title: '✨ Top Karma',
-    color: '#E91E63',
+    title: '💋 Les Âmes les plus Désirées',
+    intro: '*Leur charme fait des ravages : le karma les suit comme une ombre brûlante.* ✨',
+    color: '#E0115F',
     sql: 'SELECT user_id, karma AS score FROM economy WHERE guild_id = ? AND COALESCE(karma,0) > 0 ORDER BY score DESC',
-    line: r => `**${fmt(r.score)}** karma`,
-    empty: 'Personne n\'a encore de karma.'
+    value: r => `**${fmt(r.score)}** ✨`,
+    detail: () => null,
+    empty: '💋 Aucun cœur n\'a encore été conquis… Le karma attend ses premiers séducteurs.'
   },
   niveau: {
-    title: '📈 Top Niveaux',
-    color: '#3498DB',
-    sql: 'SELECT user_id, level, xp, (level * 1000000000 + xp) AS score FROM leveling WHERE guild_id = ? AND (level > 0 OR xp > 0) ORDER BY level DESC, xp DESC',
-    line: r => `**Niveau ${r.level}**  ·  ${fmt(r.xp)} XP`,
-    empty: 'Le classement est vide pour l\'instant.'
+    title: '😈 Les Plus Insatiables',
+    intro: '*Ils ne s\'arrêtent jamais. Toujours plus haut, toujours plus chaud.* 🔥',
+    color: '#8E44AD',
+    sql: 'SELECT user_id, level, xp FROM leveling WHERE guild_id = ? AND (level > 0 OR xp > 0) ORDER BY level DESC, xp DESC',
+    value: r => `**Niv. ${r.level}**`,
+    detail: r => `${fmt(r.xp)} XP en cours`,
+    empty: '😈 Personne n\'a encore commencé l\'ascension… Le premier sera le plus chaud.'
   }
 };
 
-const fmt = n => Number(n || 0).toLocaleString('fr-FR');
-const MEDALS = ['🥇', '🥈', '🥉'];
+const RANKS = ['👑', '🥈', '🥉'];
 
-function build(sub) {
-  return s => s.setName(sub).setDescription(`Classement : ${BOARDS[sub].title.slice(2).trim()}`)
-    .addIntegerOption(o => o.setName('page').setDescription('Page du classement (10 membres par page)').setMinValue(1).setRequired(false));
+async function render(interaction, sub, rows, page) {
+  const board = BOARDS[sub];
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const p = Math.min(Math.max(1, page), pages);
+  const slice = rows.slice((p - 1) * PER_PAGE, p * PER_PAGE);
+
+  const members = await interaction.guild.members.fetch({ user: slice.map(r => r.user_id) }).catch(() => null);
+  const nameOf = async id => {
+    const m = members?.get(id) || interaction.guild.members.cache.get(id);
+    if (m) return m.displayName;
+    const u = await interaction.client.users.fetch(id).catch(() => null);
+    return u ? u.username : 'Membre disparu';
+  };
+
+  const lines = [];
+  for (let i = 0; i < slice.length; i++) {
+    const rank = (p - 1) * PER_PAGE + i;
+    const r = slice[i];
+    const badge = RANKS[rank] || `\`#${String(rank + 1).padStart(2, ' ')}\``;
+    const detail = board.detail(r);
+    lines.push(`${badge} **${await nameOf(r.user_id)}** — ${board.value(r)}${detail ? `\n╰ ${detail}` : ''}`);
+  }
+
+  const myIndex = rows.findIndex(r => r.user_id === interaction.user.id);
+  const mine = myIndex >= 0
+    ? `Ta place : #${myIndex + 1} sur ${rows.length}`
+    : 'Tu n\'es pas encore classé(e)… pas encore 😏';
+
+  const embed = new EmbedBuilder()
+    .setColor(board.color)
+    .setAuthor({ name: interaction.guild.name, iconURL: interaction.guild.iconURL({ size: 64 }) || undefined })
+    .setTitle(board.title)
+    .setDescription(`${board.intro}\n\n${lines.join('\n')}`)
+    .setFooter({ text: `${mine} · Page ${p}/${pages}` })
+    .setTimestamp();
+
+  // Vignette : le numéro 1 du classement
+  const leader = rows[0] && (members?.get(rows[0].user_id) || interaction.guild.members.cache.get(rows[0].user_id));
+  if (leader) embed.setThumbnail(leader.displayAvatarURL({ size: 128 }));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('top_first').setEmoji('⏮️').setStyle(ButtonStyle.Secondary).setDisabled(p <= 1),
+    new ButtonBuilder().setCustomId('top_prev').setEmoji('◀️').setStyle(ButtonStyle.Secondary).setDisabled(p <= 1),
+    new ButtonBuilder().setCustomId('top_page').setLabel(`${p} / ${pages}`).setStyle(ButtonStyle.Primary).setDisabled(true),
+    new ButtonBuilder().setCustomId('top_next').setEmoji('▶️').setStyle(ButtonStyle.Secondary).setDisabled(p >= pages),
+    new ButtonBuilder().setCustomId('top_me').setEmoji('📍').setLabel('Ma place').setStyle(ButtonStyle.Secondary).setDisabled(myIndex < 0)
+  );
+
+  return { embed, row, page: p, pages, myPage: myIndex >= 0 ? Math.floor(myIndex / PER_PAGE) + 1 : null };
 }
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('top')
-    .setDescription('Classements du serveur : argent, karma, niveaux')
+    .setDescription('Classements brûlants du serveur : argent, karma, niveaux')
     .setDMPermission(false)
-    .addSubcommand(build('argent'))
-    .addSubcommand(build('karma'))
-    .addSubcommand(build('niveau')),
+    .addSubcommand(s => s.setName('argent').setDescription('💸 Les plus riches du serveur'))
+    .addSubcommand(s => s.setName('karma').setDescription('💋 Ceux qui ont le plus de karma'))
+    .addSubcommand(s => s.setName('niveau').setDescription('😈 Les plus hauts niveaux')),
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
-    const board = BOARDS[sub];
-    const page = interaction.options.getInteger('page') || 1;
     await interaction.deferReply();
 
-    const rows = db.prepare(board.sql).all(interaction.guildId);
-    if (!rows.length) return interaction.editReply({ content: board.empty });
+    const rows = db.prepare(BOARDS[sub].sql).all(interaction.guildId);
+    if (!rows.length) return interaction.editReply({ content: BOARDS[sub].empty });
 
-    const pages = Math.ceil(rows.length / 10);
-    const p = Math.min(page, pages);
-    const slice = rows.slice((p - 1) * 10, p * 10);
+    let view = await render(interaction, sub, rows, 1);
+    const message = await interaction.editReply({ embeds: [view.embed], components: view.pages > 1 ? [view.row] : [] });
+    if (view.pages <= 1) return;
 
-    // Pseudos en une seule requête
-    const ids = slice.map(r => r.user_id);
-    const members = await interaction.guild.members.fetch({ user: ids }).catch(() => null);
-    const nameOf = async id => {
-      const m = members?.get(id) || interaction.guild.members.cache.get(id);
-      if (m) return m.displayName;
-      const u = await interaction.client.users.fetch(id).catch(() => null);
-      return u ? u.username : `Membre ${id}`;
-    };
-
-    const lines = [];
-    for (let i = 0; i < slice.length; i++) {
-      const rank = (p - 1) * 10 + i;
-      const label = MEDALS[rank] || `**#${rank + 1}**`;
-      lines.push(`${label} ${await nameOf(slice[i].user_id)} — ${board.line(slice[i])}`);
-    }
-
-    // Place de la personne qui demande, si elle n'est pas sur la page
-    const myIndex = rows.findIndex(r => r.user_id === interaction.user.id);
-    let footer = `Page ${p}/${pages} · ${rows.length} membres classés`;
-    if (myIndex >= 0 && (myIndex < (p - 1) * 10 || myIndex >= p * 10)) {
-      footer = `Ta place : #${myIndex + 1} · ` + footer;
-    }
-
-    const embed = new EmbedBuilder()
-      .setTitle(`${board.title} — ${interaction.guild.name}`)
-      .setDescription(lines.join('\n'))
-      .setColor(board.color)
-      .setFooter({ text: footer })
-      .setTimestamp();
-
-    await interaction.editReply({ embeds: [embed] });
+    // Boutons sous l'embed, utilisables par la personne qui a lancé la commande pendant 5 minutes
+    const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: 5 * 60 * 1000 });
+    collector.on('collect', async btn => {
+      if (btn.user.id !== interaction.user.id) {
+        return btn.reply({ content: '😏 Lance ton propre `/top` pour feuilleter le classement.', ephemeral: true });
+      }
+      let next = view.page;
+      if (btn.customId === 'top_first') next = 1;
+      if (btn.customId === 'top_prev') next = view.page - 1;
+      if (btn.customId === 'top_next') next = view.page + 1;
+      if (btn.customId === 'top_me' && view.myPage) next = view.myPage;
+      view = await render(interaction, sub, rows, next);
+      await btn.update({ embeds: [view.embed], components: [view.row] }).catch(() => null);
+    });
+    collector.on('end', () => {
+      view.row.components.forEach(c => c.setDisabled(true));
+      interaction.editReply({ components: [view.row] }).catch(() => null);
+    });
   }
 };
