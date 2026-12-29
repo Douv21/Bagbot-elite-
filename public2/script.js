@@ -167,7 +167,9 @@ document.addEventListener('DOMContentLoaded', () => {
         sidebarOverlay.classList.remove('open');
       }
 
-      if (tabId === 'tab-gifs') {
+      if (tabId === 'tab-owner-admin') {
+        loadOwnerAiKeys();
+      } else if (tabId === 'tab-gifs') {
         fetchAndRenderGifs();
       } else if (tabId === 'tab-casino') {
         loadCasinoConfig();
@@ -192,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.authenticated) {
         currentUser = data.user;
         window.currentUser = data.user;
+        document.querySelectorAll('[data-owner-only]').forEach(el => { el.hidden = !data.user.isBotOwner; });
         showDashboard();
       } else {
         showLogin();
@@ -960,7 +963,6 @@ document.addEventListener('DOMContentLoaded', () => {
           .then(res => res.json())
           .then(data => {
             const config = data.config || {};
-            const keys = data.keys || [];
 
             safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
             safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
@@ -968,7 +970,6 @@ document.addEventListener('DOMContentLoaded', () => {
             safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
             safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
 
-            try { renderAiKeys(keys); } catch (e) {}
           })
           .catch(console.error);
 
@@ -1546,7 +1547,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Élément supprimé !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -1739,7 +1740,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(resData => {
           if (resData.success) {
             showToast('Catégorie de ticket supprimée !');
-            loadGuildConfiguration();
+            loadOwnerAiKeys();
           } else {
             showToast('Erreur: ' + resData.error, true);
           }
@@ -1985,7 +1986,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .then(resData => {
         if (resData.success) {
           showToast('Planning de remise à zéro du Karma enregistré !');
-          loadGuildConfiguration();
+          loadOwnerAiKeys();
         } else {
           showToast('Erreur: ' + resData.error, true);
         }
@@ -6424,6 +6425,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- RENDERS ET GESTIONNAIRES IA MULTI-CLÉS ---
+
+  function loadOwnerAiKeys() {
+    const section = document.getElementById('tab-owner-admin');
+    if (!window.currentUser || !window.currentUser.isBotOwner || !section) return;
+    fetch('/api/config/ai/keys', { cache: 'no-store' })
+      .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
+      .then(data => renderAiKeys(data.keys || []))
+      .catch(err => showToast(err.message, true));
+  }
 
   function renderAiKeys(keys) {
     const tbody = document.getElementById('ai-keys-list-tbody');
