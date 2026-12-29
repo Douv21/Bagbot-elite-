@@ -203,6 +203,8 @@ client.on('raw', packet => {
 });
 
 client.once('ready', async () => {
+  // Avant tout message : convertir l'XP des niveaux vers la nouvelle courbe (une seule fois)
+  try { require('./utils/helpers').migrateLevelCurveV2(); } catch (migErr) { console.error('[Niveaux] Migration courbe v2 :', migErr.message); }
   console.log(`[BOT] Connecté en tant que ${client.user.tag} (ID: ${client.user.id})`);
 
   try {

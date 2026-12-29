@@ -160,6 +160,36 @@ async function normalizeLevel(guild, member) {
   return { xp, level };
 }
 
+/**
+ * Migration unique vers la courbe v2.
+ * L'XP « dans le niveau » de chaque membre était calculée sur l'ancienne courbe (×1,35 par niveau), aux paliers énormes.
+ * Avec les nouveaux paliers, beaucoup plus bas aux niveaux élevés, cette XP faisait monter plusieurs niveaux d'un coup
+ * au message suivant. On la convertit en proportion : un membre à 40 % de son niveau reste à 40 %.
+ * Une copie de la table leveling est gardée avant (leveling_avant_courbe_v2).
+ */
+function migrateLevelCurveV2() {
+  db.prepare('CREATE TABLE IF NOT EXISTS bot_migrations (name TEXT PRIMARY KEY, done_at INTEGER)').run();
+  if (db.prepare("SELECT 1 FROM bot_migrations WHERE name = 'courbe_v2'").get()) return 0;
+  db.prepare('CREATE TABLE IF NOT EXISTS leveling_avant_courbe_v2 AS SELECT * FROM leveling').run();
+  const rows = db.prepare('SELECT guild_id, user_id, xp, level FROM leveling WHERE xp > 0').all();
+  const cfgCache = new Map();
+  const upd = db.prepare('UPDATE leveling SET xp = ? WHERE guild_id = ? AND user_id = ?');
+  let changed = 0;
+  db.transaction(() => {
+    for (const r of rows) {
+      if (!cfgCache.has(r.guild_id)) cfgCache.set(r.guild_id, getLevelingConfig(r.guild_id));
+      const cfg = cfgCache.get(r.guild_id);
+      const oldNeed = Math.max(1, Math.round((cfg.xp_base ?? 120) * Math.pow(cfg.xp_factor ?? 1.35, Math.max(0, r.level))));
+      const newNeed = xpNeededForLevel(cfg, r.level);
+      const xp = Math.min(newNeed - 1, Math.round(Math.min(1, r.xp / oldNeed) * newNeed));
+      if (xp !== r.xp) { upd.run(Math.max(0, xp), r.guild_id, r.user_id); changed++; }
+    }
+    db.prepare("INSERT INTO bot_migrations (name, done_at) VALUES ('courbe_v2', ?)").run(Date.now());
+  })();
+  console.log(`[Niveaux] Migration courbe v2 : XP de ${changed} membre(s) convertie en proportion (copie : leveling_avant_courbe_v2).`);
+  return changed;
+}
+
 async function addXP(guild, member, xpToAdd, channelToNotify = null, { applyKarma = true } = {}) {
   const guildId = guild.id;
   const userId = member.id;
@@ -431,6 +461,7 @@ module.exports = {
   isXpIgnoredChannel,
   syncLevelRoles,
   normalizeLevel,
+  migrateLevelCurveV2,
   getActivePublicUrl,
   updateGuildBotProfileOnDiscord
 };
