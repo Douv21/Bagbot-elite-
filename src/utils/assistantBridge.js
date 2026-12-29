@@ -1,32 +1,125 @@
 /**
- * Read-only assistant bridge for Bagbot.
- * Only guild structure and registered command metadata are exposed.
- * No mutations, message content, member directory, secrets or DB rows.
+ * Authenticated assistant bridge for Bagbot.
+ * Read access: guild structure, role/channel permissions and command metadata.
+ * Write access: narrowly-scoped channel/role operations with explicit confirmation.
  */
 const crypto = require('crypto');
 const express = require('express');
+const { ChannelType, PermissionFlagsBits } = require('discord.js');
 
 const SNOWFLAKE = /^\d{17,20}$/;
+const SAFE_PERMISSION_NAMES = new Set([
+  'ViewChannel', 'SendMessages', 'ReadMessageHistory', 'Connect', 'Speak',
+  'AttachFiles', 'EmbedLinks', 'AddReactions', 'UseApplicationCommands',
+  'SendMessagesInThreads', 'CreatePublicThreads', 'CreatePrivateThreads'
+]);
+const CHANNEL_TYPES = {
+  text: ChannelType.GuildText,
+  voice: ChannelType.GuildVoice,
+  category: ChannelType.GuildCategory,
+  announcement: ChannelType.GuildAnnouncement,
+  forum: ChannelType.GuildForum
+};
+const pendingChanges = new Map();
+const CHANGE_TTL_MS = 5 * 60 * 1000;
+
+function loadTokens() {
+  const tokens = new Map();
+  const raw = process.env.BAGBOT_ASSISTANT_TOKENS;
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    for (const [client, token] of Object.entries(parsed)) {
+      if (typeof token === 'string' && token.length >= 40) tokens.set(client, token);
+    }
+  }
+  if (!tokens.size && process.env.BAGBOT_ASSISTANT_TOKEN) {
+    tokens.set('shared', process.env.BAGBOT_ASSISTANT_TOKEN);
+  }
+  return tokens;
+}
+
+function safeEqual(expected, supplied) {
+  if (typeof supplied !== 'string') return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function permissionNames(bitfield) {
+  return Object.entries(PermissionFlagsBits)
+    .filter(([, bit]) => (BigInt(bitfield) & BigInt(bit)) === BigInt(bit))
+    .map(([name]) => name);
+}
+
+function cleanSnowflake(value, label) {
+  if (typeof value !== 'string' || !SNOWFLAKE.test(value)) throw new Error(label + ' invalide.');
+  return value;
+}
+
+function validateSafePermissions(value) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > SAFE_PERMISSION_NAMES.size) {
+    throw new Error('Liste de permissions invalide.');
+  }
+  for (const permission of value) {
+    if (!SAFE_PERMISSION_NAMES.has(permission)) throw new Error('Permission non autorisée par le pont IA : ' + permission);
+  }
+  return value;
+}
 
 function createAssistantBridge(client) {
   const router = express.Router();
+  const tokens = loadTokens();
 
   function requireAssistantToken(req, res, next) {
-    const expected = process.env.BAGBOT_ASSISTANT_TOKEN;
-    if (!expected || expected.length < 40) {
+    if (!tokens.size) {
       return res.status(503).json({ success: false, error: 'Assistant bridge not configured.' });
     }
     const match = (req.get('authorization') || '').match(/^Bearer ([^\s]+)$/i);
     if (!match) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const a = Buffer.from(expected);
-    const b = Buffer.from(match[1]);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(401).json({ success: false, error: 'Unauthorized' });
-    }
+    const identity = [...tokens.entries()].find(([, token]) => safeEqual(token, match[1]));
+    if (!identity) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    req.assistantClient = identity[0];
     next();
   }
 
   router.use(requireAssistantToken);
+
+  function getGuild(req, res) {
+    const guildId = req.params.guildId || req.body?.guildId;
+    if (typeof guildId !== 'string' || !SNOWFLAKE.test(guildId)) {
+      res.status(400).json({ success: false, error: 'Invalid guild ID.' });
+      return null;
+    }
+    const guild = client.guilds.cache.get(guildId);
+    if (!guild) {
+      res.status(404).json({ success: false, error: 'Guild not found or bot not present.' });
+      return null;
+    }
+    return guild;
+  }
+
+  function requireBotPermission(guild, permission) {
+    const me = guild.members.me;
+    if (!me || !me.permissions.has(permission)) throw new Error('Le bot ne possède pas la permission Discord requise : ' + permission);
+  }
+
+  function requireManageableRole(guild, roleId) {
+    const role = guild.roles.cache.get(cleanSnowflake(roleId, 'roleId'));
+    const me = guild.members.me;
+    if (!role) throw new Error('Rôle introuvable.');
+    if (role.id === guild.id || role.managed) throw new Error('Ce rôle spécial ou géré ne peut pas être modifié.');
+    if (!me || role.position >= me.roles.highest.position) throw new Error('Le rôle cible est au-dessus du rôle du bot.');
+    requireBotPermission(guild, PermissionFlagsBits.ManageRoles);
+    return role;
+  }
+
+  function requireManageableChannel(guild, channelId) {
+    const channel = guild.channels.cache.get(cleanSnowflake(channelId, 'channelId'));
+    if (!channel) throw new Error('Salon introuvable.');
+    requireBotPermission(guild, PermissionFlagsBits.ManageChannels);
+    return channel;
+  }
 
   router.get('/health', (req, res) => {
     res.json({
@@ -34,30 +127,22 @@ function createAssistantBridge(client) {
       connected: client.isReady(),
       bot: client.user ? { id: client.user.id, username: client.user.username } : null,
       guildCount: client.guilds.cache.size,
-      readOnly: true
+      capabilities: { read: true, write: process.env.BAGBOT_MCP_WRITE_ENABLED === 'true' },
+      client: req.assistantClient
     });
   });
 
   router.get('/guilds', (req, res) => {
-    if (!client.isReady()) {
-      return res.status(503).json({ success: false, error: 'Discord client is not ready.' });
-    }
+    if (!client.isReady()) return res.status(503).json({ success: false, error: 'Discord client is not ready.' });
     const guilds = client.guilds.cache.map(guild => ({
-      id: guild.id,
-      name: guild.name,
-      memberCount: guild.memberCount
+      id: guild.id, name: guild.name, memberCount: guild.memberCount, ownerId: guild.ownerId
     })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     res.json({ success: true, count: guilds.length, guilds });
   });
 
   router.get('/guilds/:guildId', async (req, res) => {
-    const { guildId } = req.params;
-    if (!SNOWFLAKE.test(guildId)) {
-      return res.status(400).json({ success: false, error: 'Invalid guild ID.' });
-    }
-    const guild = client.guilds.cache.get(guildId);
-    if (!guild) return res.status(404).json({ success: false, error: 'Guild not found.' });
-
+    const guild = getGuild(req, res);
+    if (!guild) return;
     await Promise.all([
       guild.channels.fetch().catch(() => null),
       guild.roles.fetch().catch(() => null)
@@ -66,9 +151,17 @@ function createAssistantBridge(client) {
       id: channel.id,
       name: channel.name || 'Sans nom',
       type: channel.type,
+      typeName: Object.entries(ChannelType).find(([, value]) => value === channel.type)?.[0] || 'Unknown',
       parentId: channel.parentId || null,
       position: Number.isFinite(channel.rawPosition) ? channel.rawPosition : null,
-      nsfw: Boolean(channel.nsfw)
+      nsfw: Boolean(channel.nsfw),
+      topic: channel.topic || null,
+      permissionOverwrites: channel.permissionOverwrites?.cache?.map(overwrite => ({
+        id: overwrite.id,
+        type: overwrite.type,
+        allow: permissionNames(overwrite.allow.bitfield),
+        deny: permissionNames(overwrite.deny.bitfield)
+      })) || []
     })).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     const roles = [...guild.roles.cache.values()].map(role => ({
       id: role.id,
@@ -76,38 +169,180 @@ function createAssistantBridge(client) {
       color: role.hexColor,
       position: role.position,
       managed: Boolean(role.managed),
-      mentionable: Boolean(role.mentionable)
+      mentionable: Boolean(role.mentionable),
+      hoist: Boolean(role.hoist),
+      permissions: permissionNames(role.permissions.bitfield)
     })).sort((a, b) => b.position - a.position);
-
     res.json({
       success: true,
       guild: {
-        id: guild.id,
-        name: guild.name,
-        ownerId: guild.ownerId,
-        memberCount: guild.memberCount,
-        channelCount: channels.length,
-        roleCount: roles.length,
-        channels,
-        roles
+        id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
+        channelCount: channels.length, roleCount: roles.length, channels, roles
       }
     });
   });
 
   router.get('/guilds/:guildId/commands', (req, res) => {
-    const { guildId } = req.params;
-    if (!SNOWFLAKE.test(guildId)) {
-      return res.status(400).json({ success: false, error: 'Invalid guild ID.' });
-    }
-    if (!client.guilds.cache.has(guildId)) {
-      return res.status(404).json({ success: false, error: 'Guild not found.' });
-    }
+    const guild = getGuild(req, res);
+    if (!guild) return;
     const commands = [...client.commands.values()].map(command => ({
       name: command.data?.name || null,
       description: command.data?.description || '',
       category: command.category || 'other'
     })).filter(command => command.name);
     res.json({ success: true, count: commands.length, commands });
+  });
+
+  // Write actions are disabled until explicitly enabled in .env.
+  // Every mutation requires a second, exact confirmation string from the caller.
+  router.post('/changes/execute', async (req, res) => {
+    if (process.env.BAGBOT_MCP_WRITE_ENABLED !== 'true') {
+      return res.status(403).json({ success: false, error: 'Écriture désactivée. Définir BAGBOT_MCP_WRITE_ENABLED=true après validation.' });
+    }
+    const { changeId, confirmation } = req.body || {};
+    const change = pendingChanges.get(changeId);
+    if (!change || change.expiresAt < Date.now()) {
+      pendingChanges.delete(changeId);
+      return res.status(404).json({ success: false, error: 'Proposition introuvable ou expirée. Préparez-la à nouveau.' });
+    }
+    if (change.client !== req.assistantClient) return res.status(403).json({ success: false, error: 'Cette proposition appartient à un autre client IA.' });
+    if (confirmation !== change.confirmation) return res.status(400).json({ success: false, error: 'Confirmation exacte requise.', expectedConfirmation: change.confirmation });
+    pendingChanges.delete(changeId);
+    try {
+      const guild = client.guilds.cache.get(change.guildId);
+      if (!guild) throw new Error('Serveur introuvable.');
+      const p = change.payload;
+      let result;
+      if (change.action === 'create_channel') {
+        requireBotPermission(guild, PermissionFlagsBits.ManageChannels);
+        result = await guild.channels.create({
+          name: p.name, type: CHANNEL_TYPES[p.type], parent: p.parentId || undefined,
+          topic: p.topic || undefined, nsfw: Boolean(p.nsfw), reason: 'Modification demandée via Bagbot MCP (' + req.assistantClient + ')'
+        });
+      } else if (change.action === 'update_channel') {
+        const channel = requireManageableChannel(guild, p.channelId);
+        const patch = {};
+        if (p.name !== undefined) patch.name = p.name;
+        if (p.topic !== undefined) patch.topic = p.topic;
+        if (p.parentId !== undefined) patch.parent = p.parentId || null;
+        if (p.position !== undefined) patch.position = p.position;
+        if (p.nsfw !== undefined) patch.nsfw = p.nsfw;
+        result = await channel.edit({ ...patch, reason: 'Modification demandée via Bagbot MCP (' + req.assistantClient + ')' });
+      } else if (change.action === 'delete_channel') {
+        const channel = requireManageableChannel(guild, p.channelId);
+        await channel.delete('Suppression confirmée via Bagbot MCP (' + req.assistantClient + ')');
+        result = { id: p.channelId, deleted: true };
+      } else if (change.action === 'create_role') {
+        requireBotPermission(guild, PermissionFlagsBits.ManageRoles);
+        result = await guild.roles.create({
+          name: p.name, color: p.color || undefined, hoist: Boolean(p.hoist),
+          mentionable: Boolean(p.mentionable), permissions: validateSafePermissions(p.permissions) || [],
+          reason: 'Création demandée via Bagbot MCP (' + req.assistantClient + ')'
+        });
+      } else if (change.action === 'update_role') {
+        const role = requireManageableRole(guild, p.roleId);
+        const patch = {};
+        if (p.name !== undefined) patch.name = p.name;
+        if (p.color !== undefined) patch.color = p.color;
+        if (p.hoist !== undefined) patch.hoist = p.hoist;
+        if (p.mentionable !== undefined) patch.mentionable = p.mentionable;
+        if (p.permissions !== undefined) patch.permissions = validateSafePermissions(p.permissions);
+        result = await role.edit({ ...patch, reason: 'Modification demandée via Bagbot MCP (' + req.assistantClient + ')' });
+      } else if (change.action === 'set_channel_permissions') {
+        const channel = requireManageableChannel(guild, p.channelId);
+        const role = requireManageableRole(guild, p.roleId);
+        const allow = validateSafePermissions(p.allow || []) || [];
+        const deny = validateSafePermissions(p.deny || []) || [];
+        result = await channel.permissionOverwrites.edit(role, {
+          ...Object.fromEntries(allow.map(name => [name, true])),
+          ...Object.fromEntries(deny.map(name => [name, false]))
+        }, { reason: 'Permissions modifiées via Bagbot MCP (' + req.assistantClient + ')' });
+      } else {
+        throw new Error('Action non reconnue.');
+      }
+      console.log('[Bagbot MCP WRITE]', JSON.stringify({
+        client: req.assistantClient, action: change.action, guildId: change.guildId,
+        payload: change.payload, at: new Date().toISOString()
+      }));
+      res.json({ success: true, action: change.action, guildId: change.guildId, result: {
+        id: result?.id || p.channelId || p.roleId || null,
+        name: result?.name || null,
+        deleted: Boolean(result?.deleted)
+      } });
+    } catch (error) {
+      res.status(400).json({ success: false, error: error.message || 'Échec de la modification Discord.' });
+    }
+  });
+
+  router.post('/changes/prepare', (req, res) => {
+    if (process.env.BAGBOT_MCP_WRITE_ENABLED !== 'true') {
+      return res.status(403).json({ success: false, error: 'Écriture désactivée. Définir BAGBOT_MCP_WRITE_ENABLED=true après validation.' });
+    }
+    try {
+      const { guildId, action, payload = {} } = req.body || {};
+      if (typeof guildId !== 'string' || !SNOWFLAKE.test(guildId)) throw new Error('Identifiant de serveur invalide.');
+      const guild = client.guilds.cache.get(guildId);
+      if (!guild) throw new Error('Serveur introuvable.');
+      const p = { ...payload };
+      const requiredString = (key, max) => {
+        if (typeof p[key] !== 'string' || !p[key].trim() || p[key].length > max) throw new Error('Champ ' + key + ' invalide.');
+        p[key] = p[key].trim();
+      };
+      if (action === 'create_channel') {
+        requiredString('name', 90);
+        if (!Object.prototype.hasOwnProperty.call(CHANNEL_TYPES, p.type)) throw new Error('Type de salon non autorisé.');
+        if (p.parentId) cleanSnowflake(p.parentId, 'parentId');
+        if (p.parentId && !guild.channels.cache.has(p.parentId)) throw new Error('Catégorie parente introuvable.');
+        if (p.topic !== undefined && (typeof p.topic !== 'string' || p.topic.length > 1024)) throw new Error('Sujet invalide.');
+      } else if (action === 'update_channel') {
+        cleanSnowflake(p.channelId, 'channelId');
+        if (!guild.channels.cache.has(p.channelId)) throw new Error('Salon introuvable.');
+        if (p.name !== undefined) requiredString('name', 90);
+        if (p.topic !== undefined && p.topic !== null && (typeof p.topic !== 'string' || p.topic.length > 1024)) throw new Error('Sujet invalide.');
+        if (p.parentId) cleanSnowflake(p.parentId, 'parentId');
+        if (p.position !== undefined && (!Number.isInteger(p.position) || p.position < 0)) throw new Error('Position invalide.');
+        if (p.nsfw !== undefined && typeof p.nsfw !== 'boolean') throw new Error('nsfw invalide.');
+      } else if (action === 'delete_channel') {
+        cleanSnowflake(p.channelId, 'channelId');
+        if (!guild.channels.cache.has(p.channelId)) throw new Error('Salon introuvable.');
+        if (p.confirmDelete !== 'SUPPRIMER LE SALON') throw new Error('La suppression exige confirmDelete="SUPPRIMER LE SALON".');
+      } else if (action === 'create_role') {
+        requiredString('name', 100);
+        validateSafePermissions(p.permissions);
+        if (p.color !== undefined && typeof p.color !== 'string') throw new Error('Couleur invalide.');
+      } else if (action === 'update_role') {
+        cleanSnowflake(p.roleId, 'roleId');
+        const role = guild.roles.cache.get(p.roleId);
+        if (!role || role.managed || role.id === guild.id) throw new Error('Rôle non modifiable.');
+        if (p.name !== undefined) requiredString('name', 100);
+        if (p.permissions !== undefined) validateSafePermissions(p.permissions);
+      } else if (action === 'set_channel_permissions') {
+        cleanSnowflake(p.channelId, 'channelId');
+        cleanSnowflake(p.roleId, 'roleId');
+        if (!guild.channels.cache.has(p.channelId) || !guild.roles.cache.has(p.roleId)) throw new Error('Salon ou rôle introuvable.');
+        validateSafePermissions(p.allow || []);
+        validateSafePermissions(p.deny || []);
+      } else {
+        throw new Error('Action non autorisée.');
+      }
+      const changeId = crypto.randomUUID();
+      const confirmation = 'CONFIRMER ' + action + ' ' + guildId;
+      pendingChanges.set(changeId, {
+        client: req.assistantClient, guildId, action, payload: p,
+        confirmation, expiresAt: Date.now() + CHANGE_TTL_MS
+      });
+      const preview = { changeId, guildId, guildName: guild.name, action, payload: p, confirmation, expiresInSeconds: CHANGE_TTL_MS / 1000 };
+      res.json({ success: true, preview, note: 'Aucun changement effectué. Appelez /changes/execute uniquement après validation explicite de la proposition.' });
+    } catch (error) {
+      res.status(400).json({ success: false, error: error.message || 'Proposition invalide.' });
+    }
+  });
+
+  // Purge expired proposals periodically when requests arrive.
+  router.use((req, res, next) => {
+    const now = Date.now();
+    for (const [id, item] of pendingChanges) if (item.expiresAt < now) pendingChanges.delete(id);
+    next();
   });
 
   return router;
