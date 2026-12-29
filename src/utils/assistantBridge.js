@@ -5,7 +5,7 @@
  */
 const crypto = require('crypto');
 const express = require('express');
-const { ChannelType, PermissionFlagsBits } = require('discord.js');
+const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
@@ -69,7 +69,7 @@ function validateSafePermissions(value) {
 
 function createAssistantBridge(client) {
   const router = express.Router();
-  const tokens = loadTokens();
+  const tokens = loadTokens();\n  const approverId = process.env.BAGBOT_MCP_APPROVER_ID || '';
 
   function requireAssistantToken(req, res, next) {
     if (!tokens.size) {
@@ -120,6 +120,44 @@ function createAssistantBridge(client) {
     requireBotPermission(guild, PermissionFlagsBits.ManageChannels);
     return channel;
   }
+
+  async function sendApprovalRequest(change, guild) {
+    if (!/^\d{17,20}$/.test(approverId)) throw new Error('BAGBOT_MCP_APPROVER_ID doit contenir votre identifiant Discord.');
+    const approver = await client.users.fetch(approverId);
+    const summary = JSON.stringify({ serveur: guild.name, action: change.action, paramètres: change.payload }, null, 2).slice(0, 1300);
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('bagbot_mcp:approve:' + change.id).setLabel('Approuver').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('bagbot_mcp:reject:' + change.id).setLabel('Refuser').setStyle(ButtonStyle.Danger)
+    );
+    await approver.send({
+      content: ['🔐 Demande de modification Discord via Bagbot / ' + change.client,
+        'Aucune modification ne sera faite sans votre clic sur Approuver.',
+        'Expiration : 5 minutes.', 'Proposition :', summary].join('\n'),
+      components: [row]
+    });
+  }
+
+  // Approval must come from a real Discord interaction by the configured account.
+  client.on('interactionCreate', async interaction => {
+    if (!interaction.isButton?.()) return;
+    const match = interaction.customId.match(/^bagbot_mcp:(approve|reject):([0-9a-f-]{36})$/i);
+    if (!match) return;
+    if (interaction.user.id !== approverId) {
+      return interaction.reply({ content: 'Seul le propriétaire configuré de Bagbot peut approuver cette demande.', ephemeral: true }).catch(() => null);
+    }
+    const change = pendingChanges.get(match[2]);
+    if (!change || change.expiresAt < Date.now()) {
+      pendingChanges.delete(match[2]);
+      return interaction.update({ content: '⌛ Proposition expirée. Demandez à l’IA de la préparer à nouveau.', components: [] }).catch(() => null);
+    }
+    if (match[1] === 'approve') {
+      change.approved = true;
+      return interaction.update({ content: '✅ Proposition approuvée. L’IA peut maintenant exécuter cette opération.', components: [] }).catch(() => null);
+    }
+    pendingChanges.delete(match[2]);
+    return interaction.update({ content: '⛔ Proposition refusée. Aucune modification Discord effectuée.', components: [] }).catch(() => null);
+  });
+
 
   router.get('/health', (req, res) => {
     res.json({
@@ -206,6 +244,7 @@ function createAssistantBridge(client) {
       return res.status(404).json({ success: false, error: 'Proposition introuvable ou expirée. Préparez-la à nouveau.' });
     }
     if (change.client !== req.assistantClient) return res.status(403).json({ success: false, error: 'Cette proposition appartient à un autre client IA.' });
+    if (!change.approved) return res.status(403).json({ success: false, error: 'En attente de votre approbation dans le message privé Discord de Bagbot.' });
     if (confirmation !== change.confirmation) return res.status(400).json({ success: false, error: 'Confirmation exacte requise.', expectedConfirmation: change.confirmation });
     pendingChanges.delete(changeId);
     try {
@@ -250,7 +289,8 @@ function createAssistantBridge(client) {
         result = await role.edit({ ...patch, reason: 'Modification demandée via Bagbot MCP (' + req.assistantClient + ')' });
       } else if (change.action === 'set_channel_permissions') {
         const channel = requireManageableChannel(guild, p.channelId);
-        const role = requireManageableRole(guild, p.roleId);
+        const role = guild.roles.cache.get(p.roleId);
+        if (!role) throw new Error('Rôle introuvable.');
         const allow = validateSafePermissions(p.allow || []) || [];
         const deny = validateSafePermissions(p.deny || []) || [];
         result = await channel.permissionOverwrites.edit(role, {
@@ -327,10 +367,9 @@ function createAssistantBridge(client) {
       }
       const changeId = crypto.randomUUID();
       const confirmation = 'CONFIRMER ' + action + ' ' + guildId;
-      pendingChanges.set(changeId, {
-        client: req.assistantClient, guildId, action, payload: p,
-        confirmation, expiresAt: Date.now() + CHANGE_TTL_MS
-      });
+      const change = { id: changeId, client: req.assistantClient, guildId, action, payload: p, confirmation, approved: false, expiresAt: Date.now() + CHANGE_TTL_MS };
+      pendingChanges.set(changeId, change);
+      try { await sendApprovalRequest(change, guild); } catch (sendError) { pendingChanges.delete(changeId); throw new Error('Impossible d’envoyer la demande d’approbation Discord : ' + sendError.message); }
       const preview = { changeId, guildId, guildName: guild.name, action, payload: p, confirmation, expiresInSeconds: CHANGE_TTL_MS / 1000 };
       res.json({ success: true, preview, note: 'Aucun changement effectué. Appelez /changes/execute uniquement après validation explicite de la proposition.' });
     } catch (error) {
