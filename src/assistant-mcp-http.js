@@ -57,7 +57,7 @@ async function main() {
 
   const rateWindows = new Map();
   app.use('/mcp', (req, res, next) => {
-    const match = (req.get('authorization') || '').match(/^Bearer ([^\\s]+)$/i);
+    const match = (req.get('authorization') || '').match(/^Bearer ([^\s]+)$/i);
     if (!match) return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
     const identity = [...CLIENT_TOKENS.entries()].find(([, token]) => safeTokenEqual(token, match[1]));
     if (!identity) return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
