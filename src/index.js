@@ -1808,7 +1808,7 @@ client.once('ready', async () => {
     const { scanAndReopenAllUnlimitedForums } = require('./utils/forums');
     scanAndReopenAllUnlimitedForums(client).catch(console.error);
 
-    client.syncExistingChannels = () => syncExistingChannels(client);
+    client.syncExistingChannels = (guildId = null) => syncExistingChannels(client, guildId);
   } catch (error) {
     console.error('Erreur lors de l\'enregistrement des commandes slash :', error);
   }
@@ -3539,7 +3539,10 @@ apiApp.get('/bot/commands', (req, res) => {
 });
 
 apiApp.post('/bot/sync-channels-hook', (req, res) => {
-  if (client.syncExistingChannels) client.syncExistingChannels();
+  const { guildId } = req.body || {};
+  if (!guildId || !/^\d{15,21}$/.test(String(guildId))) return res.status(400).json({ error: 'Serveur invalide.' });
+  if (!client.guilds.cache.has(String(guildId))) return res.status(404).json({ error: 'Serveur introuvable.' });
+  if (client.syncExistingChannels) client.syncExistingChannels(String(guildId));
   res.json({ success: true });
 });
 
@@ -4018,7 +4021,7 @@ async function checkExpiredSuites(client) {
   try {
     const now = Date.now();
     const { getAllPrivateSuites, deletePrivateSuite } = require('./database/db');
-    const suites = getAllPrivateSuites();
+    const suites = getAllPrivateSuites().filter(suite => !targetGuildId || String(suite.guild_id) === String(targetGuildId));
     
     for (const suite of suites) {
       const guild = client.guilds.cache.get(suite.guild_id) || await client.guilds.fetch(suite.guild_id).catch(() => null);
@@ -4051,7 +4054,7 @@ async function checkExpiredSuites(client) {
   }
 }
 
-async function syncExistingChannels(client) {
+async function syncExistingChannels(client, targetGuildId = null) {
   try {
     const { getAllPrivateSuites, getShopConfig, db } = require('./database/db');
     const { getAllTribunalCases, getTribunalConfig } = require('./utils/tribunal_db');
@@ -4099,6 +4102,7 @@ async function syncExistingChannels(client) {
 
     // 2. Restauration des anciens salons normaux (Secret Nest, Maxou, Miss/Mister) s'ils ont été renommés par erreur
     for (const [guildId, guild] of client.guilds.cache) {
+      if (targetGuildId && String(guildId) !== String(targetGuildId)) continue;
       const channels = await guild.channels.fetch().catch(() => null);
       if (!channels) continue;
 
@@ -4118,14 +4122,16 @@ async function syncExistingChannels(client) {
 
     // 3. Mettre à jour les panels d'embeds principaux (Tickets / Support) sans les renvoyer à neuf
     try {
-      const panels = db.prepare('SELECT id FROM ticket_panels').all();
+      const panels = targetGuildId
+        ? db.prepare('SELECT id FROM ticket_panels WHERE guild_id = ?').all(String(targetGuildId))
+        : db.prepare('SELECT id FROM ticket_panels').all();
       for (const p of panels) {
         await sendOrUpdateTicketPanel(p.id, client, false).catch(() => {});
       }
     } catch (e) {}
 
     // 4. Resynchronisation des Procès du Tribunal existants
-    const cases = getAllTribunalCases();
+    const cases = getAllTribunalCases().filter(c => !targetGuildId || String(c.guildId) === String(targetGuildId));
     for (const c of cases) {
       if (c.status === 'closed' || !c.channelId) continue;
 

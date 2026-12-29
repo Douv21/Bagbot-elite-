@@ -1696,8 +1696,8 @@ const getTicketPanels = (guildId) => {
   return db.prepare('SELECT * FROM ticket_panels WHERE guild_id = ?').all(guildId);
 };
 
-const getTicketPanelById = (panelId) => {
-  return db.prepare('SELECT * FROM ticket_panels WHERE id = ?').get(panelId);
+const getTicketPanelById = (guildId, panelId) => {
+  return db.prepare('SELECT * FROM ticket_panels WHERE guild_id = ? AND id = ?').get(guildId, panelId);
 };
 
 const addTicketPanel = (guildId, panel) => {
@@ -1719,18 +1719,18 @@ const addTicketPanel = (guildId, panel) => {
   );
 };
 
-const updateTicketPanelById = (panelId, updates) => {
+const updateTicketPanelById = (guildId, panelId, updates) => {
   const u = { ...updates };
   if (u.allowed_options) {
     u.allowed_options = JSON.stringify(u.allowed_options);
   }
   const fields = Object.keys(u).map(k => `${k} = ?`).join(', ');
   const values = Object.values(u);
-  return db.prepare(`UPDATE ticket_panels SET ${fields} WHERE id = ?`).run(...values, panelId);
+  return db.prepare(`UPDATE ticket_panels SET ${fields} WHERE guild_id = ? AND id = ?`).run(...values, guildId, panelId);
 };
 
-const deleteTicketPanel = (panelId) => {
-  return db.prepare('DELETE FROM ticket_panels WHERE id = ?').run(panelId);
+const deleteTicketPanel = (guildId, panelId) => {
+  return db.prepare('DELETE FROM ticket_panels WHERE guild_id = ? AND id = ?').run(guildId, panelId);
 };
 
 const getTicketOptions = (guildId) => {
@@ -2521,7 +2521,7 @@ function addQuest(guildId, data) {
   );
 }
 
-function updateQuest(id, data) {
+function updateQuest(guildId, id, data) {
   const { title, description, quest_type, target_count, channel_ids, reward_xp, reward_money, reward_karma, reward_role_id, reward_chance, is_daily, enabled } = data;
   return db.prepare(`
     UPDATE quests SET
@@ -2537,7 +2537,7 @@ function updateQuest(id, data) {
       reward_chance = ?,
       is_daily = ?,
       enabled = ?
-    WHERE id = ?
+    WHERE guild_id = ? AND id = ?
   `).run(
     title,
     description || '',
@@ -2551,13 +2551,14 @@ function updateQuest(id, data) {
     parseInt(reward_chance) || 0,
     is_daily ? 1 : 0,
     enabled !== undefined ? (enabled ? 1 : 0) : 1,
+    guildId,
     id
   );
 }
 
-function deleteQuest(id) {
-  db.prepare('DELETE FROM user_quests WHERE quest_id = ?').run(id);
-  return db.prepare('DELETE FROM quests WHERE id = ?').run(id);
+function deleteQuest(guildId, id) {
+  db.prepare('DELETE FROM user_quests WHERE guild_id = ? AND quest_id = ?').run(guildId, id);
+  return db.prepare('DELETE FROM quests WHERE guild_id = ? AND id = ?').run(guildId, id);
 }
 
 function getUserQuests(guildId, userId) {
@@ -3024,10 +3025,8 @@ function addRecurringEmbed(guildId, channelId, title, description, color, thumbn
 }
 
 function deleteRecurringEmbed(guildId, id) {
-  if (id === undefined || id === null) {
-    return db.prepare('DELETE FROM recurring_embeds WHERE id = ?').run(guildId);
-  }
-  return db.prepare('DELETE FROM recurring_embeds WHERE id = ? OR (guild_id = ? AND id = ?)').run(id, guildId, id);
+  if (!guildId || id === undefined || id === null) return { changes: 0 };
+  return db.prepare('DELETE FROM recurring_embeds WHERE guild_id = ? AND id = ?').run(guildId, id);
 }
 
 function toggleRecurringEmbed(guildId, id, isActive) {
