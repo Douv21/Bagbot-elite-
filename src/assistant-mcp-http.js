@@ -1,5 +1,6 @@
 /**
- * Remote MCP endpoint for Claude and other Streamable HTTP MCP clients.
+ * Remote MCP endpoint for Claude, ChatGPT-compatible MCP clients, Gemini MCP clients
+ * and other Streamable HTTP MCP clients.
  * TLS terminates here; the listener binds to Debian's LAN address because
  * the router forwards public TCP/443 to this host's TCP/49602.
  */
@@ -17,10 +18,25 @@ const HOST = process.env.BAGBOT_MCP_HTTP_HOST || '192.168.1.133';
 const PORT = Number(process.env.BAGBOT_MCP_HTTP_PORT || 49602);
 const CERT_PATH = process.env.BAGBOT_MCP_TLS_CERT || '';
 const KEY_PATH = process.env.BAGBOT_MCP_TLS_KEY || '';
-const TOKEN = process.env.BAGBOT_MCP_HTTP_TOKEN || '';
 
+function loadClientTokens() {
+  const tokens = new Map();
+  if (process.env.BAGBOT_MCP_HTTP_TOKENS) {
+    const parsed = JSON.parse(process.env.BAGBOT_MCP_HTTP_TOKENS);
+    for (const [client, token] of Object.entries(parsed)) {
+      if (typeof token === 'string' && token.length >= 40) tokens.set(client, token);
+    }
+  }
+  if (!tokens.size && process.env.BAGBOT_MCP_HTTP_TOKEN) {
+    tokens.set('shared-legacy', process.env.BAGBOT_MCP_HTTP_TOKEN);
+  }
+  return tokens;
+}
+
+const CLIENT_TOKENS = loadClientTokens();
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('BAGBOT_MCP_HTTP_PORT invalide.');
-if (TOKEN.length < 40) throw new Error('BAGBOT_MCP_HTTP_TOKEN doit contenir au moins 40 caractères.');
+if (!CLIENT_TOKENS.size) throw new Error('Définir BAGBOT_MCP_HTTP_TOKENS (un jeton distinct par IA) ou BAGBOT_MCP_HTTP_TOKEN (ancien mode).');
+if ([...CLIENT_TOKENS.values()].some(token => token.length < 40)) throw new Error('Chaque jeton MCP doit contenir au moins 40 caractères.');
 if (!CERT_PATH || !KEY_PATH) throw new Error('Définir BAGBOT_MCP_TLS_CERT et BAGBOT_MCP_TLS_KEY vers le certificat IP et sa clé privée.');
 if (!fs.existsSync(CERT_PATH) || !fs.existsSync(KEY_PATH)) throw new Error('Certificat TLS ou clé privée introuvable.');
 
@@ -39,20 +55,23 @@ async function main() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb', strict: true }));
 
-  // Claude's outbound IPs may change, so authenticate by a dedicated bearer key.
-  const windowMs = 60 * 1000;
-  const maxRequests = 120;
-  let windowStarted = Date.now();
-  let requestCount = 0;
+  const rateWindows = new Map();
   app.use('/mcp', (req, res, next) => {
-    const match = (req.get('authorization') || '').match(/^Bearer ([^\s]+)$/i);
-    if (!match || !safeTokenEqual(TOKEN, match[1])) {
-      return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
-    }
+    const match = (req.get('authorization') || '').match(/^Bearer ([^\\s]+)$/i);
+    if (!match) return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
+    const identity = [...CLIENT_TOKENS.entries()].find(([, token]) => safeTokenEqual(token, match[1]));
+    if (!identity) return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Unauthorized' });
+
+    const clientName = identity[0];
     const now = Date.now();
-    if (now - windowStarted >= windowMs) { windowStarted = now; requestCount = 0; }
-    requestCount += 1;
-    if (requestCount > maxRequests) return res.status(429).json({ error: 'Rate limit exceeded' });
+    let window = rateWindows.get(clientName);
+    if (!window || now - window.startedAt >= 60 * 1000) {
+      window = { startedAt: now, count: 0 };
+      rateWindows.set(clientName, window);
+    }
+    window.count += 1;
+    if (window.count > 120) return res.status(429).json({ error: 'Rate limit exceeded' });
+    req.bagbotClient = clientName;
     next();
   });
 
@@ -60,7 +79,10 @@ async function main() {
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   await mcpServer.connect(transport);
 
-  app.post('/mcp', (req, res) => transport.handleRequest(req, res, req.body));
+  app.post('/mcp', (req, res) => {
+    console.error('[Bagbot MCP]', req.bagbotClient || 'unknown', 'POST');
+    return transport.handleRequest(req, res, req.body);
+  });
   app.get('/mcp', (req, res) => transport.handleRequest(req, res));
   app.delete('/mcp', (req, res) => transport.handleRequest(req, res));
   app.all('/mcp', (req, res) => res.status(405).set('Allow', 'GET, POST, DELETE').end());
@@ -68,8 +90,7 @@ async function main() {
   const server = https.createServer({ ...readTlsMaterial(), minVersion: 'TLSv1.2' }, app);
   server.listen(PORT, HOST, () => console.error('[Bagbot MCP HTTP] HTTPS listener ready on ' + HOST + ':' + PORT + '/mcp'));
 
-  // Let's Encrypt IP certificates are short-lived. Reload the TLS context when
-  // the ACME client replaces certificate/key files; no service restart needed.
+  // Let's Encrypt IP certificates are short-lived. Reload TLS context when renewed.
   let lastCertMtime = 0;
   let lastKeyMtime = 0;
   function refreshTlsIfChanged() {
