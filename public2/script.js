@@ -565,10 +565,12 @@ document.addEventListener('DOMContentLoaded', () => {
       select.innerHTML = '';
       channelsList.forEach(ch => {
         // Option text channels (0: GuildText, 5: GuildAnnouncement) et salons Forum (15: GuildForum)
-        if (ch.type === 0 || ch.type === 5 || ch.type === 15) {
+        // Salons sans XP : aussi les vocaux et les catégories entières
+        const extra = select.id === 'xp_ignored_channels' && [2, 4, 13].includes(ch.type);
+        if (ch.type === 0 || ch.type === 5 || ch.type === 15 || extra) {
           const option = document.createElement('option');
           option.value = ch.id;
-          const prefix = ch.type === 15 ? '💬 [Forum] ' : '# ';
+          const prefix = ch.type === 15 ? '💬 [Forum] ' : ch.type === 4 ? '📁 [Catégorie] ' : (ch.type === 2 || ch.type === 13) ? '🔊 ' : '# ';
           option.textContent = `${prefix}${ch.name}`;
           select.appendChild(option);
         }
@@ -840,6 +842,19 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('xp_max', lvl.xp_max ?? 25);
         safeSetVal('xp_base', lvl.xp_base ?? 120);
         safeSetVal('xp_factor', lvl.xp_factor ?? 1.35);
+        safeSetVal('curve_base', lvl.curve_base ?? 400);
+        safeSetVal('curve_step', lvl.curve_step ?? 80);
+        safeSetVal('curve_power', lvl.curve_power ?? 1.5);
+        safeSetVal('xp_cooldown', lvl.xp_cooldown ?? 3);
+        safeSetVal('xp_length_mode', String(lvl.xp_length_mode ?? 1));
+        safeSetVal('xp_length_full', lvl.xp_length_full ?? 150);
+        safeSetVal('voice_xp_per_min', lvl.voice_xp_per_min ?? 10);
+        const ignoredSel = document.getElementById('xp_ignored_channels');
+        if (ignoredSel) {
+          const ign = String(lvl.xp_ignored_channels || '').split(',');
+          Array.from(ignoredSel.options).forEach(o => { o.selected = ign.includes(o.value); });
+        }
+        if (typeof updateXpCurvePreview === 'function') updateXpCurvePreview();
         safeSetVal('karma_min', lvl.karma_min ?? 1);
         safeSetVal('karma_max', lvl.karma_max ?? 3);
         safeSetVal('money_min', lvl.money_min ?? 2);
@@ -2893,6 +2908,14 @@ document.addEventListener('DOMContentLoaded', () => {
       xp_max: parseInt(document.getElementById('xp_max').value),
       xp_base: parseInt(document.getElementById('xp_base').value) || 120,
       xp_factor: parseFloat(document.getElementById('xp_factor').value) || 1.35,
+      curve_base: parseInt(document.getElementById('curve_base').value) || 400,
+      curve_step: parseInt(document.getElementById('curve_step').value) || 0,
+      curve_power: parseFloat(document.getElementById('curve_power').value) || 1.5,
+      xp_cooldown: parseInt(document.getElementById('xp_cooldown').value) || 0,
+      xp_length_mode: document.getElementById('xp_length_mode').value === '1' ? 1 : 0,
+      xp_length_full: parseInt(document.getElementById('xp_length_full').value) || 150,
+      voice_xp_per_min: parseInt(document.getElementById('voice_xp_per_min').value) || 0,
+      xp_ignored_channels: Array.from(document.getElementById('xp_ignored_channels').selectedOptions).map(o => o.value),
       karma_min: parseInt(document.getElementById('karma_min').value),
       karma_max: parseInt(document.getElementById('karma_max').value),
       money_min: parseInt(document.getElementById('money_min').value),
@@ -5999,15 +6022,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateXpCurvePreview() {
-    const base = parseInt(document.getElementById('xp_base').value) || 120;
-    const factor = parseFloat(document.getElementById('xp_factor').value) || 1.35;
+    const base = parseInt(document.getElementById('curve_base').value) || 400;
+    const step = parseInt(document.getElementById('curve_step').value) || 0;
+    const power = parseFloat(document.getElementById('curve_power').value) || 1.5;
+    const need = l => Math.max(1, Math.round(base + step * Math.pow(Math.max(0, l), power)));
     const previewDiv = document.getElementById('xp-curve-preview');
     if (!previewDiv) return;
 
     previewDiv.innerHTML = '';
     const levelsToShow = [1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50];
     levelsToShow.forEach(lvl => {
-      const xpRequired = Math.max(1, Math.round(base * Math.pow(factor, Math.max(0, lvl))));
+      // XP totale depuis le niveau 0 pour atteindre ce niveau
+      let xpRequired = 0;
+      for (let l = 0; l < lvl; l++) xpRequired += need(l);
       const card = document.createElement('div');
       card.style.background = 'rgba(255, 255, 255, 0.03)';
       card.style.border = '1px solid rgba(255, 255, 255, 0.04)';
@@ -6017,16 +6044,14 @@ document.addEventListener('DOMContentLoaded', () => {
       card.innerHTML = `
         <div style="font-size: 0.72rem; opacity: 0.6; margin-bottom: 2px;">Niveau ${lvl}</div>
         <div style="font-size: 0.8rem; font-weight: 600; color: #00d2d3;">${xpRequired.toLocaleString('fr-FR')} XP</div>
+        <div style="font-size: 0.68rem; opacity: 0.55;">≈ ${Math.round(xpRequired / 20).toLocaleString('fr-FR')} messages</div>
       `;
       previewDiv.appendChild(card);
     });
   }
 
   // Attach input event listeners for real-time recalculation
-  const xpBaseInput = document.getElementById('xp_base');
-  const xpFactorInput = document.getElementById('xp_factor');
-  if (xpBaseInput) xpBaseInput.addEventListener('input', updateXpCurvePreview);
-  if (xpFactorInput) xpFactorInput.addEventListener('input', updateXpCurvePreview);
+  ['curve_base', 'curve_step', 'curve_power'].forEach(id => document.getElementById(id)?.addEventListener('input', updateXpCurvePreview));
 
   // --- CONFIGURATION DES RECOMPENSES D'ACTIONS ---
 

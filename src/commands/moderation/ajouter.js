@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { getEconomy, updateEconomy, getLeveling, updateLeveling } = require('../../database/db');
-const { addXP } = require('../../utils/helpers');
+const { addXP, normalizeLevel, syncLevelRoles } = require('../../utils/helpers');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -107,16 +107,20 @@ module.exports = {
       let newVal = lvl.xp;
 
       if (action === 'ajouter') {
-        await addXP(interaction.guild, member, valeur, interaction.channel);
+        // Montant exact donné par l'admin : pas de multiplicateur de karma
+        await addXP(interaction.guild, member, valeur, interaction.channel, { applyKarma: false });
         newVal = getLeveling(guildId, targetUser.id).xp;
         desc = `💋 **⭐ ${valeur} XP** ont été insufflés à <@${targetUser.id}> !`;
       } else if (action === 'retirer') {
         newVal = Math.max(0, lvl.xp - valeur);
         updateLeveling(guildId, targetUser.id, { xp: newVal });
+        if (member) await normalizeLevel(interaction.guild, member);
         desc = `💋 **⭐ ${valeur} XP** ont été retirés à <@${targetUser.id}> !`;
       } else if (action === 'definir') {
         newVal = valeur;
         updateLeveling(guildId, targetUser.id, { xp: newVal });
+        // XP au-delà du palier : le niveau monte tout de suite (et les rôles suivent)
+        if (member) newVal = (await normalizeLevel(interaction.guild, member)).xp;
         desc = `💋 L'XP de <@${targetUser.id}> a été définie à **⭐ ${valeur}** !`;
       }
 
@@ -141,6 +145,8 @@ module.exports = {
       }
 
       updateLeveling(guildId, targetUser.id, { level: newVal });
+      // Rôles de récompense alignés sur le nouveau niveau (ajoutés ou retirés)
+      if (member) await syncLevelRoles(interaction.guild, member, newVal);
       embed.setTitle('📈 Ajustement du Niveau')
         .setDescription(`${desc}\n\n*Nouveau Niveau : **Niveau ${newVal}***`);
     }

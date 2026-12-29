@@ -1,9 +1,9 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
 const { getLeveling, updateLeveling, getLevelingConfig, db } = require('../database/db');
-const { addXP, sendLog } = require('../utils/helpers');
+const { addXP, sendLog, xpForMessage, isXpIgnoredChannel } = require('../utils/helpers');
 const { evaluateMath } = require('../utils/math_eval');
 
-// Cooldowns pour l'XP (1 message max toutes les 60 secondes pour XP)
+// Cooldowns des gains (XP, pièces, karma) par membre : durée réglable dans le dashboard (xp_cooldown, en secondes)
 const xpCooldowns = new Map();
 
 // Traitement anti-spam en mémoire
@@ -671,18 +671,24 @@ module.exports = {
     }
 
     // --- GAIN D'XP, KARMA ET ARGENT (LEVELING TEXTE) ---
-    // Note : Cooldown supprimé pour que chaque message compte
-    if (true) {
-      const lvlConfig = getLevelingConfig(guildId);
+    // Pas de gain dans les salons exclus, ni pendant le cooldown du membre (réglable, très court par défaut)
+    const gainConfig = getLevelingConfig(guildId);
+    const cooldownMs = Math.max(0, Number(gainConfig.xp_cooldown ?? 3)) * 1000;
+    const cooldownKey = `${guildId}:${userId}`;
+    const lastGain = xpCooldowns.get(cooldownKey) || 0;
+    const canGain = !isXpIgnoredChannel(gainConfig, message.channel) && Date.now() - lastGain >= cooldownMs;
+    if (canGain) xpCooldowns.set(cooldownKey, Date.now());
+    if (xpCooldowns.size > 5000) {
+      for (const [k, t] of xpCooldowns) if (Date.now() - t > 10 * 60 * 1000) xpCooldowns.delete(k);
+    }
+
+    if (canGain) {
+      const lvlConfig = gainConfig;
       const { getMemberRoleMultipliers } = require('../database/db');
       const multipliers = getMemberRoleMultipliers(guildId, message.member);
 
-      // Gain d'XP standard (avec multiplicateur Rôle Booster)
-      const minXp = lvlConfig.xp_min ?? 15;
-      const maxXp = lvlConfig.xp_max ?? 25;
-      const range = Math.max(1, maxXp - minXp + 1);
-      const randomXp = Math.floor(Math.random() * range) + minXp;
-      const finalXp = Math.round(randomXp * multipliers.xp_multiplier);
+      // Gain d'XP selon la longueur du message (avec multiplicateur Rôle Booster)
+      const finalXp = Math.round(xpForMessage(lvlConfig, message) * multipliers.xp_multiplier);
       await addXP(message.guild, message.member, finalXp, message.channel);
 
       // Gain d'Argent (Solde) (avec multiplicateur Rôle Booster)
@@ -715,6 +721,10 @@ module.exports = {
         await addXP(message.guild, message.member, finalNsfwXp, message.channel);
       }
 
+    }
+
+    // Le jeu des lettres n'est pas soumis au cooldown ni aux salons sans XP
+    {
       // --- JEU DE DEVINETTE (RECHERCHE DE LETTRE) ---
       const game = db.prepare('SELECT * FROM game_config WHERE guild_id = ? AND is_active = 1').get(guildId);
       if (game) {

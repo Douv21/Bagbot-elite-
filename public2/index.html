@@ -1918,19 +1918,55 @@
 
                 <div class="form-row">
                   <div class="form-group">
-                    <label for="xp_base">Base de l'XP de la courbe :</label>
-                    <input type="number" id="xp_base" required min="1" placeholder="Par défaut: 120">
-                    <small class="form-help">XP requis pour le niveau 1.</small>
+                    <label for="xp_cooldown">Délai entre deux gains (secondes) :</label>
+                    <input type="number" id="xp_cooldown" min="0" max="600" placeholder="Par défaut : 3">
+                    <small class="form-help">Pendant ce délai, les messages d'un membre ne rapportent ni XP, ni pièces, ni karma (anti-spam). 0 = aucun délai.</small>
                   </div>
                   <div class="form-group">
-                    <label for="xp_factor">Facteur multiplicateur de la courbe :</label>
-                    <input type="number" id="xp_factor" required min="1" step="0.01" placeholder="Par défaut: 1.35">
-                    <small class="form-help">Difficulté de progression (ex: 1.35).</small>
+                    <label for="xp_length_mode">XP selon la longueur du message :</label>
+                    <select id="xp_length_mode"><option value="1">Oui</option><option value="0">Non (XP au hasard entre min et max)</option></select>
+                    <small class="form-help">Un message très court rapporte 1/5 du minimum ; un message long rapporte le maximum.</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="xp_length_full">Longueur pour l'XP maximum (caractères) :</label>
+                    <input type="number" id="xp_length_full" min="10" max="2000" placeholder="Par défaut : 150">
+                    <small class="form-help">Liens, mentions et émojis ne comptent pas ; une image vaut 40 caractères.</small>
                   </div>
                 </div>
 
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="voice_xp_per_min">XP vocale par minute :</label>
+                    <input type="number" id="voice_xp_per_min" min="0" max="100" placeholder="Par défaut : 10">
+                    <small class="form-help">Seulement à deux personnes actives ou plus : rien en muet, en sourdine, dans le salon AFK ou seul.</small>
+                  </div>
+                  <div class="form-group" style="flex:2">
+                    <label for="xp_ignored_channels">Salons sans gain d'XP :</label>
+                    <select id="xp_ignored_channels" class="channel-select-multi custom-select" multiple style="height: 120px;"></select>
+                    <small class="form-help">Ni XP, ni pièces, ni karma dans ces salons (et leurs fils). Maintenir Ctrl/Cmd pour en choisir plusieurs.</small>
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="curve_base">XP du premier niveau :</label>
+                    <input type="number" id="curve_base" min="1" placeholder="Par défaut : 400">
+                    <small class="form-help">XP pour passer du niveau 0 au niveau 1.</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="curve_step">Hausse par niveau :</label>
+                    <input type="number" id="curve_step" min="0" placeholder="Par défaut : 80">
+                  </div>
+                  <div class="form-group">
+                    <label for="curve_power">Accélération de la courbe :</label>
+                    <input type="number" id="curve_power" min="0.5" max="3" step="0.05" placeholder="Par défaut : 1.5">
+                    <small class="form-help">Palier = base + hausse × niveau^accélération. Plus c'est haut, plus les niveaux élevés sont longs.</small>
+                  </div>
+                </div>
+                <input type="hidden" id="xp_base"><input type="hidden" id="xp_factor">
+
                 <div class="card glass mb-4" style="margin-top: 15px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.01); padding: 12px 15px;">
-                  <h4 style="margin-bottom: 10px; font-weight: 500; font-size: 0.85rem; color: #00d2d3;"><i class="fa-solid fa-chart-line"></i> Aperçu des XP requis pour chaque niveau</h4>
+                  <h4 style="margin-bottom: 10px; font-weight: 500; font-size: 0.85rem; color: #00d2d3;"><i class="fa-solid fa-chart-line"></i> XP totale pour atteindre chaque niveau (≈ messages de 20 XP)</h4>
                   <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px;" id="xp-curve-preview">
                     <!-- Généré dynamiquement en JS -->
                   </div>

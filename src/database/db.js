@@ -402,6 +402,19 @@ function initDatabase() {
   try {
     db.prepare('ALTER TABLE leveling_config ADD COLUMN nsfw_money_reward INTEGER DEFAULT 0').run();
   } catch (e) {}
+  // Courbe v2 (XP par niveau = curve_base + curve_step × niveau^curve_power), cooldown, XP selon la longueur, salons sans XP
+  for (const col of [
+    'curve_base INTEGER DEFAULT 400',
+    'curve_step INTEGER DEFAULT 80',
+    'curve_power REAL DEFAULT 1.5',
+    'xp_cooldown INTEGER DEFAULT 3',
+    'xp_length_mode INTEGER DEFAULT 1',
+    'xp_length_full INTEGER DEFAULT 150',
+    "xp_ignored_channels TEXT DEFAULT ''",
+    'voice_xp_per_min INTEGER DEFAULT 10'
+  ]) {
+    try { db.prepare(`ALTER TABLE leveling_config ADD COLUMN ${col}`).run(); } catch (e) {}
+  }
   try {
     db.prepare('ALTER TABLE leveling_config ADD COLUMN xp_base INTEGER DEFAULT 120').run();
   } catch (e) {}
@@ -1234,7 +1247,7 @@ const getLevelingConfig = (guildId) => {
   const row = db.prepare('SELECT * FROM leveling_config WHERE guild_id = ?').get(guildId);
   if (!row) {
     db.prepare('INSERT OR IGNORE INTO leveling_config (guild_id) VALUES (?)').run(guildId);
-    return { guild_id: guildId, xp_min: 15, xp_max: 25, karma_min: 1, karma_max: 3, money_min: 2, money_max: 5, nsfw_xp_reward: 0, nsfw_money_reward: 0, announce_channel: 'current', announce_msg: 'Bravo {user} ! Tu passes au niveau {level} !', xp_base: 120, xp_factor: 1.35 };
+    return { guild_id: guildId, xp_min: 15, xp_max: 25, karma_min: 1, karma_max: 3, money_min: 2, money_max: 5, nsfw_xp_reward: 0, nsfw_money_reward: 0, announce_channel: 'current', announce_msg: 'Bravo {user} ! Tu passes au niveau {level} !', xp_base: 120, xp_factor: 1.35, curve_base: 400, curve_step: 80, curve_power: 1.5, xp_cooldown: 3, xp_length_mode: 1, xp_length_full: 150, xp_ignored_channels: '', voice_xp_per_min: 10 };
   }
   return row;
 };

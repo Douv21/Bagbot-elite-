@@ -1338,8 +1338,13 @@ app.post('/api/config/leveling', (req, res) => {
       money_min, money_max, 
       nsfw_xp_reward, nsfw_money_reward, 
       announce_channel, announce_msg,
-      xp_base, xp_factor
+      xp_base, xp_factor,
+      curve_base, curve_step, curve_power,
+      xp_cooldown, xp_length_mode, xp_length_full, xp_ignored_channels, voice_xp_per_min
     } = req.body || {};
+    const num = (v, d, f = parseInt) => { const n = f(v); return Number.isFinite(n) ? n : d; };
+    const ignored = (Array.isArray(xp_ignored_channels) ? xp_ignored_channels : String(xp_ignored_channels || '').split(','))
+      .map(x => String(x).trim()).filter(x => /^\d{17,20}$/.test(x)).join(',');
 
     db.prepare(`
       INSERT OR REPLACE INTO leveling_config (
@@ -1348,9 +1353,11 @@ app.post('/api/config/leveling', (req, res) => {
         money_min, money_max, 
         nsfw_xp_reward, nsfw_money_reward, 
         announce_channel, announce_msg,
-        xp_base, xp_factor
+        xp_base, xp_factor,
+        curve_base, curve_step, curve_power,
+        xp_cooldown, xp_length_mode, xp_length_full, xp_ignored_channels, voice_xp_per_min
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       guildId,
       xp_min !== undefined ? parseInt(xp_min) : 15,
@@ -1364,7 +1371,15 @@ app.post('/api/config/leveling', (req, res) => {
       announce_channel || 'current',
       announce_msg || 'Bravo {user} ! Tu passes au niveau {level} !',
       xp_base !== undefined ? parseInt(xp_base) : 120,
-      xp_factor !== undefined ? parseFloat(xp_factor) : 1.35
+      xp_factor !== undefined ? parseFloat(xp_factor) : 1.35,
+      Math.max(1, num(curve_base, 400)),
+      Math.max(0, num(curve_step, 80)),
+      Math.min(3, Math.max(0.5, num(curve_power, 1.5, parseFloat))),
+      Math.max(0, num(xp_cooldown, 3)),
+      xp_length_mode === undefined ? 1 : (xp_length_mode ? 1 : 0),
+      Math.max(10, num(xp_length_full, 150)),
+      ignored,
+      Math.max(0, num(voice_xp_per_min, 10))
     );
 
     res.json({ success: true });

@@ -92,7 +92,75 @@ function sendLog(guild, eventType, embed, options = {}) {
 }
 
 // Gérer l'XP et le Level Up (texte ou vocal)
-async function addXP(guild, member, xpToAdd, channelToNotify = null) {
+/**
+ * XP nécessaire pour passer du niveau `lvl` au suivant.
+ * Courbe : curve_base + curve_step × lvl^curve_power — premiers niveaux plus longs, niveaux élevés bien plus accessibles
+ * que l'ancienne courbe exponentielle (×1,35 par niveau).
+ */
+function xpNeededForLevel(lvlConfig, lvl) {
+  const base = Number(lvlConfig?.curve_base ?? 400);
+  const step = Number(lvlConfig?.curve_step ?? 80);
+  const power = Number(lvlConfig?.curve_power ?? 1.5);
+  return Math.max(1, Math.round(base + step * Math.pow(Math.max(0, lvl), power)));
+}
+
+/** Salon (ou son parent : catégorie, salon d'un fil) exclu des gains d'XP ? */
+function isXpIgnoredChannel(lvlConfig, channel) {
+  const ids = String(lvlConfig?.xp_ignored_channels || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!ids.length || !channel) return false;
+  const chain = [channel.id, channel.parentId, channel.parent?.parentId].filter(Boolean);
+  return chain.some(id => ids.includes(id));
+}
+
+/**
+ * XP d'un message selon sa longueur : texte très court = 1/5 du minimum, puis progression linéaire
+ * du minimum (6 caractères) au maximum (xp_length_full caractères). Liens, mentions et émojis personnalisés ne comptent pas ;
+ * une image ou un fichier vaut 40 caractères.
+ */
+function xpForMessage(lvlConfig, message) {
+  const min = Number(lvlConfig?.xp_min ?? 15);
+  const max = Math.max(min, Number(lvlConfig?.xp_max ?? 25));
+  if (!Number(lvlConfig?.xp_length_mode ?? 1)) return Math.floor(Math.random() * (max - min + 1)) + min;
+  const text = String(message?.content || '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/<a?:\w+:\d+>|<[@#][!&]?\d+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = text.length + (message?.attachments?.size ? 40 : 0);
+  if (chars <= 5) return Math.max(1, Math.round(min / 5));
+  const full = Math.max(10, Number(lvlConfig?.xp_length_full ?? 150));
+  const ratio = Math.min(1, (chars - 5) / (full - 5));
+  const jitter = Math.floor(Math.random() * 3) - 1; // ±1 pour que ce ne soit pas mécanique
+  return Math.max(1, Math.round(min + (max - min) * ratio) + jitter);
+}
+
+/** Donne tous les rôles de récompense jusqu'au niveau, retire ceux des niveaux supérieurs. */
+async function syncLevelRoles(guild, member, level) {
+  if (!guild || !member?.roles) return;
+  const rewards = db.prepare('SELECT level, role_id FROM level_rewards WHERE guild_id = ?').all(guild.id);
+  for (const r of rewards) {
+    const role = guild.roles.cache.get(r.role_id);
+    if (!role) continue;
+    const has = member.roles.cache.has(r.role_id);
+    if (r.level <= level && !has) await member.roles.add(role).catch(console.error);
+    if (r.level > level && has) await member.roles.remove(role).catch(console.error);
+  }
+}
+
+/**
+ * Applique un passage de niveau éventuel après un changement d'XP fait à la main (définir l'XP, retirer de l'XP).
+ */
+async function normalizeLevel(guild, member) {
+  const data = getLeveling(guild.id, member.id);
+  const cfg = getLevelingConfig(guild.id);
+  let { xp, level } = data;
+  while (xp >= xpNeededForLevel(cfg, level)) { xp -= xpNeededForLevel(cfg, level); level++; }
+  if (xp !== data.xp || level !== data.level) updateLeveling(guild.id, member.id, { xp, level });
+  await syncLevelRoles(guild, member, level);
+  return { xp, level };
+}
+
+async function addXP(guild, member, xpToAdd, channelToNotify = null, { applyKarma = true } = {}) {
   const guildId = guild.id;
   const userId = member.id;
 
@@ -106,7 +174,7 @@ async function addXP(guild, member, xpToAdd, channelToNotify = null) {
   const karma = memberEco ? memberEco.karma : 0;
   
   let xpMultiplier = 1;
-  if (karmaConfig.is_active) {
+  if (applyKarma && karmaConfig.is_active) {
     if (karma >= karmaConfig.threshold_3) {
       xpMultiplier = karmaConfig.xp_mult_3;
     } else if (karma >= karmaConfig.threshold_2) {
@@ -121,11 +189,7 @@ async function addXP(guild, member, xpToAdd, channelToNotify = null) {
   let newLevel = data.level;
 
   const lvlConfig = getLevelingConfig(guildId);
-  const xpBase = lvlConfig.xp_base ?? 120;
-  const xpFactor = lvlConfig.xp_factor ?? 1.35;
-
-  // Calcul du seuil d'XP requis pour monter de niveau (formule exponentielle configurable)
-  const xpNeededForNextLevel = (lvl) => Math.max(1, Math.round(xpBase * Math.pow(xpFactor, Math.max(0, lvl))));
+  const xpNeededForNextLevel = (lvl) => xpNeededForLevel(lvlConfig, lvl);
 
   let levelUp = false;
   while (newXp >= xpNeededForNextLevel(newLevel)) {
@@ -142,16 +206,7 @@ async function addXP(guild, member, xpToAdd, channelToNotify = null) {
 
   if (levelUp) {
     // Gestion des récompenses de rôles
-    const rewards = db.prepare('SELECT role_id FROM level_rewards WHERE guild_id = ? AND level <= ?').all(guildId, newLevel);
-    if (rewards.length > 0) {
-      const roleIds = rewards.map(r => r.role_id);
-      for (const roleId of roleIds) {
-        const role = guild.roles.cache.get(roleId);
-        if (role && !member.roles.cache.has(roleId)) {
-          await member.roles.add(role).catch(console.error);
-        }
-      }
-    }
+    await syncLevelRoles(guild, member, newLevel);
 
     // Vérifier s'il y a un rôle de récompense débloqué spécifiquement à ce niveau
     const rewardThisLevel = db.prepare('SELECT role_id FROM level_rewards WHERE guild_id = ? AND level = ?').get(guildId, newLevel);
@@ -371,6 +426,11 @@ module.exports = {
   formatWelcomeLeaveMessage,
   sendLog,
   addXP,
+  xpNeededForLevel,
+  xpForMessage,
+  isXpIgnoredChannel,
+  syncLevelRoles,
+  normalizeLevel,
   getActivePublicUrl,
   updateGuildBotProfileOnDiscord
 };

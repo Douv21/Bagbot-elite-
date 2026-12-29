@@ -17,11 +17,7 @@ module.exports = {
     const economy = getEconomy(guildId, targetUser.id);
     
     const lvlConfig = getLevelingConfig(guildId);
-    const xpBase = lvlConfig.xp_base ?? 120;
-    const xpFactor = lvlConfig.xp_factor ?? 1.35;
-
-    // Formule exponentielle de Bagbot-lite configurable
-    const xpRequired = Math.max(1, Math.round(xpBase * Math.pow(xpFactor, Math.max(0, leveling.level))));
+    const xpRequired = require('../../utils/helpers').xpNeededForLevel(lvlConfig, leveling.level);
     const xpLeft = Math.max(0, xpRequired - leveling.xp);
     const pct = Math.min(100, Math.round((leveling.xp / xpRequired) * 100));
 
