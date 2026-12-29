@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const { createAssistantMcpServer } = require('./utils/assistantMcpServer');
+const { runWithClient } = require('./utils/assistantMcpContext');
 
 const HOST = process.env.BAGBOT_MCP_HTTP_HOST || '192.168.1.133';
 const PORT = Number(process.env.BAGBOT_MCP_HTTP_PORT || 49602);
@@ -81,7 +82,7 @@ async function main() {
 
   app.post('/mcp', (req, res) => {
     console.error('[Bagbot MCP]', req.bagbotClient || 'unknown', 'POST');
-    return transport.handleRequest(req, res, req.body);
+    return runWithClient(req.bagbotClient, () => transport.handleRequest(req, res, req.body));
   });
   app.get('/mcp', (req, res) => transport.handleRequest(req, res));
   app.delete('/mcp', (req, res) => transport.handleRequest(req, res));
