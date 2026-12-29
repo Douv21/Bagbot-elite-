@@ -168,7 +168,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (tabId === 'tab-owner-admin') {
+        showOwnerAdmin();
         loadOwnerAiKeys();
+        loadGlobalLogoPreview();
       } else if (tabId === 'tab-gifs') {
         fetchAndRenderGifs();
       } else if (tabId === 'tab-casino') {
@@ -237,6 +239,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         renderServersGrid(guilds);
+        if (currentUser && currentUser.isBotOwner) {
+          const ownerPanel = document.getElementById('tab-owner-admin');
+          const contentArea = document.querySelector('.content-area');
+          const categoryHub = document.getElementById('category-hub');
+          if (ownerPanel && contentArea && ownerPanel.parentElement !== contentArea) {
+            contentArea.insertBefore(ownerPanel, categoryHub || null);
+          }
+          if (ownerPanel) ownerPanel.style.display = 'none';
+        }
 
         return fetch('/api/selected-guild', { cache: 'no-store' });
       })
@@ -248,6 +259,42 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .catch(console.error);
   }
+
+  function showOwnerAdmin() {
+    if (!currentUser || !currentUser.isBotOwner) return;
+    const ownerPanel = document.getElementById('tab-owner-admin');
+    if (!ownerPanel) return;
+    noGuildSelected.style.display = 'none';
+    const categoryHub = document.getElementById('category-hub');
+    if (categoryHub) categoryHub.style.display = 'none';
+    configForms.style.display = 'none';
+    ownerPanel.style.display = 'block';
+    ownerPanel.classList.add('active');
+  }
+
+  function hideOwnerAdmin() {
+    const ownerPanel = document.getElementById('tab-owner-admin');
+    if (ownerPanel) {
+      ownerPanel.style.display = 'none';
+      ownerPanel.classList.remove('active');
+    }
+    if (guildSelect && guildSelect.value) {
+      noGuildSelected.style.display = 'none';
+      configForms.style.display = 'block';
+    } else {
+      noGuildSelected.style.display = 'block';
+      configForms.style.display = 'none';
+    }
+    const categoryHub = document.getElementById('category-hub');
+    if (categoryHub) categoryHub.style.display = '';
+  }
+
+  document.getElementById('btn-open-owner-admin')?.addEventListener('click', () => {
+    showOwnerAdmin();
+    loadOwnerAiKeys();
+    loadGlobalLogoPreview();
+  });
+  document.getElementById('btn-owner-admin-back')?.addEventListener('click', hideOwnerAdmin);
 
   function renderServersGrid(guilds) {
     const grid = document.getElementById('servers-grid');
@@ -374,6 +421,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function handleGuildSelection(guildId) {
     if (!guildId) return;
+    const ownerPanel = document.getElementById('tab-owner-admin');
+    if (ownerPanel) { ownerPanel.style.display = 'none'; ownerPanel.classList.remove('active'); }
     noGuildSelected.style.display = 'none';
     configForms.style.display = 'block';
     
@@ -6412,6 +6461,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- RENDERS ET GESTIONNAIRES IA MULTI-CLÉS ---
 
+  function loadGlobalLogoPreview() {
+    fetch('/api/bot/info', { cache: 'no-store' })
+      .then(res => res.json())
+      .then(info => {
+        const preview = document.getElementById('global-logo-preview');
+        if (preview && info.avatarURL) preview.src = info.avatarURL;
+      })
+      .catch(() => {});
+  }
+
   function loadOwnerAiKeys() {
     const section = document.getElementById('tab-owner-admin');
     if (!window.currentUser || !window.currentUser.isBotOwner || !section) return;
@@ -9525,7 +9584,8 @@ document.addEventListener('click', async (e) => {
   const btnGlobal = e.target.closest('#btn-set-global-logo');
   if (btnGlobal) {
     e.preventDefault();
-    const logoInput = document.getElementById('sbp-logo-url');
+    if (!window.currentUser || !window.currentUser.isBotOwner) return showToast('Action réservée au propriétaire du bot.', true);
+    const logoInput = document.getElementById('global-logo-url');
     const avatar_url = logoInput ? logoInput.value.trim() : '';
     if (!avatar_url) return showToast('❌ Saisissez une URL d\'image ou téléversez une image d\'abord.', true);
 
@@ -9541,7 +9601,7 @@ document.addEventListener('click', async (e) => {
       const data = await res.json();
       if (res.ok && data.success) {
         showToast('🌐 Logo Global du Bot mis à jour avec succès sur tous les serveurs Discord !');
-        const previewImg = document.getElementById('sbp-preview-img');
+        const previewImg = document.getElementById('global-logo-preview');
         if (previewImg) previewImg.src = data.avatarURL || avatar_url;
       } else {
         showToast(`❌ ${data.error || 'Erreur lors de la mise à jour globale'}`, true);
@@ -9554,7 +9614,7 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('change', async (e) => {
-  if (e.target && (e.target.id === 'sbp-file-input' || e.target.classList.contains('file-upload-input') || e.target.getAttribute('data-target'))) {
+  if (e.target && (e.target.id === 'sbp-file-input' || e.target.id === 'global-logo-file-input' || e.target.classList.contains('file-upload-input') || e.target.getAttribute('data-target'))) {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -9564,8 +9624,9 @@ document.addEventListener('change', async (e) => {
     const formData = new FormData();
     formData.append('file', file);
 
-    const logoInput = document.getElementById('sbp-logo-url');
-    const previewImg = document.getElementById('sbp-preview-img');
+    const isGlobalLogo = e.target.id === 'global-logo-file-input';
+    const logoInput = document.getElementById(isGlobalLogo ? 'global-logo-url' : 'sbp-logo-url');
+    const previewImg = document.getElementById(isGlobalLogo ? 'global-logo-preview' : 'sbp-preview-img');
 
     try {
       if (typeof showToast === 'function') showToast('⏳ Téléversement de l\'image en cours...');
@@ -9576,7 +9637,7 @@ document.addEventListener('change', async (e) => {
       const data = await res.json();
       if (res.ok && (data.url || data.path)) {
         const uploadedUrl = data.url || data.path;
-        if (e.target.id === 'sbp-file-input') {
+        if (e.target.id === 'sbp-file-input' || isGlobalLogo) {
           if (logoInput) logoInput.value = uploadedUrl;
           if (previewImg) previewImg.src = uploadedUrl;
         }
@@ -9598,9 +9659,9 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target && e.target.id === 'sbp-logo-url') {
+  if (e.target && (e.target.id === 'sbp-logo-url' || e.target.id === 'global-logo-url')) {
     const url = e.target.value.trim();
-    const previewImg = document.getElementById('sbp-preview-img');
+    const previewImg = document.getElementById(e.target.id === 'global-logo-url' ? 'global-logo-preview' : 'sbp-preview-img');
     if (previewImg) {
       if (url) {
         previewImg.src = url;
