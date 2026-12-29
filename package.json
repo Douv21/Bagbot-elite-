@@ -5,7 +5,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "assistant:mcp": "node src/assistant-mcp.js"
+    "assistant:mcp": "node src/assistant-mcp.js",
+    "assistant:mcp:http": "node src/assistant-mcp-http.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
