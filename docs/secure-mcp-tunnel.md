@@ -14,7 +14,7 @@ Claude (connecteur MCP personnalisé)
   -> passerelle Bagbot protégée par BAGBOT_ASSISTANT_TOKEN
 ```
 
-Le tableau de bord reste sur son port existant. Aucun changement de code ne modifie SSH, les règles NAT, le pare-feu, PM2 ou les services Debian. Le serveur HTTP MCP n'est pas lancé automatiquement par le bot : il doit être installé et démarré séparément après configuration.
+**Attention : cette architecture n'est pas encore déployable telle quelle.** Le code existant de `src/dashboard2.js` écoute déjà sur `0.0.0.0:49602` par défaut, ce qui entre en conflit avec le listener HTTPS MCP proposé sur `192.168.1.133:49602`. Il faut d'abord choisir une architecture qui libère ou partage ce port sans casser l'accès au tableau de bord. Aucun changement de code ne modifie SSH, les règles NAT, le pare-feu, PM2 ou les services Debian. Le serveur HTTP MCP n'est pas lancé automatiquement par le bot.
 
 ## Outils exposés
 
@@ -37,11 +37,11 @@ Let's Encrypt délivre désormais des certificats pour des adresses IP, mais ils
 - https://letsencrypt.org/2026/03/11/shorter-certs-certbot
 - https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability
 
-**Point réseau à résoudre avant l'émission du certificat :** le challenge HTTP-01 de Let's Encrypt nécessite que le port public TCP 80 puisse servir le fichier de validation. La Freebox ne montre actuellement qu'une redirection 443 vers 49602. Aucun changement de port 80 n'est effectué par cette branche. Ne pas lancer l'émission en production tant que le challenge et le renouvellement n'ont pas été planifiés. Le plugin Certbot standalone occupe temporairement le port 80 ; le mode webroot évite d'arrêter le serveur HTTP existant mais nécessite un chemin de validation servi publiquement.
+**État de la redirection au 29/12/2026 :** la capture Freebox fournie confirme les redirections TCP 443 vers `192.168.1.133:49602` et 80 vers `192.168.1.133:80`. Cela confirme uniquement le NAT, pas la présence d'un service HTTP ni l'accès au chemin de challenge. Le challenge HTTP-01 nécessite que le port public TCP 80 serve le fichier de validation. Ne pas lancer l'émission en production tant que le service répondant sur le port 80 et le renouvellement n'ont pas été vérifiés. Le plugin Certbot standalone occupe temporairement le port 80 ; le mode webroot évite d'arrêter le serveur HTTP existant mais nécessite un chemin de validation servi publiquement.
 
 Certbot ne configure pas encore automatiquement le serveur web pour ces certificats IP. Les chemins habituels sont :
 `/etc/letsencrypt/live/82.65.75.176/fullchain.pem` et `/etc/letsencrypt/live/82.65.75.176/privkey.pem`.
-Le processus MCP surveille les fichiers et recharge son contexte TLS quand Certbot remplace le certificat.
+Le processus MCP surveille les fichiers et recharge son contexte TLS quand Certbot remplace le certificat. Cette surveillance ne crée pas à elle seule une tâche de renouvellement : il faut vérifier que le timer Certbot est activé et qu'il renouvelle effectivement le certificat avant son expiration.
 
 ## Configuration locale (à faire sur Debian, après autorisation)
 
