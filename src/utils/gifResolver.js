@@ -62,12 +62,59 @@ async function fallbackGifs(actionName, interaction = null) {
  * Ne garde que les GIF configurés qui peuvent vraiment s'afficher (fichier présent, lien d'image ou lien convertible).
  * Un GIF cassé ne bloque donc plus le GIF automatique.
  */
-async function usableGifs(gifs) {
+const DISCORD_CDN = /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\/(attachments|ephemeral-attachments)\//i;
+
+/** Lien de fichier Discord : signé, il expire au bout de ~24 h (paramètre ex= en hexadécimal). */
+function discordLinkExpired(url) {
+  const m = String(url).match(/[?&]ex=([0-9a-f]+)/i);
+  return m ? parseInt(m[1], 16) * 1000 < Date.now() : false;
+}
+
+/**
+ * Copie un GIF hébergé sur Discord dans public/uploads (lien permanent) et met à jour la base.
+ * Un lien expiré est d'abord renouvelé par l'API Discord (attachments/refresh-urls).
+ */
+async function persistDiscordGif(g, client) {
+  const fs = require('fs');
+  const path = require('path');
+  let url = String(g.gif_url || '').trim();
+  try {
+    if (client?.rest) {
+      const res = await client.rest.post('/attachments/refresh-urls', { body: { attachment_urls: [url] } }).catch(() => null);
+      const fresh = res?.refreshed_urls?.[0]?.refreshed;
+      if (fresh) url = fresh;
+    }
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > 25 * 1024 * 1024) return null;
+    const ext = (url.split('?')[0].match(/\.(gif|png|jpe?g|webp)$/i) || [, 'gif'])[1].toLowerCase();
+    const dir = path.join(__dirname, '../../public/uploads');
+    fs.mkdirSync(dir, { recursive: true });
+    const name = `${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
+    fs.writeFileSync(path.join(dir, name), buf);
+    const local = `/uploads/${name}`;
+    if (g.id) require('../database/db').db.prepare('UPDATE action_gifs SET gif_url = ? WHERE id = ?').run(local, g.id);
+    console.log(`[GIF] Lien Discord copié sur le serveur : ${local}`);
+    return local;
+  } catch (err) {
+    console.warn('[GIF] Copie du lien Discord impossible :', err.message);
+    return null;
+  }
+}
+
+async function usableGifs(gifs, client = null) {
   const fs = require('fs');
   const path = require('path');
   const out = [];
   for (const g of gifs || []) {
-    const u = String(g?.gif_url || '').trim();
+    let u = String(g?.gif_url || '').trim();
+    // Lien de fichier Discord : on le rapatrie sur le serveur pour qu'il ne s'efface plus
+    if (DISCORD_CDN.test(u)) {
+      const local = await persistDiscordGif(g, client);
+      if (local) { g.gif_url = local; u = local; }
+      else if (discordLinkExpired(u)) continue;
+    }
     if (u.startsWith('/action-gifs/') || u.startsWith('/uploads/')) {
       const fname = path.basename(u);
       const pData = path.join(__dirname, '../../data/action_gifs', fname);
@@ -81,4 +128,20 @@ async function usableGifs(gifs) {
   return out;
 }
 
-module.exports = { resolveGifUrl, fallbackGifs, usableGifs, isDirectImage, NEKOS };
+/** Image à mettre dans l'embed pour un fichier local : en pièce jointe, ou par lien public s'il dépasse la limite de Discord (10 Mo). */
+async function localGifEmbed(relUrl, files, targetFiles, AttachmentBuilder) {
+  const fs = require('fs');
+  const path = require('path');
+  const absPath = path.join(__dirname, '../../public', relUrl);
+  if (!fs.existsSync(absPath)) return null;
+  if (fs.statSync(absPath).size > 9.5 * 1024 * 1024) {
+    const base = await require('./helpers').getActivePublicUrl().catch(() => null);
+    return base ? `${String(base).replace(/\/$/, '')}${relUrl}` : null;
+  }
+  const filename = path.basename(relUrl);
+  files.push(new AttachmentBuilder(absPath, { name: filename }));
+  if (targetFiles) targetFiles.push(new AttachmentBuilder(absPath, { name: filename }));
+  return `attachment://${filename}`;
+}
+
+module.exports = { resolveGifUrl, fallbackGifs, usableGifs, persistDiscordGif, discordLinkExpired, localGifEmbed, isDirectImage, DISCORD_CDN, NEKOS };

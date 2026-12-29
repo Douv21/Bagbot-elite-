@@ -1591,7 +1591,13 @@ app.post('/api/config/action-gifs/add', async (req, res) => {
     }
 
     // Lien de page Tenor / Giphy / Imgur → lien direct affichable par Discord
-    const { resolveGifUrl, isDirectImage } = require('./utils/gifResolver');
+    const { resolveGifUrl, isDirectImage, DISCORD_CDN, persistDiscordGif } = require('./utils/gifResolver');
+    // Lien de fichier Discord : il expire en ~24 h, on garde une copie sur le serveur
+    if (DISCORD_CDN.test(gif_url)) {
+      const local = await persistDiscordGif({ gif_url }, null);
+      if (!local) return res.status(400).json({ error: 'Lien Discord expiré ou inaccessible : téléversez plutôt le fichier.' });
+      gif_url = local;
+    }
     if (/^https?:\/\//.test(gif_url)) {
       gif_url = await resolveGifUrl(gif_url);
       if (!isDirectImage(gif_url)) {

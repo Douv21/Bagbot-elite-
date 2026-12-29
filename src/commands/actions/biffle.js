@@ -80,7 +80,7 @@ module.exports = {
       } catch (e) {}
     }
 
-    gifs = await require('../../utils/gifResolver').usableGifs(gifs);
+    gifs = await require('../../utils/gifResolver').usableGifs(gifs, interaction.client);
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('biffle', interaction);
 
@@ -93,9 +93,9 @@ module.exports = {
 
     if (gifs && gifs.length > 0) {
       const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        embed.setImage(`${baseUrl}${rawUrl}`);
+      if (rawUrl && rawUrl.startsWith('/uploads/')) {
+        const img = await require('../../utils/gifResolver').localGifEmbed(rawUrl, files, null, require('discord.js').AttachmentBuilder);
+        if (img) embed.setImage(img);
       } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
         embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(rawUrl));
       }

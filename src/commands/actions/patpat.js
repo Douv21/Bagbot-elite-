@@ -71,7 +71,7 @@ module.exports = {
       } catch (e) {}
     }
 
-    gifs = await require('../../utils/gifResolver').usableGifs(gifs);
+    gifs = await require('../../utils/gifResolver').usableGifs(gifs, interaction.client);
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('patpat', interaction);
 
@@ -79,12 +79,9 @@ module.exports = {
     const randomGif = usable.length ? usable[Math.floor(Math.random() * usable.length)] : null;
     if (randomGif) {
       if (randomGif.startsWith('/uploads/')) {
-        const absPath = path.join(__dirname, '../../../public', randomGif);
-        if (fs.existsSync(absPath)) {
-          const filename = path.basename(randomGif);
-          files.push(new AttachmentBuilder(absPath, { name: filename }));
-          embed.setImage(`attachment://${filename}`);
-        }
+        // Pièce jointe, ou lien public si le fichier dépasse 10 Mo (limite des pièces jointes pour un bot)
+        const img = await require('../../utils/gifResolver').localGifEmbed(randomGif, files, null, AttachmentBuilder);
+        if (img) embed.setImage(img);
       } else if (randomGif.startsWith('http://') || randomGif.startsWith('https://')) {
         embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(randomGif));
       }

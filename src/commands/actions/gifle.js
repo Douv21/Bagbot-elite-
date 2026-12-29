@@ -67,6 +67,7 @@ module.exports = {
       .setAuthor({ name: author.username, iconURL: author.displayAvatarURL({ dynamic: true }) })
       .setTimestamp();
 
+    const files = [];
     let gifs = guildId ? getActionGifs(guildId, 'gifle') : [];
     if (!gifs || gifs.length === 0) {
       try {
@@ -74,15 +75,15 @@ module.exports = {
       } catch (e) {}
     }
 
-    gifs = await require('../../utils/gifResolver').usableGifs(gifs);
+    gifs = await require('../../utils/gifResolver').usableGifs(gifs, interaction.client);
 
     if (!gifs || gifs.length === 0) gifs = await require('../../utils/gifResolver').fallbackGifs('gifle', interaction);
 
     if (gifs && gifs.length > 0) {
       const rawUrl = gifs[Math.floor(Math.random() * gifs.length)].gif_url;
-      if (rawUrl && rawUrl.startsWith('/')) {
-        const baseUrl = process.env.DASHBOARD_PUBLIC_URL || `http://${process.env.PUBLIC_IP || '82.65.75.176'}:49601`;
-        embed.setImage(`${baseUrl}${rawUrl}`);
+      if (rawUrl && rawUrl.startsWith('/uploads/')) {
+        const img = await require('../../utils/gifResolver').localGifEmbed(rawUrl, files, null, require('discord.js').AttachmentBuilder);
+        if (img) embed.setImage(img);
       } else if (rawUrl && (rawUrl.startsWith('http://') || rawUrl.startsWith('https://'))) {
         embed.setImage(await require('../../utils/gifResolver').resolveGifUrl(rawUrl));
       }
@@ -101,6 +102,7 @@ module.exports = {
         await interaction.channel.send({
           content: mention,
           embeds: [embed],
+          files,
           allowedMentions: { users: [target.id] }
         });
         sentInChannel = true;
@@ -114,6 +116,7 @@ module.exports = {
         await interaction.editReply({
           content: mention,
           embeds: [embed],
+          files,
           allowedMentions: mention ? { users: [target.id] } : { parse: [] }
         });
       } catch (dmErr) {
@@ -121,6 +124,7 @@ module.exports = {
         await interaction.editReply({
           content: mention,
           embeds: [embed],
+          files,
           allowedMentions: mention ? { users: [target.id] } : { parse: [] }
         }).catch(e2 => console.error('[DM Reply]', e2.message));
       }

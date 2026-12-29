@@ -66,10 +66,18 @@ module.exports = {
     const here = db.prepare('SELECT gif_url FROM action_gifs WHERE guild_id = ? AND action_name = ?').all(interaction.guildId, action);
     const elsewhere = db.prepare('SELECT gif_url FROM action_gifs WHERE guild_id != ? AND action_name = ?').all(interaction.guildId, action);
     lines.push(`📁 GIF configurés : **${here.length}** sur ce serveur, ${elsewhere.length} ailleurs`);
-    for (const g of here.slice(0, 5)) {
+    for (const g of here.slice(0, 10)) {
       const u = String(g.gif_url || '');
       let state;
-      if (u.startsWith('/uploads/')) state = fs.existsSync(path.join(__dirname, '../../../public', u)) ? '✅ fichier présent' : '❌ fichier introuvable';
+      const { DISCORD_CDN, discordLinkExpired } = require('../../utils/gifResolver');
+      const abs = path.join(__dirname, '../../../public', u);
+      if (u.startsWith('/uploads/')) {
+        if (!fs.existsSync(abs)) state = '❌ fichier introuvable';
+        else {
+          const mo = fs.statSync(abs).size / 1024 / 1024;
+          state = mo > 9.5 ? `⚠ fichier de ${mo.toFixed(1)} Mo (trop lourd pour une pièce jointe : envoyé par lien public)` : `✅ fichier présent (${mo.toFixed(1)} Mo)`;
+        }
+      } else if (DISCORD_CDN.test(u)) state = discordLinkExpired(u) ? '⚠ lien Discord expiré (sera copié sur le serveur au prochain usage si possible)' : 'ℹ lien Discord (copié sur le serveur au prochain usage)';
       else if (/^https?:\/\//.test(u)) state = isDirectImage(await resolveGifUrl(u)) ? '✅ lien d\'image' : '❌ lien de page, pas d\'image';
       else state = '❌ lien invalide';
       lines.push(`  • ${state} — ${u.slice(0, 90)}`);
