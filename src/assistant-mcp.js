@@ -4,7 +4,8 @@
  * It exposes only the read-only assistant bridge over MCP. The adapter binds no
  * network port: OpenAI Secure MCP Tunnel launches it as a child process.
  */
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const fetch = require('node-fetch');
 const { z } = require('zod');
@@ -20,12 +21,12 @@ const server = new McpServer({
   version: '1.0.0'
 });
 
-async function request(path) {
+async function request(pathname) {
   if (TOKEN.length < 40) {
     throw new Error('BAGBOT_ASSISTANT_TOKEN absent ou trop court (40 caractères minimum).');
   }
 
-  const response = await fetch(BASE_URL + path, {
+  const response = await fetch(BASE_URL + pathname, {
     method: 'GET',
     headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json' },
     timeout: 10000,
