@@ -663,7 +663,7 @@ module.exports = {
     // Gérer l'incrémentation NSFW et récompenses
     let nsfwRewardXp = 0;
     let nsfwRewardMoney = 0;
-    if (message.channel.nsfw) {
+    if (message.channel.nsfw || message.channel.parent?.nsfw) {
       db.prepare('UPDATE leveling SET nsfw_messages = nsfw_messages + 1 WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
       const lvlConfig = getLevelingConfig(guildId);
       nsfwRewardXp = lvlConfig.nsfw_xp_reward || 0;

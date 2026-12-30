@@ -69,7 +69,7 @@ module.exports = {
     // Tenter de générer une phrase unique via l'IA en temps réel
     {
       const { generateAiActionPhrase } = require('../../utils/aiActionHelper');
-      const aiPhrase = await generateAiActionPhrase('batailleoreiller', 'Lancer une bataille d\'oreillers', interaction.member || interaction.user, targetMember || target, interaction.channel?.nsfw ? false : null);
+      const aiPhrase = await generateAiActionPhrase('batailleoreiller', 'Lancer une bataille d\'oreillers', interaction.member || interaction.user, targetMember || target, (interaction.channel?.nsfw || interaction.channel?.parent?.nsfw) ? false : null);
       if (aiPhrase) {
         actionMessage = aiPhrase;
       }

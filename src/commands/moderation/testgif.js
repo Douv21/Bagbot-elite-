@@ -96,7 +96,7 @@ module.exports = {
     let file = null;
     if (nsfw.SEARCH[action]) {
       lines.push(`🔞 ffmpeg : ${nsfw.hasFfmpeg() ? '✅ installé' : '❌ absent (sudo apt install ffmpeg) : vidéo au lieu de GIF'}`);
-      lines.push(`🔞 Salon NSFW : ${interaction.channel?.nsfw ? 'oui' : 'non (le GIF +18 ne s\'affiche que dans un salon NSFW ou en MP)'}`);
+      lines.push(`🔞 Salon NSFW : ${(interaction.channel?.nsfw || interaction.channel?.parent?.nsfw) ? 'oui' : 'non (le GIF +18 ne s\'affiche que dans un salon NSFW ou en MP)'}`);
       const log = [];
       const keep = fn => (...a) => { if (String(a[0]).startsWith('[GIF +18]')) log.push(a.join(' ').replace('[GIF +18] ', '')); else fn(...a); };
       const { log: l0, warn: w0 } = console;
@@ -111,7 +111,7 @@ module.exports = {
       lines.push(file ? `✅ Résultat : ${file.name}` : '❌ Résultat : aucun GIF obtenu');
     }
 
-    const files = file && interaction.channel?.nsfw ? [new AttachmentBuilder(file.attachment, { name: file.name })] : [];
+    const files = file && (interaction.channel?.nsfw || interaction.channel?.parent?.nsfw) ? [new AttachmentBuilder(file.attachment, { name: file.name })] : [];
     await interaction.editReply({ content: lines.join('\n').slice(0, 1990), files });
   }
 };

@@ -28,7 +28,7 @@ module.exports = {
 
       const isNsfw = Boolean(
         (config.nsfw_channel_id && interaction.channel.id === config.nsfw_channel_id) ||
-        (!config.nsfw_channel_id && interaction.channel?.nsfw)
+        (!config.nsfw_channel_id && (interaction.channel?.nsfw || interaction.channel?.parent?.nsfw))
       );
       const category = isNsfw ? 'nsfw' : 'sfw';
 

@@ -1066,7 +1066,7 @@ client.on('interactionCreate', async interaction => {
           if (isNsfwAllowed) mode = 'nsfw';
           else if (isSfwAllowed) mode = 'sfw';
         } else {
-          mode = interaction.channel?.nsfw ? 'nsfw' : 'sfw';
+          mode = (interaction.channel?.nsfw || interaction.channel?.parent?.nsfw) ? 'nsfw' : 'sfw';
         }
       }
 
@@ -1496,7 +1496,7 @@ client.on('interactionCreate', async interaction => {
     ];
     const isCmdNsfw = command.data?.nsfw || (command.category === 'actions' && NSFW_ACTIONS_LIST.includes(interaction.commandName.toLowerCase()));
 
-    if (isCmdNsfw && interaction.guild && !interaction.channel?.nsfw) {
+    if (isCmdNsfw && interaction.guild && !(interaction.channel?.nsfw || interaction.channel?.parent?.nsfw)) {
       return interaction.reply({
         content: `🔞 **Salon réservé aux adultes (NSFW) requis** : La commande \`/${interaction.commandName}\` contient du contenu pour adultes et ne peut être utilisée que dans un salon configuré comme soumis à la limite d'âge (salon NSFW).`,
         ephemeral: true

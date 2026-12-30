@@ -277,7 +277,7 @@ async function search(text) {
 
 function allowedHere(interaction, actionName) {
   if (String(process.env.NSFW_DEFAULT_GIFS || '').toLowerCase() === 'off') return false;
-  if (interaction.guild) return Boolean(interaction.channel?.nsfw);
+  if (interaction.guild) return Boolean((interaction.channel?.nsfw || interaction.channel?.parent?.nsfw));
   // En MP : autoriser tous les GIF NSFW, sensuels et érotiques disponibles dans SEARCH
   return Boolean(SEARCH[actionName]);
 }
