@@ -25,15 +25,14 @@ async function resolveTarget(interaction) {
       }
       const candidates = members.filter(m => m.id !== userId && !m.user.bot);
       if (candidates.size > 0) {
-        const cmdName = (interaction.commandName || '').toLowerCase();
+        // Toujours le genre opposé à celui de l'auteur (rôles Homme / Femme) ; les phrases s'accordent au genre de la cible
         const authorGender = getMemberGender(interaction.member);
-        let wantedGender = authorGender.gender === 'femme' ? 'homme' : 'femme';
-        if (cmdName === 'doigter' || cmdName === 'lecher') wantedGender = 'femme';
-        else if (cmdName === 'sucer' || cmdName === 'branler') wantedGender = 'homme';
-        const opposite = candidates.filter(m => {
-          const g = getMemberGender(m);
-          return g.known && g.gender === wantedGender;
-        });
+        const wantedGender = authorGender.known
+          ? (authorGender.gender === 'femme' ? 'homme' : 'femme')
+          : null;
+        const opposite = wantedGender
+          ? candidates.filter(m => { const g = getMemberGender(m); return g.known && g.gender === wantedGender; })
+          : candidates.filter(m => getMemberGender(m).known);
         const pool = opposite.size > 0 ? opposite : candidates;
         const picked = pool.random();
         if (picked) return picked.user;

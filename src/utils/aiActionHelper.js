@@ -151,7 +151,9 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
       if (!ingredients) return null;
       // +18 : modèles Groq qui acceptent le contenu adulte (Llama, Qwen, MiniMax), jamais GPT-OSS ni Gemini qui refusent ou s'égarent.
       // Si le modèle refuse ou dérive, la banque de phrases prend le relais.
+      const aiStart = Date.now();
       if (isSfw || hasNsfwProvider()) phrase = await askAiForPhrase(guildId, ingredients, author, target, isSfw, recent, timeoutMs, isPrivate);
+      if (Date.now() - aiStart > 1500) console.log(`[Perf] Phrase IA /${action} : ${((Date.now() - aiStart) / 1000).toFixed(1)} s`);
       const source = phrase ? (isSfw ? 'IA tout public' : 'IA +18 Groq') : 'banque de phrases';
       if (!phrase) phrase = composePhrase(action, author, target, isSfw, recent, isPrivate);
       console.log(`[Phrase] /${action} (${isSfw ? 'tout public' : '+18'}${isPrivate ? ', MP' : ''}) : ${source}`);

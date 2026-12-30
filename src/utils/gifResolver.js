@@ -109,7 +109,10 @@ async function usableGifs(gifs, client = null) {
   const fs = require('fs');
   const path = require('path');
   const out = [];
-  for (const g of gifs || []) {
+  // Ordre aléatoire et arrêt au premier GIF valide : rapide même avec beaucoup de GIF
+  const pool = [...(gifs || [])].sort(() => Math.random() - 0.5);
+  for (const g of pool) {
+    if (out.length) break;
     let u = String(g?.gif_url || '').trim();
     // Lien de fichier Discord : on le rapatrie sur le serveur pour qu'il ne s'efface plus
     if (DISCORD_CDN.test(u)) {
@@ -126,7 +129,7 @@ async function usableGifs(gifs, client = null) {
       out.push(g);
     }
   }
-  if (gifs?.length && out.length < gifs.length) console.log(`[GIF] ${gifs.length - out.length} GIF configuré(s) ignoré(s) : fichier absent ou lien qui n'est pas une image`);
+  if (gifs?.length && !out.length) console.log(`[GIF] Aucun des ${gifs.length} GIF configurés n'est affichable`);
   return out;
 }
 

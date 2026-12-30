@@ -40,9 +40,9 @@ async function toGif(id, mp4, duration) {
   fs.writeFileSync(input, mp4);
   try {
     const start = duration && duration > 8 ? String(Math.min(3, Math.floor(duration / 4))) : '0';
-    for (const [width, fps] of [[320, 12], [240, 10]]) {
-      await runFfmpeg(['-y', '-ss', start, '-t', '4', '-i', input,
-        '-vf', `fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
+    for (const [width, fps] of [[300, 10], [240, 9]]) {
+      await runFfmpeg(['-y', '-ss', start, '-t', '3.5', '-i', input,
+        '-vf', `fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=80[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
         '-loop', '0', '-an', out], 30000);
       if (fs.statSync(out).size <= 7 * 1024 * 1024) return fs.readFileSync(out);
     }
@@ -179,6 +179,7 @@ const BAN_FILE = path.join(__dirname, '../../data/gif-ban.json');
 let banned = new Set();
 try { banned = new Set(JSON.parse(fs.readFileSync(BAN_FILE, 'utf8'))); } catch (_) { /* aucun */ }
 const lastServed = new Map(); // action → { id, file }
+const refilling = new Set(); // actions en cours d'enrichissement
 
 function banLast(actionName) {
   const last = lastServed.get(actionName);
@@ -305,7 +306,7 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
     const queries = Array.isArray(raw) ? raw : [raw];
     const attach = (buf, ext) => new AttachmentBuilder(buf, { name: `${actionName}.${ext}` });
 
-    const fetchOneClip = async () => {
+    const fetchOneClip = async (background = false) => {
       for (const text of [...queries].sort(() => Math.random() - 0.5)) {
         let gifs = [];
         try { gifs = await search(text); } catch (err) { console.warn('[GIF +18]', err.message); }
@@ -318,7 +319,7 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
           const gif = await toGif(path.join(slug(text), g.id), buf, g.duration);
           if (gif) {
             console.log(`[GIF +18] GIF joint pour /${actionName} (« ${text} », ${Math.round(gif.length / 1024)} Ko, tags : ${(g.tags || []).slice(0, 5).join(', ')})`);
-            lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
+            if (!background) lastServed.set(actionName, { id: g.id, file: path.join(GIF_DIR, slug(text), `${g.id}.gif`) });
             return attach(gif, 'gif');
           }
         }
@@ -334,7 +335,11 @@ async function fetchNsfwClip(actionName, interaction, targetMember) {
       return attach(fs.readFileSync(file), 'gif');
     };
     if (cached.length >= 1) {
-      if (cached.length < 8) setImmediate(() => { fetchOneClip().catch(() => {}); });
+      // Collection enrichie en arrière-plan (un téléchargement à la fois, jusqu'à 30 GIF par recherche)
+      if (cached.length < 30 && !refilling.has(actionName)) {
+        refilling.add(actionName);
+        setImmediate(() => { fetchOneClip(true).catch(() => {}).finally(() => refilling.delete(actionName)); });
+      }
       return fromCache();
     }
 

@@ -1664,7 +1664,10 @@ client.on('interactionCreate', async interaction => {
   const oldKarma = guildId ? (require('./database/db').getEconomy(guildId, userId)?.karma || 0) : 0;
 
   try {
+    const startedAt = Date.now();
     await command.execute(interaction);
+    const tookMs = Date.now() - startedAt;
+    if (tookMs > 2500) console.log(`[Perf] /${interaction.commandName} a mis ${(tookMs / 1000).toFixed(1)} s`);
 
     if (guildId) {
       const newEco = require('./database/db').getEconomy(guildId, userId);
