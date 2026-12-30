@@ -12,33 +12,55 @@ function isAgeRole(role) {
     || /\b(?:age|majeure?|mineure?)\b/.test(name);
 }
 
-/** Premier rôle demandé dont le prérequis manque au membre, ou null. Les rôles déjà possédés ne sont pas contrôlés. */
-function findMissingRequirement(member, roleIds) {
-  const { getRoleRequirements } = require('../database/db');
-  const rules = getRoleRequirements(member.guild.id);
-  for (const roleId of roleIds) {
-    if (member.roles.cache.has(roleId)) continue;
-    const rule = rules.find(r => r.role_id === roleId && !member.roles.cache.has(r.required_role_id));
-    if (rule) return rule;
+const roleIdsOf = options => (options || []).flatMap(o => String(o.role_id || '').match(/\d{17,20}/g) || []);
+
+/** Menus d'un message de rôles : [{ index, required: [ids], roles: [ids] }]. Le prérequis du message vaut pour tous ses menus. */
+function readMenus(record) {
+  const { getAutoroleOptions } = require('../database/db');
+  let selectors = [];
+  try { selectors = JSON.parse(record.selectors_json || '[]') || []; } catch (_) {}
+  const base = record.required_role_id ? [record.required_role_id] : [];
+  if (selectors.length === 0) {
+    return [{ index: 0, required: base, roles: roleIdsOf(getAutoroleOptions(record.message_id)) }];
   }
-  return null;
+  return selectors.map((sel, index) => ({
+    index,
+    required: [...new Set([...base, ...(sel.required_role_id ? [sel.required_role_id] : [])])],
+    roles: roleIdsOf(sel.options)
+  }));
 }
 
-function missingRequirementMessage(guild, rule) {
-  const wanted = guild.roles.cache.get(rule.role_id)?.name || 'ce rôle';
-  const required = guild.roles.cache.get(rule.required_role_id)?.name || 'un rôle qui n\'existe plus';
-  return `🔒 Pour obtenir **${wanted}**, il faut d'abord avoir le rôle **${required}**.`;
+/** ID du rôle prérequis qui manque au membre pour obtenir ces rôles depuis ce menu, ou null. */
+function findMissingRequirement(member, roleIds, messageId, selectorIdx = 0) {
+  const wanted = roleIds.filter(id => !member.roles.cache.has(id));
+  if (wanted.length === 0) return null;
+  const { getAutoroleEmbeds } = require('../database/db');
+  const record = getAutoroleEmbeds(member.guild.id).find(e => e.message_id === messageId);
+  if (!record) return null;
+  const menus = readMenus(record);
+  const used = menus.find(m => m.index === selectorIdx && wanted.every(id => m.roles.includes(id)));
+  // Un bouton n'indique pas toujours son menu : on prend alors tous ceux qui proposent ces rôles
+  const candidates = used ? [used] : menus.filter(m => wanted.some(id => m.roles.includes(id)));
+  const required = candidates.length > 0 ? candidates.flatMap(m => m.required) : [record.required_role_id].filter(Boolean);
+  return required.find(id => !member.roles.cache.has(id)) || null;
+}
+
+function missingRequirementMessage(guild, requiredRoleId) {
+  const required = guild.roles.cache.get(requiredRoleId)?.name || 'un rôle qui n\'existe plus';
+  return `🔒 Pour utiliser ce menu, il faut d'abord avoir le rôle **${required}**.`;
 }
 
 /** Quand un membre perd un rôle prérequis, retire les rôles qui en dépendent. */
 async function removeDependentRoles(oldMember, newMember) {
   const lost = oldMember.roles.cache.filter(r => !newMember.roles.cache.has(r.id));
   if (lost.size === 0) return [];
-  const { getRoleRequirements } = require('../database/db');
+  const { getAutoroleEmbeds } = require('../database/db');
   const me = newMember.guild.members.me;
-  const ids = [...new Set(getRoleRequirements(newMember.guild.id)
-    .filter(r => lost.has(r.required_role_id) && newMember.roles.cache.has(r.role_id))
-    .map(r => r.role_id))]
+  const menus = getAutoroleEmbeds(newMember.guild.id).flatMap(readMenus);
+  const ids = [...new Set(menus
+    .filter(m => m.required.some(id => lost.has(id)))
+    .flatMap(m => m.roles)
+    .filter(id => newMember.roles.cache.has(id)))]
     .filter(id => {
       const role = newMember.guild.roles.cache.get(id);
       if (!role || role.managed) return false;

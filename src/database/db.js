@@ -493,16 +493,6 @@ function initDatabase() {
     )
   `).run();
 
-  // 20b. Rôles prérequis : role_id n'est attribuable qu'avec required_role_id, et retiré avec lui
-  db.prepare(`
-    CREATE TABLE IF NOT EXISTS role_requirements (
-      guild_id TEXT,
-      role_id TEXT,
-      required_role_id TEXT,
-      PRIMARY KEY (guild_id, role_id, required_role_id)
-    )
-  `).run();
-
   // 21. Auto-rôles sur obtention de rôle
   db.prepare(`
     CREATE TABLE IF NOT EXISTS autoroles_on_role (
@@ -883,6 +873,12 @@ function initDatabase() {
   try {
     db.prepare("ALTER TABLE autorole_embeds ADD COLUMN mode TEXT DEFAULT 'normal'").run();
   } catch (e) {}
+  // selectors_json est aussi ajouté plus haut, mais trop tôt sur une base neuve (table pas encore créée)
+  for (const column of ['selectors_json', 'required_role_id']) {
+    try {
+      db.prepare(`ALTER TABLE autorole_embeds ADD COLUMN ${column} TEXT`).run();
+    } catch (e) {}
+  }
   
   // Migration pour l'avatar personnalisé du bot par guilde
   try {
@@ -1344,11 +1340,15 @@ const getAutoroleOptions = (messageId) => {
   return db.prepare('SELECT * FROM autorole_options WHERE message_id = ?').all(messageId);
 };
 
-const addAutoroleEmbed = (guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type = 'buttons', mode = 'normal', selectorsJson = null) => {
+const addAutoroleEmbed = (guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type = 'buttons', mode = 'normal', selectorsJson = null, requiredRoleId = undefined) => {
+  // undefined : l'appelant ne gère pas le prérequis, on garde celui déjà enregistré
+  const required = requiredRoleId !== undefined
+    ? (requiredRoleId || null)
+    : (db.prepare('SELECT required_role_id FROM autorole_embeds WHERE message_id = ?').get(messageId)?.required_role_id || null);
   return db.prepare(`
-    INSERT OR REPLACE INTO autorole_embeds (guild_id, message_id, channel_id, title, description, color, thumbnail, image_url, type, mode, selectors_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type, mode, selectorsJson);
+    INSERT OR REPLACE INTO autorole_embeds (guild_id, message_id, channel_id, title, description, color, thumbnail, image_url, type, mode, selectors_json, required_role_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type, mode, selectorsJson, required);
 };
 
 const addAutoroleOption = (messageId, roleId, label, emoji, style) => {
@@ -1387,19 +1387,6 @@ const addAutoroleOnRole = (guildId, triggerRoleId, targetRoleId) => {
 
 const deleteAutoroleOnRole = (guildId, triggerRoleId, targetRoleId) => {
   return db.prepare('DELETE FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ? AND target_role_id = ?').run(guildId, triggerRoleId, targetRoleId);
-};
-
-// Rôles prérequis
-const getRoleRequirements = (guildId) => {
-  return db.prepare('SELECT * FROM role_requirements WHERE guild_id = ?').all(guildId);
-};
-
-const addRoleRequirement = (guildId, roleId, requiredRoleId) => {
-  return db.prepare('INSERT OR IGNORE INTO role_requirements (guild_id, role_id, required_role_id) VALUES (?, ?, ?)').run(guildId, roleId, requiredRoleId);
-};
-
-const deleteRoleRequirement = (guildId, roleId, requiredRoleId) => {
-  return db.prepare('DELETE FROM role_requirements WHERE guild_id = ? AND role_id = ? AND required_role_id = ?').run(guildId, roleId, requiredRoleId);
 };
 
 // Counting Channels
@@ -2347,9 +2334,6 @@ const updateAllGuildModules = (guildId, isEnabled) => {
 };
 
 module.exports = {
-  getRoleRequirements,
-  addRoleRequirement,
-  deleteRoleRequirement,
   getGuildModules,
   isModuleEnabled,
   updateGuildModule,

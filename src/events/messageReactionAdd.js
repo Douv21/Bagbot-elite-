@@ -48,7 +48,7 @@ module.exports = {
 
     if (mode !== 'reversed') {
       const { findMissingRequirement } = require('../utils/roleRules');
-      if (findMissingRequirement(member, [option.role_id])) {
+      if (findMissingRequirement(member, [option.role_id], messageId)) {
         await reaction.users.remove(user.id).catch(() => {});
         return;
       }

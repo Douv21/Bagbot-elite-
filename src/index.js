@@ -377,7 +377,7 @@ const handleRoleModeAssignment = async (interaction, roleId, messageId, selector
     const validNames = validRoles.map(r => `**${r.name}**`).join(', ');
 
     if (mode !== 'reversed' && mode !== 'remove') {
-      const missing = findMissingRequirement(member, validIds);
+      const missing = findMissingRequirement(member, validIds, messageId, currentSelectorIdx);
       if (missing) return interaction.editReply({ content: missingRequirementMessage(guild, missing) });
     }
 
@@ -641,7 +641,7 @@ const handleMultiRoleSelect = async (interaction, selectedRoleIds, messageId, se
 
   if (selectorMode !== 'remove') {
     const { findMissingRequirement, missingRequirementMessage } = require('./utils/roleRules');
-    const missing = findMissingRequirement(member, Array.from(resolvedIdsSet));
+    const missing = findMissingRequirement(member, Array.from(resolvedIdsSet), messageId, selectorIdx);
     if (missing) return interaction.editReply({ content: missingRequirementMessage(guild, missing) });
   }
 

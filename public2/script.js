@@ -919,7 +919,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // Auto-rôles & Counting renders
         try { renderAutoroleJoin(config.autoroles_on_join || []); } catch (e) {}
         try { renderAutoroleRole(config.autoroles_on_role || []); } catch (e) {}
-        try { renderRoleRequirements(config.role_requirements || []); } catch (e) {}
         try { renderActiveAutoroles(config.autorole_embeds || [], config.recurring_embeds || []); } catch (e) {}
         try { renderSimpleEmbedsSavedList(config.autorole_embeds || [], config.recurring_embeds || []); } catch (e) {}
         try { loadAllServerEmbeds(); } catch (e) {}
@@ -3739,28 +3738,6 @@ document.addEventListener('DOMContentLoaded', () => {
     .catch(err => showToast(err.message, true));
   });
 
-  document.getElementById('form-add-role-requirement')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const role_id = document.getElementById('requirement-role-select').value;
-    const required_role_id = document.getElementById('requirement-required-select').value;
-    if (!role_id || !required_role_id) return;
-    fetch('/api/config/role-requirements/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role_ids: [role_id], required_role_id })
-    })
-    .then(res => res.json())
-    .then(data => {
-      if (data.success) {
-        showToast('Règle ajoutée !');
-        loadGuildConfiguration();
-      } else {
-        showToast('Erreur: ' + data.error, true);
-      }
-    })
-    .catch(err => showToast(err.message, true));
-  });
-
   const btnSyncAutoroleRole = document.getElementById('btn-sync-autorole-role');
   if (btnSyncAutoroleRole) {
     btnSyncAutoroleRole.addEventListener('click', () => {
@@ -4069,6 +4046,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Affiche un rôle prérequis ; un rôle supprimé reste visible pour ne pas être effacé en silence
+  function setRequiredRoleSelect(select, roleId) {
+    if (!select) return;
+    select.querySelectorAll('option[data-missing-role]').forEach(o => o.remove());
+    if (roleId && !Array.from(select.options).some(o => o.value === String(roleId))) {
+      const option = new Option(`Rôle supprimé (${roleId})`, roleId);
+      option.dataset.missingRole = '1';
+      select.add(option);
+    }
+    select.value = roleId || '';
+    if (select.syncCustomSelect) select.syncCustomSelect();
+  }
+
   function openSelectorModal(index = -1) {
     const modal = document.getElementById('modal-selector-editor');
     if (!modal) return;
@@ -4080,6 +4070,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const modeEl = document.getElementById('modal-selector-mode');
     const optionsContainer = document.getElementById('modal-selector-options-list');
     const allowClearEl = document.getElementById('modal-selector-allow-clear');
+    const requiredEl = document.getElementById('modal-selector-required-role');
+    setRequiredRoleSelect(requiredEl, index >= 0 ? autoroleSelectorsList[index]?.required_role_id : '');
     if (allowClearEl) allowClearEl.checked = Boolean(index >= 0 && autoroleSelectorsList[index]?.allow_clear);
 
     optionsContainer.innerHTML = '';
@@ -4469,6 +4461,7 @@ document.addEventListener('DOMContentLoaded', () => {
       placeholder: placeholder || 'Sélecteur',
       type,
       mode,
+      required_role_id: document.getElementById('modal-selector-required-role')?.value || null,
       allow_clear: mode === 'unique' && type !== 'buttons' && Boolean(document.getElementById('modal-selector-allow-clear')?.checked),
       options: collectedOptions
     };
@@ -4865,6 +4858,7 @@ document.addEventListener('DOMContentLoaded', () => {
         type,
         mode,
         existing_message_id,
+        required_role_id: document.getElementById('autorole-embed-required-role')?.value || '',
         selectors: finalSelectors,
         options: finalOptions
       })
@@ -4877,6 +4871,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('autorole-embed-desc').value = '';
         document.getElementById('autorole-embed-image').value = '';
         document.getElementById('autorole-embed-existing-msg').value = '';
+        setRequiredRoleSelect(document.getElementById('autorole-embed-required-role'), '');
         autoroleButtonsList = [];
         autoroleSelectorsList = [];
         renderSelectorsListUI();
@@ -5104,6 +5099,8 @@ document.addEventListener('DOMContentLoaded', () => {
       typeEl.dispatchEvent(new Event('change'));
     }
 
+    setRequiredRoleSelect(document.getElementById('autorole-embed-required-role'), item.required_role_id);
+
     const modeEl = document.getElementById('autorole-embed-mode');
     if (modeEl) {
       modeEl.value = item.mode || 'normal';
@@ -5185,48 +5182,6 @@ document.addEventListener('DOMContentLoaded', () => {
         .catch(err => showToast(err.message, true));
       });
 
-      container.appendChild(li);
-    });
-  }
-
-  function renderRoleRequirements(list) {
-    const container = document.getElementById('role-requirement-list');
-    if (!container) return;
-    container.innerHTML = '';
-    if (list.length === 0) {
-      container.innerHTML = '<li style="color: #8e9297; padding: 10px; font-style: italic;">Aucun rôle prérequis configuré.</li>';
-      return;
-    }
-    list.forEach(item => {
-      const li = document.createElement('li');
-      li.className = 'shop-item';
-      li.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(255, 255, 255, 0.05); margin-bottom: 5px; border-radius: 4px;';
-      const text = document.createElement('span');
-      text.style.fontSize = '0.9rem';
-      text.textContent = `${getRoleName(item.role_id)} : exige ${getRoleName(item.required_role_id)}`;
-      const btn = document.createElement('button');
-      btn.className = 'btn btn-delete btn-sm';
-      btn.style.cssText = 'padding: 4px 8px; font-size: 0.8rem;';
-      btn.setAttribute('aria-label', 'Supprimer la règle');
-      btn.innerHTML = '<i class="fa-solid fa-trash"></i>';
-      btn.addEventListener('click', () => {
-        fetch('/api/config/role-requirements/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role_id: item.role_id, required_role_id: item.required_role_id })
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success) {
-            showToast('Règle supprimée !');
-            loadGuildConfiguration();
-          } else {
-            showToast('Erreur: ' + data.error, true);
-          }
-        })
-        .catch(err => showToast(err.message, true));
-      });
-      li.append(text, btn);
       container.appendChild(li);
     });
   }
@@ -8844,17 +8799,13 @@ function initSondageModule() {
       if (!msgId || msgId.length < 15) return;
       clearTimeout(fetchTimeout);
       fetchTimeout = setTimeout(() => {
-        const item = fetchedChannelMessagesList.find(m => m.id === msgId);
-        if (item) {
-          loadMessageDetailsIntoForm(item);
-        } else {
-          fetch(`/api/config/embeds/fetch-message-details?messageId=${msgId}`)
-            .then(res => res.json())
-            .then(det => {
-              if (det && det.id) loadMessageDetailsIntoForm(det);
-            })
-            .catch(console.error);
-        }
+        // Toujours passer par cette route : elle rend aussi les modes et rôles prérequis enregistrés
+        fetch(`/api/config/autorole-embeds/fetch-message?channelId=${autoroleChanSelect?.value || ''}&messageId=${msgId}`)
+          .then(res => res.json())
+          .then(det => {
+            if (det && det.id) loadMessageDetailsIntoForm(det);
+          })
+          .catch(console.error);
       }, 500);
     });
   }
