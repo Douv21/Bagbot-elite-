@@ -10,6 +10,7 @@ const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butto
 const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
+const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
 
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -226,7 +227,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
       }
     });
   });
@@ -331,6 +332,12 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'reorganize_channels') {
+        const started = await applyLayout(guild, approverId, p);
+        result = { id: String(started.backupId), name: `Réorganisation lancée (${started.total} étapes), sauvegarde n° ${started.backupId}` };
+      } else if (change.action === 'restore_structure') {
+        const job = await restoreBackup(guild, approverId, p.backupId);
+        result = { id: String(p.backupId), name: `Retour en arrière lancé (${job.total} étapes)` };
       } else if (change.action === 'delete_role_menus') {
         result = await deleteRoleMenus(guild, p);
       } else if (change.action === 'arrange_roles') {
@@ -427,6 +434,13 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'reorganize_channels') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeLayout(guild, p);
+      } else if (action === 'restore_structure') {
+        const backup = listBackups(guild.id).find(b => b.id === Number(p.backupId));
+        if (!backup) throw new Error('Sauvegarde introuvable.');
+        summary = `Serveur : ${guild.name}\n• Rétablir la structure des salons du ${new Date(backup.created_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })} (« ${backup.label} »)\n• Noms, catégories, ordre et permissions des salons`;
       } else if (action === 'delete_role_menus') {
         summary = summarizeRoleMenuDeletion(guild, await validateRoleMenuDeletion(guild, p));
       } else if (action === 'arrange_roles') {

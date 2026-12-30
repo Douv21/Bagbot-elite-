@@ -721,6 +721,113 @@ async function restoreBackup(guild, userId, backupId) {
   return runJob(guild, 'Retour en arrière', steps);
 }
 
+// ─── Organisation écrite à l'avance (pont MCP) ──────────────────────────────
+/**
+ * layout.groups : [{ categoryId, name, channels: [{ channelId, name? }] }] dans l'ordre voulu ; layout.archive : même forme, plus staffRoleIds.
+ * Aucun salon n'est créé ni supprimé. Tickets ouverts, suites privées et procès sont refusés.
+ */
+function validateLayout(guild, layout) {
+  requireBotPermissions(guild);
+  const locked = temporaryChannelIds(guild.id);
+  const seen = new Set();
+  const nameOf = (value, label) => {
+    if (typeof value !== 'string' || !value.trim() || value.length > 100) throw new ReorgError(`${label} : nom invalide (100 caractères maximum).`);
+    return value.trim();
+  };
+  const readGroup = g => {
+    const category = guild.channels.cache.get(String(g?.categoryId || ''));
+    if (!category || !isCategory(category)) throw new ReorgError('Catégorie introuvable : ' + g?.categoryId);
+    if (seen.has(category.id)) throw new ReorgError(`La catégorie « ${category.name} » est citée deux fois.`);
+    seen.add(category.id);
+    const channels = listOf(g.channels).map(entry => {
+      const channel = guild.channels.cache.get(String(entry?.channelId || ''));
+      if (!channel || !MOVABLE.includes(channel.type)) throw new ReorgError('Salon introuvable : ' + entry?.channelId);
+      if (locked.has(channel.id)) throw new ReorgError(`« ${channel.name} » est un ticket ouvert, une suite privée ou un procès : il ne peut pas être déplacé.`);
+      if (seen.has(channel.id)) throw new ReorgError(`Le salon « ${channel.name} » est cité deux fois.`);
+      seen.add(channel.id);
+      return { channel, name: entry.name === undefined ? channel.name : N.discordName(nameOf(entry.name, channel.name), channel.type) };
+    });
+    if (channels.length > 50) throw new ReorgError('50 salons maximum par catégorie.');
+    return { category, name: nameOf(g.name, category.name), channels };
+  };
+  const groups = listOf(layout.groups).map(readGroup);
+  if (!groups.length) throw new ReorgError('Aucune catégorie à organiser.');
+  let archive = null;
+  if (layout.archive) {
+    const staffRoles = listOf(layout.archive.staffRoleIds).map(id => guild.roles.cache.get(String(id)));
+    if (!staffRoles.length || staffRoles.some(r => !r || r.id === guild.id)) throw new ReorgError('Rôles du staff invalides.');
+    archive = { ...readGroup(layout.archive), staffRoles };
+    const tickets = db.prepare('SELECT label FROM ticket_options WHERE guild_id = ? AND category_id = ?').all(guild.id, archive.category.id);
+    if (tickets.length) throw new ReorgError('Des tickets s\'ouvrent dans la catégorie choisie pour les archives.');
+  }
+  const untouched = readStructure(guild).channels.filter(c => !seen.has(c.id));
+  // Un salon de cette liste resterait dans une catégorie devenue « archives » : il garderait ses accès, mais au mauvais endroit
+  if (archive && untouched.some(c => c.parentId === archive.category.id)) throw new ReorgError('Un salon non cité se trouve dans la catégorie des archives.');
+  return { groups, archive, untouched, lockedCount: locked.size };
+}
+
+function summarizeLayout(guild, layout) {
+  const { groups, archive, untouched } = validateLayout(guild, layout);
+  const features = botFeatures(guild);
+  const used = archive ? archive.channels.filter(c => features.has(c.channel.id)).map(c => `${N.wordsOf(c.channel.name)} (${[...features.get(c.channel.id)].join(', ')})`) : [];
+  const text = [
+    `Serveur : ${guild.name}`,
+    `• Ranger ${groups.reduce((n, g) => n + g.channels.length, 0)} salons dans ${groups.length} catégories : ${groups.map(g => `${N.wordsOf(g.name)} ${g.channels.length}`).join(', ')}`,
+    archive ? `• Archiver ${archive.channels.length} salons, en lecture seule pour ${archive.staffRoles.map(r => r.name).join(', ')} : ${archive.channels.map(c => N.wordsOf(c.channel.name)).join(', ')}` : null,
+    used.length ? `• Archivés mais encore réglés dans le bot : ${used.join(' ; ')}` : null,
+    untouched.length ? `• Non cités, laissés tels quels : ${untouched.map(c => N.wordsOf(c.name)).join(', ')}` : null,
+    '• Tickets ouverts et suites privées : pas touchés',
+    '• Rien n\'est supprimé, l\'historique reste, sauvegarde avant de commencer'
+  ].filter(Boolean).join('\n');
+  if (text.length > 1650) throw new ReorgError('Proposition trop longue pour être relue en message privé.');
+  return text;
+}
+
+/** Archives : lecture seule pour les rôles du staff qui voyaient déjà le salon, donc personne ne gagne d'accès. */
+function archiveOverwrites(guild, channel, staffRoles) {
+  const F = PermissionFlagsBits;
+  const closed = [F.SendMessages, F.SendMessagesInThreads, F.CreatePublicThreads, F.CreatePrivateThreads, F.AddReactions, F.Connect];
+  const me = guild.members.me;
+  return [
+    { id: guild.id, type: 0, allow: [], deny: [F.ViewChannel, ...closed] },
+    ...staffRoles.filter(r => channel.permissionsFor(r)?.has(F.ViewChannel)).map(r => ({ id: r.id, type: 0, allow: [F.ViewChannel, F.ReadMessageHistory], deny: closed })),
+    ...(me.permissions.has(F.Administrator) ? [] : [{ id: me.id, type: 1, allow: [F.ViewChannel, F.ManageChannels, F.ManageRoles, F.SendMessages, F.Connect], deny: [] }])
+  ];
+}
+
+async function applyLayout(guild, userId, layout) {
+  await requireAdministrator(guild, userId);
+  if (jobs.get(guild.id)?.running) throw new ReorgError('Une réorganisation est déjà en cours.', 409);
+  await guild.channels.fetch();
+  const { groups, archive } = validateLayout(guild, layout);
+  const backupId = saveBackup(guild, userId, 'Avant la nouvelle organisation');
+  const reason = 'Nouvelle organisation approuvée';
+  const steps = [];
+  // Les accès des archives d'abord : un salon retiré est fermé avant d'être déplacé
+  for (const { channel } of archive?.channels || []) {
+    const overwrites = archiveOverwrites(guild, channel, archive.staffRoles);
+    steps.push({ label: `Fermer « ${channel.name} »`, run: () => channel.permissionOverwrites.set(overwrites, reason) });
+  }
+  if (archive) {
+    const F = PermissionFlagsBits;
+    const overwrites = archiveOverwrites(guild, archive.category, []).concat(archive.staffRoles.map(r => ({ id: r.id, type: 0, allow: [F.ViewChannel, F.ReadMessageHistory], deny: [F.SendMessages] })));
+    steps.push({ label: 'Fermer la catégorie des archives', run: () => archive.category.permissionOverwrites.set(overwrites, reason) });
+  }
+  const all = [...groups, ...(archive ? [archive] : [])];
+  for (const g of all) {
+    if (g.category.name !== g.name) steps.push({ label: `Renommer « ${g.category.name} »`, run: () => g.category.edit({ name: g.name, reason }) });
+    for (const { channel, name } of g.channels) {
+      const options = {};
+      if (channel.name !== name) options.name = name;
+      if (channel.parentId !== g.category.id) { options.parent = g.category.id; options.lockPermissions = false; }
+      if (Object.keys(options).length) steps.push({ label: `Ranger « ${channel.name} »`, run: () => channel.edit({ ...options, reason }) });
+    }
+  }
+  steps.push({ label: 'Mettre dans l\'ordre', run: () => sortChannels(guild, all.map(g => ({ id: g.category.id, channels: g.channels.map(c => c.channel.id) }))) });
+  const job = runJob(guild, 'Nouvelle organisation', steps);
+  return { backupId, total: job.total };
+}
+
 const getJob = guildId => jobs.get(guildId) || null;
 
 /** Routes du pont local entre le dashboard et le bot. */
@@ -743,4 +850,4 @@ function registerReorgRoutes(app, client) {
   route('get', '/bot/reorg/status', async guild => ({ job: getJob(guild.id), backups: listBackups(guild.id) }));
 }
 
-module.exports = { startPlan, planStatus, applyPlan, restoreBackup, listBackups, getJob, registerReorgRoutes };
+module.exports = { validateLayout, summarizeLayout, applyLayout, temporaryChannelIds, startPlan, planStatus, applyPlan, restoreBackup, listBackups, getJob, registerReorgRoutes };
