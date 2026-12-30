@@ -7,7 +7,7 @@ db.prepare(`CREATE TABLE IF NOT EXISTS role_backups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, created_at INTEGER NOT NULL, restored_at INTEGER, roles_json TEXT NOT NULL)`).run();
 
 const LABELS = {
-  level_rewards: 'récompense de niveau', autorole_embeds: 'menu de rôles', autoroles_on_join: 'donné à l\'arrivée', autoroles_on_role: 'rôle automatique', gated_access: 'accès géré par le bot', direct_access: 'accès géré par le bot', direct_hide: 'accès géré par le bot',
+  level_rewards: 'récompense de niveau', autorole_embeds: 'menu de rôles', autoroles_on_join: 'donné à l\'arrivée', autoroles_on_role: 'rôle automatique', gated_access: 'accès géré par le bot', direct_access: 'accès géré par le bot',
   ticket_options: 'tickets', permissions_config: 'réglages d\'accès au bot', command_permissions: 'droits des commandes', shop: 'boutique', shop_config: 'boutique', role_boosters: 'bonus par rôle', role_themes: 'thème de carte',
   tribunal_config: 'tribunal', quarantine_config: 'quarantaine', star_config: 'star de la semaine', bump_config: 'rappel de bump', birthday_config: 'anniversaire', action_ping_config: 'sans ping d\'action',
   welcome_leave: 'arrivées et départs', boost_config: 'boosts', automod_config: 'auto-modération', confessions: 'confessions', game_config: 'mot caché', event_drop_config: 'drops d\'événement', counting_channels: 'comptage',

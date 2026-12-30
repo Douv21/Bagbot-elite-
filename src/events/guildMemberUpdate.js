@@ -87,9 +87,7 @@ module.exports = {
     // --- ACCÈS CONDITIONNEL (RÔLE CHOISI + RÔLE VALIDÉ) ---
     try {
       await require('../utils/gatedAccess').syncMember(newMember);
-      const { syncDirectMember, syncHiddenMember } = require('../utils/directAccess');
-      await syncDirectMember(newMember);
-      await syncHiddenMember(newMember);
+      await require('../utils/directAccess').syncDirectMember(newMember);
     } catch (err) {
       console.error('Erreur accès conditionnel:', err);
     }
