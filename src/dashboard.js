@@ -3289,7 +3289,7 @@ app.post('/api/config/announce-commands', async (req, res) => {
         },
         { 
           name: '🤝 Actions SFW & Amicales', 
-          value: '`/gifle` • `/patpat` • `/batailleoreiller` • `/chatouiller` • `/cuisiner` • `/danser` • `/reconforter` • `/reveiller` • `/rose` • `/vin` • `/attrape` • `/dormir` • `/douche` • `/reanimer` • `/oups`',
+          value: '`/gifle` • `/patpat` • `/batailleoreiller` • `/chatouiller` • `/cuisiner` • `/danser` • `/reconforter` • `/reveiller` • `/rose` • `/vin` • `/attrape` • `/dormir` • `/douche` • `/reanimer`',
           inline: false 
         },
         { 

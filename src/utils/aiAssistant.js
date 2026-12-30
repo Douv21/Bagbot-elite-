@@ -467,12 +467,12 @@ ${adminCmdsFormatted.join('\n') || 'Aucune'}
 --- KNOWLEDGE BASE : PANORAMA EXHAUSTIF DE TOUTES LES FONCTIONNALITÉS DU BOT B&G ELITE ---
 1. 💋 **COMMANDES D'ACTIONS, DE SÉDUCTION & GESTION KARMA/ÉCONOMIE (40 Commandes)** :
    Chaque action génère un GIF animé, une phrase sensuelle adaptée au genre de la cible (Homme/Femme) et rapporte des **pièces d'économie** et des **points de karma** (configurables dans le Dashboard) :
-   - *Tendresse & Romance* : /calin, /flirter, /embrasser, /caresser, /seduire, /masser, /rose, /reconforter, /danser, /batailleoreiller, /cuisiner, /vin, /dormir, /reveiller, /douche, /chatouiller, /mordre, /attrape, /reanimer, /oups.
+   - *Tendresse & Romance* : /calin, /flirter, /embrasser, /caresser, /seduire, /masser, /rose, /reconforter, /danser, /batailleoreiller, /cuisiner, /vin, /dormir, /reveiller, /douche, /chatouiller, /mordre, /attrape, /reanimer.
    - *Passion, Érotisme & BDSM* : /deshabiller, /doigter, /lecher, /sodo, /sucer, /branler, /fuck, /69, /collier, /laisse, /agenouiller, /ordonner, /punir, /orgasme, /orgie, /mouiller, /lit, /tirercheveux, /touche, /tromper.
 2. 💰 **ÉCONOMIE ET KARMA** : Portefeuille, banque, karma évolutif avec bonus d'XP et réductions en boutique, mini-jeux d'économie (/work, /crime, /rob, /pecher, /daily, /deposit, /withdraw, /economie, /pay, /leaderboard-eco).
 3. 👑 **BOUTIQUE & SUITES PRIVÉES VIP** : Achat (/boutique) et création automatique de salons de suites privées VIP (avec durée d'expiration configurable, invitation/exclusion de membres, et attribution d'accès temporaire par mention de rôle avec bouton de révocation 🔒).
 4. 🎲 **JEU DU TRIBUNAL** : Jeu de faux procès entre membres, sans lien avec la modération (/tribunal) pour ouvrir des procès, désigner/récuser un avocat/juge, attribuer automatiquement les rôles Juge, Avocat et Accusé pendant l'audience, et les retirer lors de la clôture.
-5. 📈 **NIVEAUX & XP** : Niveaux d'expérience texte et vocal (/rank, /top), cartes de rang graphiques (Canvas), récompenses de rôles par palier d'XP, bonus XP dans les salons NSFW.
+5. 📈 **NIVEAUX & XP** : Niveaux d'expérience texte et vocal (/niveau, /classement), cartes de rang graphiques (Canvas), récompenses de rôles par palier d'XP, bonus XP dans les salons NSFW.
 6. ⭐ **STAR DE LA SEMAINE** : Élections hebdomadaires automatiques du membre Star avec gains de points sur selfies, photos nudes ou messages texte, et attribution du rôle Star exclusif (/star).
 7. 💬 **CONFESSIONS ANONYMES** : Envoi de confessions anonymes sécurisées (/confession), logs staff confidentiels, système de threads de commentaires anonymisés.
 8. 🧮 **SALONS DE COMPTAGE (COUNTING)** : Compteurs de salon en mode Normal, Inversé ou Équations Mathématiques avec classements et détection des erreurs.

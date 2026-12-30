@@ -269,13 +269,6 @@ const actions = [
     targetMessage: '${author} invite ${target} à rejoindre une orgie sensuelle où les corps se mélangent avec passion ! || ${author} et ${target} se laissent emporter dans une orgie sauvage et torride... || Les limites s\'effacent alors que ${author} entraîne ${target} dans une orgie charnelle.'
   },
   {
-    name: 'oups',
-    description: 'Faire une erreur',
-    title: '😈 Oups Coquin',
-    selfMessage: '${author} fait une gaffe tout(e) seul(e).',
-    targetMessage: '${author} fait mine d\'avoir glissé pour se frotter contre ${target}... Oups ! || Un geste maladroit rapproche accidentellement le corps de ${author} tout contre ${target}... || ${author} frôle intimement ${target} et sourit : « Oups... »'
-  },
-  {
     name: 'tromper',
     description: 'Tromper quelqu\'un',
     title: '💔 Infidélité Charnelle',

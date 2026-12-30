@@ -22,15 +22,6 @@ const BOARDS = {
     value: r => `**${fmt(r.score)}** ✨`,
     detail: () => null,
     empty: '💋 Aucun cœur n\'a encore été conquis… Le karma attend ses premiers séducteurs.'
-  },
-  niveau: {
-    title: '😈 Les Plus Insatiables',
-    intro: '*Ils ne s\'arrêtent jamais. Toujours plus haut, toujours plus chaud.* 🔥',
-    color: '#8E44AD',
-    sql: 'SELECT user_id, level, xp FROM leveling WHERE guild_id = ? AND (level > 0 OR xp > 0) ORDER BY level DESC, xp DESC',
-    value: r => `**Niv. ${r.level}**`,
-    detail: r => `${fmt(r.xp)} XP en cours`,
-    empty: '😈 Personne n\'a encore commencé l\'ascension… Le premier sera le plus chaud.'
   }
 };
 
@@ -90,11 +81,10 @@ async function render(interaction, sub, rows, page) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('top')
-    .setDescription('Classements brûlants du serveur : argent, karma, niveaux')
+    .setDescription('Classements brûlants du serveur : argent et karma')
     .setDMPermission(false)
     .addSubcommand(s => s.setName('argent').setDescription('💸 Les plus riches du serveur'))
-    .addSubcommand(s => s.setName('karma').setDescription('💋 Ceux qui ont le plus de karma'))
-    .addSubcommand(s => s.setName('niveau').setDescription('😈 Les plus hauts niveaux')),
+    .addSubcommand(s => s.setName('karma').setDescription('💋 Ceux qui ont le plus de karma')),
 
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
