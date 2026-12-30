@@ -169,6 +169,44 @@ async function updateRoleMenuMessage(guild, payload) {
   return { id: u.channel.id, name: u.channel.name, messageIds: [messageId], createdRoles: [] };
 }
 
+/** Plusieurs messages en une approbation : le résumé montre surtout les rôles ajoutés ou retirés des menus. */
+async function validateRoleMenuUpdates(guild, p) {
+  const updates = [];
+  for (const m of list(p.messages, 'Messages', 8)) updates.push(await validateRoleMenuUpdate(guild, m));
+  if (new Set(updates.map(u => u.record.message_id)).size !== updates.length) throw new Error('Un message est cité deux fois.');
+  return updates;
+}
+
+async function summarizeRoleMenuUpdates(guild, p) {
+  const { getAutoroleOptions } = require('../database/db');
+  const roleName = id => guild.roles.cache.get(id)?.name || id;
+  const idsOf = options => new Set(options.flatMap(o => String(o.role_id).split(',').filter(Boolean)));
+  const summary = [`Serveur : ${guild.name}`, ...(await validateRoleMenuUpdates(guild, p)).map(u => {
+    const options = [...u.options, ...u.selectors.flatMap(s => s.options)];
+    const before = idsOf(getAutoroleOptions(u.record.message_id)), after = idsOf(options);
+    const added = [...after].filter(id => !before.has(id)), removed = [...before].filter(id => !after.has(id));
+    const described = options.filter(o => o.description).length;
+    const texts = [`« ${u.title} » dans #${u.channel.name}`, u.options.length ? 'boutons : ' + u.options.map(o => `${o.label} → ${o.role_id.split(',').map(roleName).join(' + ')}`).join(' ; ') : `${options.length} choix`];
+    if (described) texts.push(`${described} descriptions`);
+    if (added.length) texts.push('rôles ajoutés : ' + added.map(roleName).join(', '));
+    if (removed.length) texts.push('rôles retirés du menu : ' + removed.map(roleName).join(', '));
+    if (!added.length && !removed.length) texts.push('mêmes rôles');
+    if ((u.record.required_role_id || null) !== (u.required_role_id || null)) texts.push('prérequis : ' + (u.required_role_id ? roleName(u.required_role_id) : 'aucun'));
+    return '• Modifier ' + texts.join(', ');
+  }), '• Les membres gardent leurs rôles'].join('\n');
+  if (summary.length > 1600) throw new Error('Proposition trop longue pour être relue en message privé : réduisez-la.');
+  return summary;
+}
+
+async function updateRoleMenus(guild, p) {
+  await validateRoleMenuUpdates(guild, p);
+  const done = [];
+  for (const m of p.messages) {
+    try { done.push(...(await updateRoleMenuMessage(guild, m)).messageIds); } catch (error) { throw new Error(`${done.length} message(s) modifié(s) sur ${p.messages.length}, puis échec : ${error.message}`); }
+  }
+  return { id: guild.id, name: `${done.length} messages modifiés`, messageIds: done };
+}
+
 function describeMessage(guild, m) {
   const roleName = id => guild.roles.cache.get(id)?.name || id;
   const required = m.required_role_name || (m.required_role_id && roleName(m.required_role_id));
@@ -360,4 +398,4 @@ async function deleteRoleMenus(guild, payload) {
   return { id: u.channel.id, name: u.channel.name, messageIds: done };
 }
 
-module.exports = { listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus, validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus };
+module.exports = { summarizeRoleMenuUpdates, updateRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus, validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus };

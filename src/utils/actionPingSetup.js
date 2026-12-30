@@ -11,7 +11,7 @@ function readMenu(guild, menu, roleId) {
   const selector = selectors.find(s => s.placeholder === menu.placeholder);
   if (!selector) throw new Error(`Le menu « ${menu.placeholder} » n'existe pas dans ce message.`);
   if (roleId && selector.options.some(o => String(o.role_id).split(',').includes(roleId))) throw new Error('Ce rôle est déjà dans le menu.');
-  selector.options.push({ label: menu.label, emoji: menu.emoji || '', role_id: roleId });
+  selector.options.push({ label: menu.label, emoji: menu.emoji || '', role_id: roleId, ...(menu.description ? { description: menu.description } : {}) });
   return { record, payload: { messageId: record.message_id, title: record.title, description: record.description || '', color: record.color || '#5865F2', required_role_id: record.required_role_id || undefined, selectors } };
 }
 
@@ -67,4 +67,4 @@ async function setupNoPing(guild, p, reason) {
   }
 }
 
-module.exports = { summarizeNoPingSetup, setupNoPing };
+module.exports = { readMenu, summarizeNoPingSetup, setupNoPing };

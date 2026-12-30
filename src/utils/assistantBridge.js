@@ -7,10 +7,11 @@ const crypto = require('crypto');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
+const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, summarizeRoleMenuUpdates, updateRoleMenus, listRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
+const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
 
@@ -333,6 +334,11 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'update_role_menus') {
+        result = await updateRoleMenus(guild, p);
+      } else if (change.action === 'setup_optin_channels') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await setupOptIn(guild, p, 'Salons à la demande, via Bagbot MCP (' + req.assistantClient + ')');
       } else if (change.action === 'setup_action_no_ping') {
         requireBotPermission(guild, PermissionFlagsBits.ManageRoles);
         result = await setupNoPing(guild, p, 'Rôle sans ping demandé via Bagbot MCP (' + req.assistantClient + ')');
@@ -438,6 +444,12 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'update_role_menus') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeRoleMenuUpdates(guild, p);
+      } else if (action === 'setup_optin_channels') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeOptIn(guild, p);
       } else if (action === 'setup_action_no_ping') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeNoPingSetup(guild, p);
