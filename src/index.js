@@ -992,7 +992,19 @@ client.on('interactionCreate', async interaction => {
           : 'Choisissez le membre que vous souhaitez retirer de votre suite privée.')
         .setColor(isInvite ? '#43B581' : '#F04747');
 
-      return interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      const rows = [row];
+      if (!isInvite) {
+        // Rôles du staff entrés dans la suite parce qu'ils ont été mentionnés : un bouton pour les faire ressortir
+        const staff = [...interaction.channel.permissionOverwrites.cache.values()]
+          .filter(o => o.type === 0 && o.id !== interaction.guild.id && o.allow.has(PermissionFlagsBits.ViewChannel))
+          .map(o => interaction.guild.roles.cache.get(o.id)).filter(Boolean).slice(0, 5);
+        if (staff.length) {
+          rows.push(new ActionRowBuilder().addComponents(staff.map(r => new ButtonBuilder()
+            .setCustomId(`suite_revoke_role_${r.id}`).setLabel(`Retirer ${r.name}`.slice(0, 80)).setStyle(ButtonStyle.Danger))));
+        }
+      }
+
+      return interaction.reply({ embeds: [embed], components: rows, ephemeral: true });
     } else if (customId.startsWith('suite_revoke_role_')) {
       const roleId = customId.replace('suite_revoke_role_', '');
       const { getPrivateSuiteByChannel, getActiveTicket } = require('./database/db');

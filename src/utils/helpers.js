@@ -30,6 +30,11 @@ function sendLog(guild, eventType, embed, options = {}) {
   const config = db.prepare('SELECT * FROM logs_config WHERE guild_id = ?').get(guild.id);
   if (!config || !config.channel_id) return;
 
+  // Le contenu des suites privées reste privé : ses messages supprimés ou modifiés ne sont pas recopiés dans les logs
+  if (['messageDelete', 'messageUpdate', 'messageDeleteBulk'].includes(eventType) && options.channelId) {
+    if (db.prepare('SELECT 1 FROM private_suites WHERE text_channel_id = ? OR voice_channel_id = ?').get(options.channelId, options.channelId)) return;
+  }
+
   // Déterminer la catégorie
   let category = 'messages';
   if (['messageDelete', 'messageUpdate', 'messageDeleteBulk'].includes(eventType)) {

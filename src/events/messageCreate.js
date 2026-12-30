@@ -505,8 +505,8 @@ module.exports = {
     const bypassRoles = automod.bypass_roles ? automod.bypass_roles.split(',').map(r => r.trim()).filter(Boolean) : [];
     const hasBypassRole = message.member ? message.member.roles.cache.some(r => bypassRoles.includes(r.id)) : false;
 
-    // Ignorer l'automodération pour les administrateurs et rôles bypass
-    if (message.member && !message.member.permissions.has(PermissionFlagsBits.Administrator) && !hasBypassRole) {
+    // Ignorer l'automodération pour ceux qui gèrent le serveur (administrateurs compris) et rôles bypass
+    if (message.member && !message.member.permissions.has(PermissionFlagsBits.ManageGuild) && !hasBypassRole) {
       let violated = false;
       let reason = '';
 

@@ -57,6 +57,6 @@ module.exports = {
       .setColor('#FF0000')
       .setTimestamp();
 
-    sendLog(message.guild, 'messageDelete', logEmbed, { isBot });
+    sendLog(message.guild, 'messageDelete', logEmbed, { isBot, channelId: message.channelId || message.channel?.id });
   }
 };

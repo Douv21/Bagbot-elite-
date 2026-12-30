@@ -1,6 +1,6 @@
 /** Droits des rôles (pont MCP) : retire des droits de rôles existants (jamais d'ajout de droit sensible) et règle l'accès à des salons, avec sauvegarde. */
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
-const { db } = require('../database/db');
+const { db, getPermissionsConfig, updatePermissionsConfig } = require('../database/db');
 const { loadMembers } = require('./gatedAccess');
 
 db.prepare(`CREATE TABLE IF NOT EXISTS role_backups_rights (
@@ -31,8 +31,11 @@ function validate(guild, p) {
     if (role.position >= me.roles.highest.position) throw new Error(`« ${role.name} » est au-dessus du rôle du bot.`);
     return role;
   };
+  if (p.mentionable !== undefined && (!Array.isArray(p.mentionable) || p.mentionable.length > 5)) throw new Error('Liste « mentionable » invalide.');
+  const mentionable = (p.mentionable || []).map(getRole).filter(r => !r.mentionable);
+  const botAdmin = p.botAdminRoleId === undefined ? null : getRole(p.botAdminRoleId);
   const rawRoles = p.roles || [], rawChannels = p.channels || [];
-  if (!Array.isArray(rawRoles) || !Array.isArray(rawChannels) || rawRoles.length + rawChannels.length < 1 || rawRoles.length > 15 || rawChannels.length > 40) throw new Error('Entre 1 et 15 rôles, et 40 salons maximum.');
+  if (!Array.isArray(rawRoles) || !Array.isArray(rawChannels) || rawRoles.length + rawChannels.length + mentionable.length + (botAdmin ? 1 : 0) < 1 || rawRoles.length > 15 || rawChannels.length > 80) throw new Error('Entre 1 et 15 rôles, et 80 salons maximum.');
   const seen = new Set();
   const once = key => { if (seen.has(key)) throw new Error('Élément cité deux fois.'); seen.add(key); };
   const roles = rawRoles.map(r => {
@@ -54,12 +57,12 @@ function validate(guild, p) {
     if (!allow.length && !deny.length && !reset.length) throw new Error('Aucun changement demandé pour ' + channel.name);
     return { channel, role, allow, deny, reset };
   });
-  return { roles, channels };
+  return { roles, channels, mentionable, botAdmin };
 }
 
-const SENSITIVE = ['BanMembers', 'KickMembers', 'ModerateMembers', 'ManageMessages', 'ManageRoles', 'ManageChannels', 'ViewChannel'];
+const SENSITIVE = ['Administrator', 'BanMembers', 'KickMembers', 'ModerateMembers', 'ManageMessages', 'ManageRoles', 'ManageChannels', 'ViewChannel'];
 async function summarizeRoleRights(guild, p) {
-  const { roles, channels } = validate(guild, p);
+  const { roles, channels, mentionable, botAdmin } = validate(guild, p);
   const next = new Map(roles.map(r => [r.role.id, r.next]));
   const lost = new Map();
   if (roles.length) {
@@ -73,7 +76,16 @@ async function summarizeRoleRights(guild, p) {
   }
   const lines = [`Serveur : ${guild.name}`];
   for (const r of roles) lines.push(`• ${r.role.name} perd : ${r.remove.map(fr).join(', ')}`);
-  for (const c of channels) lines.push(`• #${c.channel.name} / ${c.role.name} :${c.allow.length ? ' oui ' + c.allow.map(fr).join(', ') : ''}${c.deny.length ? ' ; non ' + c.deny.map(fr).join(', ') : ''}${c.reset.length ? ' ; retire ' + c.reset.map(fr).join(', ') : ''}`);
+  // Les salons qui reçoivent le même réglage sont regroupés pour que tout tienne dans le message d'approbation
+  const grouped = new Map();
+  for (const c of channels) {
+    const what = [c.allow.length && 'autorise ' + c.allow.map(fr).join(', '), c.deny.length && 'refuse ' + c.deny.map(fr).join(', '), c.reset.length && 'retire ' + c.reset.map(fr).join(', ')].filter(Boolean).join(' ; ');
+    const key = `• ${c.role.name}, ${what}`;
+    grouped.set(key, [...(grouped.get(key) || []), '#' + c.channel.name]);
+  }
+  for (const [key, names] of grouped) lines.push(`${key} : ${names.join(', ')}`);
+  for (const r of mentionable) lines.push(`• @${r.name} peut être mentionné par tout le monde`);
+  if (botAdmin) lines.push(`• Rôle administrateur dans le bot : ${botAdmin.name} (commandes d'administration, et accès à une suite privée ou à un ticket quand on le mentionne dedans)`);
   if (lost.size) lines.push('Personnes concernées :', ...[...lost].map(([n, who]) => `– ${fr(n)} : ${who.slice(0, 8).join(', ')}${who.length > 8 ? ` et ${who.length - 8} autre(s)` : ''}`));
   lines.push('Sauvegarde automatique avant le changement.');
   const text = lines.join('\n');
@@ -87,11 +99,18 @@ const snapshot = (channel, role) => {
 };
 const store = (guild, data) => Number(db.prepare('INSERT INTO role_backups_rights (guild_id, created_at, data_json) VALUES (?, ?, ?)').run(guild.id, Date.now(), JSON.stringify(data)).lastInsertRowid);
 
+function setBotAdmin(guildId, roleId) {
+  const c = getPermissionsConfig(guildId);
+  updatePermissionsConfig(guildId, roleId, c.modo_role_id, c.dashboard_roles || '', c.admin_cmds_roles || '', c.modo_cmds_roles || '');
+}
+
 async function applyRoleRights(guild, p, reason) {
-  const { roles, channels } = validate(guild, p);
-  const id = store(guild, { roles: roles.map(r => ({ roleId: r.role.id, permissions: String(r.role.permissions.bitfield) })), channels: channels.map(c => snapshot(c.channel, c.role)) });
+  const { roles, channels, mentionable, botAdmin } = validate(guild, p);
+  const id = store(guild, { mentionable: mentionable.map(r => r.id), ...(botAdmin ? { botAdmin: getPermissionsConfig(guild.id).admin_role_id || null } : {}), roles: roles.map(r => ({ roleId: r.role.id, permissions: String(r.role.permissions.bitfield) })), channels: channels.map(c => snapshot(c.channel, c.role)) });
   try {
     for (const c of channels) await c.channel.permissionOverwrites.edit(c.role, { ...Object.fromEntries(c.reset.map(n => [n, null])), ...Object.fromEntries(c.allow.map(n => [n, true])), ...Object.fromEntries(c.deny.map(n => [n, false])) }, { reason });
+    for (const r of mentionable) await r.edit({ mentionable: true, reason });
+    if (botAdmin) setBotAdmin(guild.id, botAdmin.id);
     for (const r of roles) await r.role.edit({ permissions: new PermissionsBitField(r.next), reason });
   } catch (error) { throw new Error(`Changement incomplet : ${error.message} (sauvegarde des droits n° ${id})`); }
   return { id: String(id), name: `${roles.length} rôle(s) et ${channels.length} accès réglés, sauvegarde des droits n° ${id}` };
@@ -105,16 +124,19 @@ function readBackup(guild, p) {
   if (row.restored_at) throw new Error('Cette sauvegarde a déjà été rétablie.');
   const data = JSON.parse(row.data_json);
   const roles = data.roles.filter(r => guild.roles.cache.has(r.roleId)), channels = data.channels.filter(c => guild.channels.cache.has(c.channelId) && guild.roles.cache.has(c.roleId));
-  if (!roles.length && !channels.length) throw new Error('Rien à rétablir.');
-  return { row, roles, channels };
+  const mentionable = (data.mentionable || []).filter(id => guild.roles.cache.has(id));
+  if (!roles.length && !channels.length && !mentionable.length && data.botAdmin === undefined) throw new Error('Rien à rétablir.');
+  return { row, roles, channels, mentionable, botAdmin: data.botAdmin };
 }
 function summarizeRightsRestore(guild, p) {
-  const { roles, channels } = readBackup(guild, p);
+  const { roles, channels, mentionable, botAdmin } = readBackup(guild, p);
   const back = r => Object.keys(FR).filter(n => (BigInt(r.permissions) & PermissionFlagsBits[n]) && !(guild.roles.cache.get(r.roleId).permissions.bitfield & PermissionFlagsBits[n]));
-  return [`Serveur : ${guild.name}`, '⚠️ Rétablir les anciens droits :', ...roles.map(r => `• ${guild.roles.cache.get(r.roleId).name} retrouve : ${back(r).map(fr).join(', ') || 'ses anciens droits'}`), ...(channels.length ? [`• ${channels.length} accès à des salons`] : [])].join('\n').slice(0, 1700);
+  return [`Serveur : ${guild.name}`, '⚠️ Rétablir les anciens droits :', ...roles.map(r => `• ${guild.roles.cache.get(r.roleId).name} retrouve : ${back(r).map(fr).join(', ') || 'ses anciens droits'}`), ...(channels.length ? [`• ${channels.length} accès à des salons`] : []), ...(mentionable.length || botAdmin !== undefined ? ['• réglages du bot et des mentions'] : [])].join('\n').slice(0, 1700);
 }
 async function restoreRights(guild, p, reason) {
-  const { row, roles, channels } = readBackup(guild, p);
+  const { row, roles, channels, mentionable, botAdmin } = readBackup(guild, p);
+  for (const id of mentionable) await guild.roles.cache.get(id).edit({ mentionable: false, reason });
+  if (botAdmin !== undefined) setBotAdmin(guild.id, botAdmin);
   for (const r of roles) await guild.roles.cache.get(r.roleId).edit({ permissions: new PermissionsBitField(BigInt(r.permissions)), reason });
   const names = Object.keys(PermissionFlagsBits);
   for (const c of channels) {

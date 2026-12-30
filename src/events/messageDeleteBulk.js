@@ -36,6 +36,6 @@ module.exports = {
       .setColor('#FF0000')
       .setTimestamp();
 
-    sendLog(channel.guild, 'messageDeleteBulk', logEmbed, { files: [file] });
+    sendLog(channel.guild, 'messageDeleteBulk', logEmbed, { files: [file], channelId: channel.id });
   }
 };

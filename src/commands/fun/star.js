@@ -109,7 +109,7 @@ module.exports = {
     }
 
     else if (subcommand === 'elire') {
-      if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
+      if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
         return interaction.reply({
           content: '❌ Vous devez être Administrateur pour forcer l\'élection de la Star.',
           ephemeral: true
