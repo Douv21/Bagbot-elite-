@@ -32,6 +32,12 @@ function configuredRoles(guild) {
       }
     }
   }
+  // Les rôles des boutons sont dans une table sans identifiant de serveur
+  for (const { role_id: value } of db.prepare('SELECT o.role_id FROM autorole_options o JOIN autorole_embeds e ON e.message_id = o.message_id WHERE e.guild_id = ?').all(guild.id)) {
+    for (const id of String(value ?? '').match(/\d{17,20}/g) || []) {
+      if (guild.roles.cache.has(id)) found.set(id, (found.get(id) || new Set()).add(LABELS.autorole_embeds));
+    }
+  }
   return found;
 }
 
