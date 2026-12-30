@@ -14,6 +14,7 @@ const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
 const { summarizeLeaveChannel, setupLeaveChannel } = require('./leaveChannel');
 const { summarizeDirectAccess, setupDirectAccess } = require('./directAccess');
+const { summarizeBotSettings, applyBotSettings, readBotSettings } = require('./botSettings');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
@@ -234,7 +235,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), rightsBackups: listRightsBackups(guild.id), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), rightsBackups: listRightsBackups(guild.id), botSettings: readBotSettings(guild), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
       }
     });
   });
@@ -351,6 +352,8 @@ function createAssistantBridge(client) {
       } else if (change.action === 'setup_direct_access') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await setupDirectAccess(guild, p, 'Accès par deux rôles approuvé');
+      } else if (change.action === 'set_bot_settings') {
+        result = applyBotSettings(guild, p);
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -479,6 +482,9 @@ function createAssistantBridge(client) {
       } else if (action === 'setup_direct_access') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeDirectAccess(guild, p);
+      } else if (action === 'set_bot_settings') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeBotSettings(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);
