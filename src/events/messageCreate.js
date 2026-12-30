@@ -122,33 +122,12 @@ module.exports = {
       console.error('Erreur drop événement messageCreate:', e);
     }
 
-    // --- ACCÈS DYNAMIQUE SILENCIEUX AUX SUITES PRIVÉES & TICKETS SUR MENTION (PING) ---
+    // --- SUITES PRIVÉES & TICKETS : ACCÈS SILENCIEUX DU STAFF (ADMIN / MODÉRATEUR) SUR MENTION ---
     try {
-      const { getPrivateSuiteByChannel, getActiveTicket } = require('../database/db');
-      const isPrivateSuite = Boolean(getPrivateSuiteByChannel(message.channel.id));
-      const isActiveTicket = Boolean(getActiveTicket(message.channel.id));
-
-      const chanName = message.channel.name ? message.channel.name.toLowerCase() : '';
-      const isSuiteOrTicket = isPrivateSuite || isActiveTicket || chanName.includes('suite') || chanName.includes('ticket') || chanName.startsWith('👑') || chanName.startsWith('🛋️') || chanName.startsWith('🎫');
-
-      if (isSuiteOrTicket && (message.mentions.roles.size > 0 || message.mentions.members.size > 0)) {
-        const rolesToGrant = Array.from(message.mentions.roles.values()).filter(r => !r.managed);
-        const membersToGrant = Array.from(message.mentions.members.values()).filter(m => !m.user.bot && m.id !== userId);
-        const targets = [...rolesToGrant, ...membersToGrant];
-
-        for (const target of targets) {
-          // Attribution silencieuse de l'accès au salon sans aucun message public
-          await message.channel.permissionOverwrites.create(target.id, {
-            ViewChannel: true,
-            SendMessages: true,
-            ReadMessageHistory: true,
-            EmbedLinks: true,
-            AttachFiles: true
-          }).catch(() => null);
-        }
-      }
+      const { grantStaffAccessOnPing } = require('../utils/staffPingAccess');
+      await grantStaffAccessOnPing(message);
     } catch (err) {
-      console.error('Erreur ping access silencieux suite/ticket:', err);
+      console.error('Erreur accès staff sur mention (suite/ticket):', err);
     }
 
     // --- SUIVI ET PROGRESSION DES QUÊTES (MESSAGES & PHOTOS) ---
