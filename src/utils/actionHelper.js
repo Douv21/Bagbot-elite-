@@ -130,7 +130,7 @@ function getNextRotatedGif(guildId, actionName, gifs) {
       content: mention,
       embeds: [embed],
       files: files,
-      allowedMentions: { parse: ['users'] }
+      allowedMentions: await require('./actionPing').actionMentions(interaction, target)
     });
   } else {
     await interaction.editReply({
@@ -142,6 +142,7 @@ function getNextRotatedGif(guildId, actionName, gifs) {
   if (!guildId && target && target.id !== userId) {
     try {
       await target.send({
+        ...await require('./actionPing').actionDmFlags(interaction, target),
         content: `🔔 **<@${userId}>** vous a fait une action en MP !`,
         embeds: [embed],
         files: targetFiles

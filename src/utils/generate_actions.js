@@ -445,7 +445,7 @@ module.exports = {
         content: mention,
         embeds: [embed],
         files: files,
-        allowedMentions: { parse: ['users'] }
+        allowedMentions: await require('../../utils/actionPing').actionMentions(interaction, target)
       });
     } else {
       await interaction.editReply({
@@ -457,6 +457,7 @@ module.exports = {
     if (!guildId && target && target.id !== userId) {
       try {
         await target.send({
+          ...await require('../../utils/actionPing').actionDmFlags(interaction, target),
           content: \`🔔 **<@\${userId}>** vous a fait une action en MP !\`,
           embeds: [embed],
           files: targetFiles

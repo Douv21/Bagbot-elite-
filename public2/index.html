@@ -2511,6 +2511,16 @@
           <div id="tab-gifs" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-file-video"></i> GIFs pour les Commandes d'Action</h2>
 
+            <div class="card glass mb-4">
+              <h3><i class="fa-solid fa-bell-slash"></i> Ne pas être notifié par les actions</h3>
+              <p class="description-text">Les membres qui ont ce rôle ne reçoivent plus de notification quand on leur fait une action. L'action marche toujours et leur pseudo reste affiché.</p>
+              <div class="form-group">
+                <label for="action-no-ping-role">Rôle sans notification :</label>
+                <select id="action-no-ping-role"></select>
+              </div>
+              <button type="button" class="btn btn-save" id="action-no-ping-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
+            </div>
+
             <div class="card glass mb-4" id="card-action-phrases">
               <h3><i class="fa-solid fa-comment-dots"></i> Phrases personnalisées par action</h3>
               <p class="text-muted" style="margin:.3rem 0 .8rem">Écrivez vos propres phrases, <b>une par ligne</b>. Dès qu'une action en a, le bot pioche uniquement dedans (serveur et MP).
@@ -4416,6 +4426,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
   <script src="birthdays.js?v=1.0.0"></script>
+  <script src="action-ping.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

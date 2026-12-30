@@ -10,6 +10,7 @@ const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butto
 const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
+const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
 
@@ -332,6 +333,9 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'setup_action_no_ping') {
+        requireBotPermission(guild, PermissionFlagsBits.ManageRoles);
+        result = await setupNoPing(guild, p, 'Rôle sans ping demandé via Bagbot MCP (' + req.assistantClient + ')');
       } else if (change.action === 'reorganize_channels') {
         const started = await applyLayout(guild, approverId, p);
         result = { id: String(started.backupId), name: `Réorganisation lancée (${started.total} étapes), sauvegarde n° ${started.backupId}` };
@@ -434,6 +438,9 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'setup_action_no_ping') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeNoPingSetup(guild, p);
       } else if (action === 'reorganize_channels') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeLayout(guild, p);

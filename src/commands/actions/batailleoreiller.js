@@ -156,7 +156,7 @@ module.exports = {
           content: mention,
           embeds: [embed],
           files: files,
-          allowedMentions: { parse: ['users'] }
+          allowedMentions: await require('../../utils/actionPing').actionMentions(interaction, target)
         });
         sentInChannel = true;
         await interaction.deleteReply().catch(() => null);
@@ -166,7 +166,7 @@ module.exports = {
     }
     if (!sentInChannel) {
       await interaction.editReply({
-        ...(mention ? { content: mention, allowedMentions: { users: [target.id] } } : {}),
+        ...(mention ? { content: mention, allowedMentions: await require('../../utils/actionPing').actionMentions(interaction, target) } : {}),
         embeds: [embed],
         files: files
       });
@@ -176,6 +176,7 @@ module.exports = {
     if (!guildId && interaction.context !== 2 && target && target.id !== userId) {
       try {
         await target.send({
+          ...await require('../../utils/actionPing').actionDmFlags(interaction, target),
           content: `🔔 **<@${userId}>** vous a fait une action en MP !`,
           embeds: [embed],
           files: targetFiles

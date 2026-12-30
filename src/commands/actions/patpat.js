@@ -102,7 +102,7 @@ module.exports = {
         await interaction.channel.send({
           content: mention,
           embeds: [embed],
-          allowedMentions: { users: [target.id] }
+          allowedMentions: await require('../../utils/actionPing').actionMentions(interaction, target)
         });
         sentInChannel = true;
         await interaction.deleteReply().catch(() => null);
@@ -115,14 +115,14 @@ module.exports = {
         await interaction.editReply({
           content: mention,
           embeds: [embed],
-          allowedMentions: mention ? { users: [target.id] } : { parse: [] }
+          allowedMentions: mention ? await require('../../utils/actionPing').actionMentions(interaction, target) : { parse: [] }
         });
       } catch (dmErr) {
         embed.setImage(null);
         await interaction.editReply({
           content: mention,
           embeds: [embed],
-          allowedMentions: mention ? { users: [target.id] } : { parse: [] }
+          allowedMentions: mention ? await require('../../utils/actionPing').actionMentions(interaction, target) : { parse: [] }
         }).catch(e2 => console.error('[DM Reply]', e2.message));
       }
     }

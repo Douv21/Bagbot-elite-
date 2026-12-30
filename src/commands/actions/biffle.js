@@ -117,7 +117,7 @@ module.exports = {
           content: mention,
           embeds: [embed],
           files,
-          allowedMentions: { users: [target.id] }
+          allowedMentions: await require('../../utils/actionPing').actionMentions(interaction, target)
         });
         sentInChannel = true;
         await interaction.deleteReply().catch(() => null);
@@ -131,7 +131,7 @@ module.exports = {
           content: mention,
           embeds: [embed],
           files,
-          allowedMentions: mention ? { users: [target.id] } : { parse: [] }
+          allowedMentions: mention ? await require('../../utils/actionPing').actionMentions(interaction, target) : { parse: [] }
         });
       } catch (dmErr) {
         embed.setImage(null);
@@ -139,7 +139,7 @@ module.exports = {
           content: mention,
           embeds: [embed],
           files,
-          allowedMentions: mention ? { users: [target.id] } : { parse: [] }
+          allowedMentions: mention ? await require('../../utils/actionPing').actionMentions(interaction, target) : { parse: [] }
         }).catch(e2 => console.error('[DM Reply]', e2.message));
       }
     }

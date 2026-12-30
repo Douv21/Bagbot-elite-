@@ -4264,6 +4264,21 @@ app.post('/api/ai/reset', (req, res) => {
   res.json({ success: true });
 });
 
+// Rôle « pas de ping dans les actions »
+app.get('/api/config/action-no-ping', (req, res) => {
+  const guildId = getReqGuildId(req);
+  if (!guildId) return res.status(400).json({ error: 'Aucun serveur sélectionné.' });
+  res.json({ roleId: require('./utils/actionPing').getNoPingRole(guildId) });
+});
+app.post('/api/config/action-no-ping', (req, res) => {
+  const guildId = getReqGuildId(req);
+  if (!guildId) return res.status(400).json({ error: 'Aucun serveur sélectionné.' });
+  try {
+    require('./utils/actionPing').setNoPingRole(guildId, String(req.body?.roleId || '') || null);
+    res.json({ success: true });
+  } catch (error) { res.status(400).json({ error: error.message }); }
+});
+
 // --- ANNIVERSAIRES ---
 const birthdayRoute = handler => async (req, res) => {
   const guildId = getReqGuildId(req);
