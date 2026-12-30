@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus } = require('./roleMenuPublisher');
+const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
@@ -184,6 +184,7 @@ function createAssistantBridge(client) {
       guild.channels.fetch().catch(() => null),
       guild.roles.fetch().catch(() => null)
     ]);
+    const roleMenus = await listAllRoleMenus(guild).catch(() => []);
     const channels = [...guild.channels.cache.values()].map(channel => ({
       id: channel.id,
       name: channel.name || 'Sans nom',
@@ -214,7 +215,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, channels, roles
       }
     });
   });
@@ -319,6 +320,8 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'delete_role_menus') {
+        result = await deleteRoleMenus(guild, p);
       } else if (change.action === 'arrange_roles') {
         await guild.roles.fetch();
         result = await arrangeRoles(guild, p, 'Rangement demandé via Bagbot MCP (' + req.assistantClient + ')');
@@ -413,6 +416,8 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'delete_role_menus') {
+        summary = summarizeRoleMenuDeletion(guild, await validateRoleMenuDeletion(guild, p));
       } else if (action === 'arrange_roles') {
         await guild.roles.fetch();
         summary = summarizeArrange(guild, validateArrange(guild, p));

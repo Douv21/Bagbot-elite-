@@ -292,4 +292,50 @@ async function listRoleMenus(guild, channelId) {
     }));
 }
 
-module.exports = { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus };
+/** Menus de rôles des salons concernés : ceux enregistrés par le bot et ceux dont le nom parle de rôles. */
+async function listAllRoleMenus(guild) {
+  const { getAutoroleEmbeds } = require('../database/db');
+  const known = new Set(getAutoroleEmbeds(guild.id).map(e => e.channel_id));
+  const plain = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const channels = [...guild.channels.cache.values()].filter(c => c.type === ChannelType.GuildText && (known.has(c.id) || /\broles?\b/.test(plain(c.name)))).slice(0, 20);
+  const found = await Promise.all(channels.map(c => listRoleMenus(guild, c.id).catch(() => []).then(menus => menus.map(m => ({ channelId: c.id, channelName: c.name, ...m })))));
+  return found.flat();
+}
+
+/** Seuls les messages de rôles publiés par le bot lui-même peuvent être supprimés. */
+async function validateRoleMenuDeletion(guild, p) {
+  const ids = [...new Set(list(p.messageIds, 'Messages à supprimer', 10).map(String))];
+  const channel = SNOWFLAKE.test(String(p.channelId || '')) ? guild.channels.cache.get(String(p.channelId)) : null;
+  if (!channel || channel.type !== ChannelType.GuildText) throw new Error('Salon texte introuvable.');
+  const { getAutoroleEmbeds } = require('../database/db');
+  const known = new Map(getAutoroleEmbeds(guild.id).map(e => [e.message_id, e]));
+  const targets = [];
+  for (const id of ids) {
+    if (!SNOWFLAKE.test(id)) throw new Error('Identifiant de message invalide.');
+    const message = await channel.messages.fetch(id).catch(() => null);
+    if (!message || message.author.id !== guild.members.me.id) throw new Error('Message introuvable dans ce salon, ou non publié par le bot : ' + id);
+    const isMenu = known.has(id) || message.components.some(row => (row.components || []).some(c => String(c.customId || '').startsWith('autorole_')));
+    if (!isMenu) throw new Error('Ce message n\'est pas un menu de rôles : ' + id);
+    targets.push({ message, title: message.embeds[0]?.title || known.get(id)?.title || 'Sans titre' });
+  }
+  return { channel, targets };
+}
+
+function summarizeRoleMenuDeletion(guild, u) {
+  return [`Serveur : ${guild.name}`, `• Supprimer définitivement ${u.targets.length} message(s) de rôles dans #${u.channel.name} :`,
+    ...u.targets.map(t => `   – « ${t.title.slice(0, 80)} »`), '• Les membres gardent leurs rôles, le salon et ses autres messages restent'].join('\n').slice(0, 1300);
+}
+
+async function deleteRoleMenus(guild, payload) {
+  const u = await validateRoleMenuDeletion(guild, payload);
+  const { deleteAutoroleEmbed } = require('../database/db');
+  const done = [];
+  for (const { message } of u.targets) {
+    try { await message.delete(); } catch (error) { throw new Error(`${done.length} message(s) supprimé(s) sur ${u.targets.length}, puis échec : ${error.message}`); }
+    deleteAutoroleEmbed(guild.id, message.id);
+    done.push(message.id);
+  }
+  return { id: u.channel.id, name: u.channel.name, messageIds: done };
+}
+
+module.exports = { listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus, validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus };
