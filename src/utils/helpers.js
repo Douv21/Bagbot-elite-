@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { db, getLeveling, updateLeveling, getLevelingConfig } = require('../database/db');
 
 // Remplacer les variables pour les messages de bienvenue/départ
@@ -23,6 +23,15 @@ function formatWelcomeLeaveMessage(text, member, extra = {}) {
   }
 
   return result;
+}
+
+/** Vrai si un rôle qui lit ce salon de logs est exclu du salon d'origine (ex. Girly) : son contenu ne doit pas y être recopié. */
+function isHiddenFromLogReaders(guild, logChannel, sourceId) {
+  const found = guild.channels.cache.get(sourceId);
+  const source = found?.isThread?.() ? found.parent : found;
+  if (!source?.permissionOverwrites || !logChannel?.permissionOverwrites) return false;
+  return [...logChannel.permissionOverwrites.cache.values()].some(o => o.id !== guild.id && guild.roles.cache.has(o.id)
+    && o.allow.has(PermissionFlagsBits.ViewChannel) && source.permissionOverwrites.cache.get(o.id)?.deny.has(PermissionFlagsBits.ViewChannel));
 }
 
 // Envoyer un log dans le salon de logs configuré
@@ -87,6 +96,7 @@ function sendLog(guild, eventType, embed, options = {}) {
   if (!channelId) return;
 
   const channel = guild.channels.cache.get(channelId);
+  if (category === 'messages' && options.channelId && isHiddenFromLogReaders(guild, channel, options.channelId)) return;
   if (channel) {
     const payload = { embeds: [embed] };
     if (options.files) {

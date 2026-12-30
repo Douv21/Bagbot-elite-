@@ -16,12 +16,16 @@ const LABELS = {
 // Données de membres, historiques et sauvegardes : citer un rôle n'y veut pas dire qu'il sert encore
 const IGNORED = /^(role_backups|server_structure_backups|known_|economy|leveling$|leveling_avant|saved_user|quarantined_users|confession_messages|pending_|sondage_responses|warnings|user_|inventory|voice_xp|member_|invite_tracking|star_history|star_weekly|action_phrase|counting_stats|birthday_roles|birthdays|age_ver|active_tickets|bump_reminders|.*_backup|.*_temp)/;
 
+const opensChannel = (guild, roleId) => [...guild.channels.cache.values()].some(c => c.permissionOverwrites?.cache.get(roleId)?.allow.has(PermissionFlagsBits.ViewChannel));
+
 /** Rôles cités dans les réglages du bot pour ce serveur. */
 function configuredRoles(guild) {
   const found = new Map();
   for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) {
     if (IGNORED.test(name) || !db.prepare(`PRAGMA table_info("${name}")`).all().some(c => c.name === 'guild_id')) continue;
     for (const row of db.prepare(`SELECT * FROM "${name}" WHERE guild_id = ?`).all(guild.id)) {
+      // Un rôle d'accès qui n'ouvre plus aucun salon ne sert plus, même si sa règle existe encore
+      if (name === 'gated_access' && !opensChannel(guild, row.access_role_id)) continue;
       for (const [column, value] of Object.entries(row)) {
         if (column === 'guild_id') continue;
         for (const id of String(value ?? '').match(/\d{17,20}/g) || []) {
@@ -90,7 +94,7 @@ async function deleteRoles(guild, p, reason) {
   const backupId = Number(db.prepare('INSERT INTO role_backups (guild_id, created_at, roles_json) VALUES (?, ?, ?)').run(guild.id, Date.now(), JSON.stringify(saved)).lastInsertRowid);
   let done = 0;
   for (const { role } of list) {
-    try { await role.delete(reason); done++; } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
+    try { await role.delete(reason); done++; db.prepare('DELETE FROM gated_access WHERE guild_id = ? AND access_role_id = ?').run(guild.id, role.id); } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
   }
   return { id: String(backupId), name: `${done} rôle(s) supprimé(s), sauvegarde n° ${backupId}` };
 }
