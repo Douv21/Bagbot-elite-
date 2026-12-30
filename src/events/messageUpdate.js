@@ -4,19 +4,27 @@ const { sendLog } = require('../utils/helpers');
 module.exports = {
   name: 'messageUpdate',
   async execute(oldMessage, newMessage, client) {
-    if (!oldMessage.guild) return;
-    if (oldMessage.content === newMessage.content) return;
+    const guild = newMessage.guild || oldMessage.guild;
+    if (!guild) return;
 
-    const authorTag = oldMessage.author ? oldMessage.author.tag : 'Inconnu';
-    const authorMention = oldMessage.author ? `<@${oldMessage.author.id}>` : 'Inconnu';
-    const isBot = oldMessage.author ? oldMessage.author.bot : false;
+    // Message ancien (pas en cache) : l'auteur et le texte d'avant sont inconnus, rien d'utile à journaliser
+    if (oldMessage.partial || oldMessage.content == null) return;
+
+    const author = newMessage.author || oldMessage.author;
+    // Messages des bots (actions, GIF, classements mis à jour…) et webhooks : jamais journalisés
+    if (!author || author.bot || newMessage.webhookId || newMessage.interaction || newMessage.interactionMetadata) return;
+
+    const before = String(oldMessage.content || '').trim();
+    const after = String(newMessage.content || '').trim();
+    // Seuls les embeds ou pièces jointes ont changé (aperçu de lien, GIF…) : pas une vraie modification
+    if (before === after) return;
 
     const logEmbed = new EmbedBuilder()
       .setTitle('✏️ Message Modifié')
-      .setDescription(`**Auteur :** ${authorMention} (${authorTag})\n**Salon :** <#${oldMessage.channel.id}>\n\n**Avant :**\n${oldMessage.content || '*Vide*'}\n\n**Après :**\n${newMessage.content || '*Vide*'}`)
+      .setDescription(`**Auteur :** <@${author.id}> (${author.tag})\n**Salon :** <#${newMessage.channel.id}>\n**Lien :** [voir le message](${newMessage.url})\n\n**Avant :**\n${(before || '*Vide*').slice(0, 1800)}\n\n**Après :**\n${(after || '*Vide*').slice(0, 1800)}`)
       .setColor('#FFFF00')
       .setTimestamp();
 
-    sendLog(oldMessage.guild, 'messageUpdate', logEmbed, { isBot });
+    sendLog(guild, 'messageUpdate', logEmbed, { isBot: false });
   }
 };
