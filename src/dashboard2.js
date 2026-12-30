@@ -4264,6 +4264,30 @@ app.post('/api/ai/reset', (req, res) => {
   res.json({ success: true });
 });
 
+// --- ANNIVERSAIRES ---
+const birthdayRoute = handler => async (req, res) => {
+  const guildId = getReqGuildId(req);
+  if (!guildId) return res.status(400).json({ error: 'Aucun serveur sélectionné.' });
+  try { res.json(await handler(guildId, req.body || {}, require('./utils/birthdays'))); } catch (error) { res.status(400).json({ error: error.message }); }
+};
+
+app.get('/api/birthdays', birthdayRoute((guildId, _, B) => ({ config: B.getConfig(guildId), birthdays: B.upcoming(B.getBirthdays(guildId)) })));
+app.post('/api/birthdays/config', birthdayRoute((guildId, body, B) => { B.saveConfig(guildId, body); return { success: true }; }));
+app.post('/api/birthdays/set', birthdayRoute((guildId, body, B) => {
+  if (!/^\d{17,20}$/.test(body.userId || '')) throw new Error('Choisissez un membre.');
+  B.setBirthday(guildId, body.userId, body.day, body.month, body.year, 'staff');
+  return { success: true };
+}));
+app.post('/api/birthdays/remove', birthdayRoute((guildId, body, B) => ({ success: B.removeBirthday(guildId, String(body.userId || '')) })));
+app.post('/api/birthdays/import', birthdayRoute(async (guildId, body) => {
+  const response = await fetch(`http://127.0.0.1:${process.env.BOT_API_PORT || 49605}/bot/birthdays/import`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guildId, text: String(body.text || '').slice(0, 50000) })
+  }).catch(() => { throw new Error('Le bot ne répond pas.'); });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Import impossible.');
+  return result;
+}));
+
 // Configuration des rappels de Bump
 app.get('/api/config/bump', (req, res) => {
   try {

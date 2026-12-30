@@ -120,4 +120,4 @@ async function setupGatedAccess(guild, payload, reason) {
   }
 }
 
-module.exports = { computeChanges, syncMember, syncGuild, validateGatedAccess, summarizeGatedAccess, setupGatedAccess };
+module.exports = { loadMembers, computeChanges, syncMember, syncGuild, validateGatedAccess, summarizeGatedAccess, setupGatedAccess };

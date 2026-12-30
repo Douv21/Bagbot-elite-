@@ -88,6 +88,7 @@
               <button type="button" class="tab-btn" data-tab="tab-embed-sender" data-desc="Créer, modifier et programmer un embed" data-keywords="embed annonce message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Envoyer un message</span></button>
               <button type="button" class="tab-btn" data-tab="tab-announcements" data-desc="Présenter les fonctions et les commandes" data-keywords="guide"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>Annonces du bot</span></button>
               <button type="button" class="tab-btn" data-tab="tab-boost" data-desc="Remercier les membres qui boostent" data-keywords="nitro"><i class="fa-solid fa-gem" aria-hidden="true"></i><span>Merci aux boosts</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-birthdays" data-desc="Fêter les membres, reprendre la liste DraftBot" data-keywords="anniversaire birthday draftbot date"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i><span>Anniversaires</span></button>
               <button type="button" class="tab-btn" data-tab="tab-bump" data-desc="Prévenir quand le serveur peut être bumpé" data-keywords="disboard"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Rappels de bump</span></button>
               <button type="button" class="tab-btn" data-tab="tab-sondage" data-desc="Sondages et évaluations" data-keywords="sondage questionnaire google"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Formulaires</span></button>
             </div></div>
@@ -195,6 +196,7 @@
                 <li><button type="button" data-open-tab="tab-embed-sender"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span><b>Envoyer un message</b><small>Créer, modifier et programmer un embed</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span><b>Annonces du bot</b><small>Présenter les fonctions et les commandes</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-boost"><i class="fa-solid fa-gem" aria-hidden="true"></i><span><b>Merci aux boosts</b><small>Remercier les membres qui boostent</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-birthdays"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i><span><b>Anniversaires</b><small>Fêter les membres, reprendre la liste DraftBot</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-bump"><i class="fa-solid fa-bell" aria-hidden="true"></i><span><b>Rappels de bump</b><small>Prévenir quand le serveur peut être bumpé</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-sondage"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span><b>Formulaires</b><small>Sondages et évaluations</small></span></button></li>
               </ul>
@@ -3636,6 +3638,86 @@
             </div>
           </div>
 
+          <!-- Tab: Anniversaires -->
+          <div id="tab-birthdays" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-cake-candles"></i> Anniversaires</h2>
+            <form id="form-birthdays" class="glass-form">
+              <div class="card glass">
+                <h3>Annonce du jour</h3>
+                <p class="description-text">Sans salon choisi, rien n'est annoncé. L'heure est celle de Paris.</p>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="birthday-channel">Salon des annonces :</label>
+                    <select id="birthday-channel"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="birthday-hour">Heure :</label>
+                    <select id="birthday-hour"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="birthday-role">Rôle donné pour la journée :</label>
+                    <select id="birthday-role"></select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="birthday-title">Titre :</label>
+                    <input type="text" id="birthday-title" maxlength="200">
+                  </div>
+                  <div class="form-group">
+                    <label for="birthday-color">Couleur :</label>
+                    <input type="color" id="birthday-color" value="#FF69B4">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="birthday-message">Message :</label>
+                  <textarea id="birthday-message" rows="4" maxlength="1500"></textarea>
+                  <p class="description-text">Variables : {user} mention, {username} pseudo, {server} serveur, {age} âge (vide si l'année est inconnue).</p>
+                </div>
+                <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" id="birthday-ping" style="width: 20px; height: 20px;">
+                  <label for="birthday-ping" style="margin: 0;">Notifier le membre fêté</label>
+                </div>
+                <button type="submit" class="btn btn-save" style="margin-top: 20px;"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button>
+              </div>
+            </form>
+
+            <div class="card glass">
+              <h3>Reprendre les dates de DraftBot</h3>
+              <p class="description-text">Le plus simple : sur Discord, tapez <b>/anniversaire importer</b> avec ce bot, puis <b>/anniversaire liste</b> avec DraftBot et faites défiler toutes les pages. Sinon, collez la liste ici, une date et un pseudo par ligne.</p>
+              <div class="form-group">
+                <label for="birthday-import-text">Liste à importer :</label>
+                <textarea id="birthday-import-text" rows="5" placeholder="12 mars - Pseudo"></textarea>
+              </div>
+              <button type="button" id="birthday-import" class="btn btn-save"><i class="fa-solid fa-file-import"></i> Importer</button>
+              <p id="birthday-import-result" class="description-text" role="status" style="white-space: pre-line; margin-top: 12px;"></p>
+            </div>
+
+            <div class="card glass">
+              <h3>Dates enregistrées (<span id="birthday-count">0</span>)</h3>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="birthday-add-member">Membre :</label>
+                  <select id="birthday-add-member"></select>
+                </div>
+                <div class="form-group">
+                  <label for="birthday-add-day">Jour :</label>
+                  <select id="birthday-add-day"></select>
+                </div>
+                <div class="form-group">
+                  <label for="birthday-add-month">Mois :</label>
+                  <select id="birthday-add-month"></select>
+                </div>
+                <div class="form-group">
+                  <label for="birthday-add-year">Année (facultatif) :</label>
+                  <input type="number" id="birthday-add-year" min="1920" max="2100">
+                </div>
+              </div>
+              <button type="button" id="birthday-add" class="btn btn-save"><i class="fa-solid fa-plus"></i> Ajouter ou modifier</button>
+              <div id="birthday-list" style="margin-top: 16px;"></div>
+            </div>
+          </div>
+
           <!-- Tab: Rappel de Bumps -->
           <div id="tab-bump" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-bell"></i> Rappel de Bumps Multi-Bot</h2>
@@ -4332,10 +4414,11 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.2.0"></script>
+  <script src="script.js?v=10.3.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
+  <script src="birthdays.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

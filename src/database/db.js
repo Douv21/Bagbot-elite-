@@ -2311,7 +2311,7 @@ const ALL_MODULE_KEYS = [
   'automod', 'forums', 'tribunal', 'confessions', 'counting',
   'game_word', 'action_verite', 'bump', 'gifs', 'casino',
   'leveling', 'quests', 'karma', 'shop', 'tickets',
-  'star', 'assistant_ai'
+  'star', 'assistant_ai', 'birthdays'
 ];
 
 const getGuildModules = (guildId) => {

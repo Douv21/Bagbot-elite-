@@ -1622,7 +1622,7 @@ client.on('interactionCreate', async interaction => {
       (command.category === 'actions' || 
        command.category === 'game' ||
        (command.category === 'economy' && !['dropargent', 'drop-argent', 'dropkarma', 'drop-karma', 'dropxp', 'drop-xp'].includes(interaction.commandName)) ||
-       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles'].includes(interaction.commandName)) &&
+       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles', 'anniversaire'].includes(interaction.commandName)) &&
       !['dashboard'].includes(interaction.commandName);
       
     if (!isAllowedForEveryone) {
@@ -1706,7 +1706,8 @@ client.on('interactionCreate', async interaction => {
       'action-verite': 'action_verite',
       'mot-cache': 'game_word',
       'tribunal': 'tribunal',
-      'star': 'star'
+      'star': 'star',
+      'anniversaire': 'birthdays'
     };
 
     let targetModule = commandModuleMap[cmdName];
@@ -1860,6 +1861,9 @@ client.once('ready', async () => {
     const { checkKarmaWeeklyResets } = require('./utils/karmaResetManager');
     setInterval(() => checkKarmaWeeklyResets(client), 60000);
     checkKarmaWeeklyResets(client);
+
+    // Anniversaires : annonces du jour, rôle temporaire et reprise de la liste DraftBot
+    require('./utils/birthdays').startBirthdays(client);
 
     // Vérification des drops d'événements par minuteur (toutes les 30s)
     setInterval(() => checkTimerEventDrops(client), 30000);
@@ -3560,6 +3564,17 @@ apiApp.post('/bot/autoroles-on-role/sync', async (req, res) => {
     res.json({ success: true, syncCount, errorCount });
   } catch (error) {
     console.error('Erreur autoroles-on-role sync bridge:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+apiApp.post('/bot/birthdays/import', async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(String(req.body?.guildId || ''));
+    if (!guild) return res.status(404).json({ error: 'Serveur introuvable.' });
+    res.json(await require('./utils/birthdays').importList(guild, String(req.body.text || '').slice(0, 50000)));
+  } catch (error) {
+    console.error('Erreur import anniversaires:', error);
     res.status(500).json({ error: error.message });
   }
 });

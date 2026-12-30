@@ -3350,6 +3350,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- TOAST ---
+  window.showToast = showToast; // utilisé aussi par les onglets écrits dans leur propre fichier
   function showToast(message, isError = false) {
     let tEl = document.getElementById('toast');
     if (!tEl) {
@@ -9913,6 +9914,7 @@ const allGuildModulesConfig = [
       { key: 'counting', name: 'Salons de Comptage', icon: 'fa-calculator', desc: 'Jeu de comptage collaboratif.' },
       { key: 'game_word', name: 'Jeu Mot Caché', icon: 'fa-gamepad', desc: 'Devinette de mots avec indices et pièces à gagner.' },
       { key: 'action_verite', name: 'Action ou Vérité', icon: 'fa-dice', desc: 'Questions et défis personnalisés.' },
+      { key: 'birthdays', name: 'Anniversaires', icon: 'fa-cake-candles', desc: 'Annonce et rôle du jour pour les anniversaires des membres.' },
       { key: 'bump', name: 'Rappels de Bump', icon: 'fa-bell', desc: 'Notifications de rappel pour bump le serveur.' },
       { key: 'gifs', name: 'GIFs & Actions RP', icon: 'fa-file-video', desc: 'Commandes d\'interactions et d\'actions animées RP.' },
       { key: 'casino', name: 'Casino & Combats de Coqs', icon: 'fa-dice-five', desc: 'Blackjack, Slots, 421, Roulette, Poker, Coinflip et Combat de Coqs.' }
