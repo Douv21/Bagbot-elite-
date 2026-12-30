@@ -48,11 +48,29 @@ async function arrangeRoles(guild, payload, reason) {
   const before = sorted(guild).map(r => r.id);
   const oldColors = new Map(groups.flatMap(g => g.roles.filter(x => x.color !== null).map(x => [x.role.id, x.role.color || 0])));
   const created = [];
+  /**
+   * Les positions réelles de Discord ont des trous et des égalités (à égalité, l'identifiant le plus petit est au-dessus),
+   * et le bot ne peut pas renuméroter les rôles situés au-dessus du sien. On repart donc de son rôle vers le bas.
+   */
   const setOrder = async ids => {
-    const changes = ids.map((id, position) => ({ id, position }))
-      .filter(x => x.position > 0 && guild.roles.cache.get(x.id)?.position !== x.position)
-      .map(x => ({ role: x.id, position: x.position }));
+    await guild.roles.fetch();
+    const top = guild.members.me.roles.highest;
+    const wanted = ids.filter(id => id !== guild.id && guild.roles.cache.has(id));
+    const start = wanted.indexOf(top.id);
+    if (start < 0) throw new Error('rôle du bot introuvable dans la liste.');
+    let above = { id: top.id, position: top.rawPosition };
+    const changes = [];
+    for (let i = start - 1; i >= 0; i--) {
+      const id = wanted[i];
+      const highest = BigInt(id) > BigInt(above.id) ? above.position : above.position - 1;
+      const position = Math.min(highest, i + 1);
+      if (position < 1) throw new Error('pas assez de positions libres sous le rôle du bot.');
+      if (guild.roles.cache.get(id).rawPosition !== position) changes.push({ role: id, position });
+      above = { id, position };
+    }
     if (changes.length) await guild.roles.setPositions(changes);
+    await guild.roles.fetch();
+    if (sorted(guild).map(r => r.id).filter(id => id !== guild.id).join() !== wanted.join()) throw new Error('Discord n\'a pas appliqué l\'ordre demandé.');
   };
   try {
     for (const g of groups) {
