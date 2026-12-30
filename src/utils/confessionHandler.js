@@ -2,6 +2,35 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFl
 const { db, createPendingConfession, getPendingConfession, updatePendingConfessionMessageId, updatePendingConfessionStatus } = require('../database/db');
 const { sendLog } = require('./helpers');
 
+// Mémoire des messages publiés par le bot pour les confessions et réponses anonymes :
+// permet d'afficher le vrai auteur et le salon dans les logs quand l'un d'eux est supprimé.
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS confession_messages (
+    message_id TEXT PRIMARY KEY,
+    guild_id TEXT,
+    channel_id TEXT,
+    user_id TEXT,
+    user_tag TEXT,
+    kind TEXT,
+    content TEXT,
+    created_at INTEGER
+  )
+`).run();
+
+function rememberConfessionMessage(message, user, kind, content) {
+  if (!message?.id) return;
+  try {
+    db.prepare('INSERT OR REPLACE INTO confession_messages (message_id, guild_id, channel_id, user_id, user_tag, kind, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(message.id, message.guildId || message.guild?.id, message.channelId || message.channel?.id, user.id || user.user_id, user.tag || user.username || user.user_tag || '', kind, String(content || '').slice(0, 3000), Date.now());
+  } catch (e) {
+    console.error('[Confession] Mémorisation impossible :', e.message);
+  }
+}
+
+function getConfessionMessage(messageId) {
+  try { return db.prepare('SELECT * FROM confession_messages WHERE message_id = ?').get(messageId) || null; } catch { return null; }
+}
+
 /**
  * Gère la soumission d'une confession (Validation Staff ou Auto-Publication)
  */
@@ -100,6 +129,7 @@ async function handleConfessionSubmission({ guild, channel, user, text, confessi
     .setTimestamp();
 
   const confessionMessage = await targetChan.send({ embeds: [embed] });
+  rememberConfessionMessage(confessionMessage, user, 'confession', text);
 
   // Si création de fil activée
   if (confessionConfig.use_thread === 1) {
@@ -186,6 +216,7 @@ async function handleConfessionApproval(interaction, pendingId) {
     .setTimestamp();
 
   const confessionMsg = await targetChan.send({ embeds: [embed] });
+  rememberConfessionMessage(confessionMsg, { id: pending.user_id, tag: pending.user_tag }, 'confession', pending.confession_text);
 
   // Si thread
   if (pending.use_thread === 1) {
@@ -276,6 +307,8 @@ async function handleConfessionRejection(interaction, pendingId) {
 }
 
 module.exports = {
+  rememberConfessionMessage,
+  getConfessionMessage,
   handleConfessionSubmission,
   handleConfessionApproval,
   handleConfessionRejection

@@ -1447,26 +1447,40 @@ client.on('interactionCreate', async interaction => {
   if (interaction.isModalSubmit()) {
     if (interaction.customId === 'reply_confession_modal') {
       const content = interaction.fields.getTextInputValue('reply_content');
-      const channel = interaction.channel; // Le thread dans lequel l'interaction a eu lieu
-      
+
       try {
         await interaction.deferReply({ ephemeral: true });
+
+        // Le fil n'est pas toujours en mémoire (fil ancien ou archivé) : on le récupère, et on le rouvre si besoin
+        let channel = interaction.channel || await client.channels.fetch(interaction.channelId).catch(() => null);
+        if (channel?.isThread?.() && channel.archived) await channel.setArchived(false).catch(() => null);
+
+        const { sendLog } = require('./utils/helpers');
+        const logReply = (status, link = '') => sendLog(interaction.guild, 'confession', new EmbedBuilder()
+          .setTitle(status === 'ok' ? '🤫 Réponse Anonyme Logguée' : '⚠️ Réponse Anonyme non publiée')
+          .setDescription(`**Auteur :** <@${interaction.user.id}> (${interaction.user.tag})\n**ID de l'auteur :** ${interaction.user.id}\n**Salon :** <#${interaction.channelId}> (Fil/Thread)${link}\n\n**Réponse :**\n${content}`)
+          .setColor(status === 'ok' ? '#9B59B6' : '#E67E22')
+          .setTimestamp());
+
+        if (!channel) {
+          logReply('erreur');
+          return interaction.editReply({ content: '❌ Impossible de retrouver le fil de cette confession.' });
+        }
 
         const embed = new EmbedBuilder()
           .setDescription(`💬 **Réponse anonyme :**\n${content}`)
           .setColor('#9B59B6')
           .setTimestamp();
-        
-        await channel.send({ embeds: [embed] });
 
-        const logEmbed = new EmbedBuilder()
-          .setTitle('🤫 Réponse Anonyme Logguée')
-          .setDescription(`**Auteur :** <@${interaction.user.id}> (${interaction.user.tag})\n**ID de l'auteur :** ${interaction.user.id}\n**Salon :** <#${channel.id}> (Fil/Thread)\n\n**Réponse :**\n${content}`)
-          .setColor('#9B59B6')
-          .setTimestamp();
-        
-        const { sendLog } = require('./utils/helpers');
-        sendLog(interaction.guild, 'confession', logEmbed);
+        let posted = null;
+        try {
+          posted = await channel.send({ embeds: [embed] });
+        } catch (sendErr) {
+          logReply('erreur');
+          throw sendErr;
+        }
+        require('./utils/confessionHandler').rememberConfessionMessage(posted, interaction.user, 'reply', content);
+        logReply('ok', `\n**Message :** [voir](${posted.url})`);
 
         await interaction.editReply({ content: '✅ Votre réponse anonyme a été postée avec succès !' });
       } catch (err) {
