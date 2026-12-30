@@ -29,6 +29,44 @@ function assertOfferable(guild, role) {
   if ((BigInt(role.permissions.bitfield) & ~harmless) !== 0n) throw new Error(`Le rôle « ${role.name} » donne des permissions : il ne peut pas être proposé dans un menu.`);
 }
 
+/** Vérifie et normalise un message de menus. Les rôles à créer sont ajoutés à newRoles. */
+function validateMenuMessage(guild, m, newRoles) {
+  const required = m.required_role_id ? String(m.required_role_id) : null;
+  if (required && (!SNOWFLAKE.test(required) || !guild.roles.cache.has(required))) throw new Error('Rôle prérequis introuvable.');
+  if (m.color !== undefined && !/^#[0-9a-f]{6}$/i.test(m.color)) throw new Error('Couleur invalide (format #RRGGBB).');
+  const selectors = list(m.selectors, 'Menus par message', 5).map(s => {
+    if (!TYPES.includes(s.type) || !MODES.includes(s.mode)) throw new Error('Type ou mode de menu invalide.');
+    if (s.type === 'multi_select' && s.mode.startsWith('unique')) throw new Error('Un menu à plusieurs choix ne peut pas être en mode Unique.');
+    const selectorRequired = s.required_role_id ? String(s.required_role_id) : null;
+    if (selectorRequired && !guild.roles.cache.has(selectorRequired)) throw new Error('Rôle prérequis d\'un menu introuvable.');
+    const allowClear = Boolean(s.allow_clear);
+    if (allowClear && s.mode !== 'unique') throw new Error('« Aucun » n\'est possible qu\'en mode Unique.');
+    const options = list(s.options, 'Options par menu', allowClear ? 24 : 25).map(o => {
+      const option = { label: text(o.label, 'Libellé', 100), emoji: text(o.emoji, 'Emoji', 64, true), style: 'PRIMARY' };
+      if (o.new_role) {
+        const roleName = text(o.new_role, 'Nom du nouveau rôle', 100);
+        const existing = guild.roles.cache.find(r => r.name === roleName);
+        if (existing) {
+          assertOfferable(guild, existing);
+          option.role_id = existing.id;
+        } else {
+          option.new_role = roleName;
+          if (!newRoles.includes(roleName)) newRoles.push(roleName);
+        }
+      } else {
+        if (!SNOWFLAKE.test(String(o.role_id || ''))) throw new Error(`Rôle invalide pour « ${option.label} ».`);
+        assertOfferable(guild, guild.roles.cache.get(String(o.role_id)));
+        option.role_id = String(o.role_id);
+      }
+      return option;
+    });
+    return { placeholder: text(s.placeholder, 'Texte du menu', 100), type: s.type, mode: s.mode, allow_clear: allowClear, required_role_id: selectorRequired, options };
+  });
+  const error = checkRequiredRoles({ required_role_id: required, selectors });
+  if (error) throw new Error(error);
+  return { title: text(m.title, 'Titre', 256), description: text(m.description, 'Description', 2000, true), color: m.color || '#5865F2', required_role_id: required, selectors };
+}
+
 /** Vérifie et normalise la demande. newRoles liste les rôles à créer (sans permission) ; un rôle du même nom est réutilisé. */
 function validateRoleMenuChannel(guild, p) {
   const me = guild.members.me;
@@ -41,42 +79,62 @@ function validateRoleMenuChannel(guild, p) {
   if (p.parentId && guild.channels.cache.get(p.parentId)?.type !== ChannelType.GuildCategory) throw new Error('Catégorie parente introuvable.');
 
   const newRoles = [];
-  const messages = list(p.messages, 'Messages', 5).map(m => {
-    const required = m.required_role_id ? String(m.required_role_id) : null;
-    if (required && (!SNOWFLAKE.test(required) || !guild.roles.cache.has(required))) throw new Error('Rôle prérequis introuvable.');
-    if (m.color !== undefined && !/^#[0-9a-f]{6}$/i.test(m.color)) throw new Error('Couleur invalide (format #RRGGBB).');
-    const selectors = list(m.selectors, 'Menus par message', 5).map(s => {
-      if (!TYPES.includes(s.type) || !MODES.includes(s.mode)) throw new Error('Type ou mode de menu invalide.');
-      if (s.type === 'multi_select' && s.mode.startsWith('unique')) throw new Error('Un menu à plusieurs choix ne peut pas être en mode Unique.');
-      const allowClear = Boolean(s.allow_clear);
-      if (allowClear && s.mode !== 'unique') throw new Error('« Aucun » n\'est possible qu\'en mode Unique.');
-      const options = list(s.options, 'Options par menu', allowClear ? 24 : 25).map(o => {
-        const option = { label: text(o.label, 'Libellé', 100), emoji: text(o.emoji, 'Emoji', 64, true), style: 'PRIMARY' };
-        if (o.new_role) {
-          const roleName = text(o.new_role, 'Nom du nouveau rôle', 100);
-          const existing = guild.roles.cache.find(r => r.name === roleName);
-          if (existing) {
-            assertOfferable(guild, existing);
-            option.role_id = existing.id;
-          } else {
-            option.new_role = roleName;
-            if (!newRoles.includes(roleName)) newRoles.push(roleName);
-          }
-        } else {
-          if (!SNOWFLAKE.test(String(o.role_id || ''))) throw new Error(`Rôle invalide pour « ${option.label} ».`);
-          assertOfferable(guild, guild.roles.cache.get(String(o.role_id)));
-          option.role_id = String(o.role_id);
-        }
-        return option;
-      });
-      return { placeholder: text(s.placeholder, 'Texte du menu', 100), type: s.type, mode: s.mode, allow_clear: allowClear, required_role_id: null, options };
-    });
-    const error = checkRequiredRoles({ required_role_id: required, selectors });
-    if (error) throw new Error(error);
-    return { title: text(m.title, 'Titre', 256), description: text(m.description, 'Description', 2000, true), color: m.color || '#5865F2', required_role_id: required, selectors };
-  });
+  const messages = list(p.messages, 'Messages', 5).map(m => validateMenuMessage(guild, m, newRoles));
   if (guild.roles.cache.size + newRoles.length > 250) throw new Error('Limite de 250 rôles atteinte.');
   return { name, parentId: p.parentId || null, nsfw: Boolean(p.nsfw), newRoles, messages };
+}
+
+/** Vérifie la modification d'un message de menus déjà publié par le bot. Aucun rôle n'est créé. */
+async function validateRoleMenuUpdate(guild, p) {
+  if (!guild.members.me?.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('Permission manquante pour le bot : Gérer les rôles');
+  const { getAutoroleEmbeds } = require('../database/db');
+  const record = getAutoroleEmbeds(guild.id).find(e => e.message_id === String(p.messageId));
+  if (!record || record.type === 'simple') throw new Error('Ce message n\'est pas un menu de rôles enregistré par le bot.');
+  const channel = guild.channels.cache.get(record.channel_id);
+  const message = await channel?.messages?.fetch(record.message_id).catch(() => null);
+  if (!message || message.author.id !== guild.members.me.id) throw new Error('Message introuvable, ou non publié par le bot.');
+  const newRoles = [];
+  const menu = validateMenuMessage(guild, p, newRoles);
+  if (newRoles.length) throw new Error(`Rôle(s) inexistant(s) : ${newRoles.join(', ')}. Une modification ne crée pas de rôle.`);
+  return { ...menu, record, channel };
+}
+
+function summarizeRoleMenuUpdate(guild, u) {
+  const roleName = id => guild.roles.cache.get(id)?.name || id;
+  const summary = [
+    `Serveur : ${guild.name}`,
+    `• Modifier le message « ${u.record.title} » dans #${u.channel.name} (aucun rôle créé)`,
+    `• Nouveau titre : ${u.title}${u.required_role_id ? ` (prérequis : ${roleName(u.required_role_id)})` : ' (SANS rôle prérequis)'}`,
+    ...u.selectors.map(s => `• ${s.placeholder}${s.required_role_id ? ` (prérequis : ${roleName(s.required_role_id)})` : ''} : ${s.options.map(o => o.label).join(', ')}`)
+  ].join('\n');
+  if (summary.length > 1300) throw new Error('Proposition trop longue pour être relue en message privé : réduisez-la.');
+  return summary;
+}
+
+async function sendMenuMessage(guild, channelId, m, selectors, existingMessageId = null) {
+  const response = await fetch(`http://127.0.0.1:${process.env.BOT_API_PORT || 49605}/bot/send-autorole`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ guildId: guild.id, channelId, title: m.title, description: m.description, color: m.color, type: 'select', mode: 'normal', selectors, options: [], existingMessageId })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.messageId) throw new Error('Publication du menu impossible : ' + (data.error || 'HTTP ' + response.status));
+  return data.messageId;
+}
+
+function saveMenuMessage(guild, channelId, messageId, m, selectors, record = null) {
+  const { db, addAutoroleEmbed, addAutoroleOption } = require('../database/db');
+  db.transaction(() => {
+    addAutoroleEmbed(guild.id, messageId, channelId, m.title, m.description, m.color, record?.thumbnail || 0, record?.image_url || null, 'select', 'normal', JSON.stringify(selectors), m.required_role_id);
+    db.prepare('DELETE FROM autorole_options WHERE message_id = ?').run(messageId);
+    selectors.forEach(s => s.options.forEach(o => addAutoroleOption(messageId, o.role_id, o.label, o.emoji, o.style)));
+  })();
+}
+
+async function updateRoleMenuMessage(guild, payload) {
+  const u = await validateRoleMenuUpdate(guild, payload);
+  const messageId = await sendMenuMessage(guild, u.channel.id, u, u.selectors, u.record.message_id);
+  saveMenuMessage(guild, u.channel.id, messageId, u, u.selectors, u.record);
+  return { id: u.channel.id, name: u.channel.name, messageIds: [messageId], createdRoles: [] };
 }
 
 /** Résumé lisible pour la demande d'approbation (1300 caractères maximum). */
@@ -85,7 +143,7 @@ function summarizeRoleMenuChannel(guild, p) {
     `Serveur : ${guild.name}`,
     `• Créer le salon « ${p.name} », visible uniquement par les administrateurs${p.nsfw ? ', NSFW' : ''}`,
     p.newRoles.length ? `• Créer ${p.newRoles.length} rôle(s) sans permission : ${p.newRoles.join(', ')}` : '• Aucun nouveau rôle',
-    ...p.messages.map(m => `• Publier « ${m.title} »${m.required_role_id ? ` (prérequis : ${guild.roles.cache.get(m.required_role_id)?.name})` : ''} : ${m.selectors.map(s => `${s.placeholder} (${s.options.length})`).join(', ')}`)
+    ...p.messages.map(m => `• Publier « ${m.title} »${m.required_role_id ? ` (prérequis : ${guild.roles.cache.get(m.required_role_id)?.name})` : ''} : ${m.selectors.map(s => `${s.placeholder} (${s.options.length}${s.required_role_id ? ', prérequis ' + guild.roles.cache.get(s.required_role_id)?.name : ''})`).join(', ')}`)
   ];
   const summary = lines.join('\n');
   if (summary.length > 1300) throw new Error('Proposition trop longue pour être relue en message privé : réduisez-la.');
@@ -96,7 +154,7 @@ function summarizeRoleMenuChannel(guild, p) {
 async function publishRoleMenuChannel(guild, payload, reason) {
   // Revérifié ici : les rôles ont pu changer depuis la préparation
   const p = validateRoleMenuChannel(guild, payload);
-  const { db, addAutoroleEmbed, addAutoroleOption, deleteAutoroleEmbed } = require('../database/db');
+  const { deleteAutoroleEmbed } = require('../database/db');
   const createdRoles = [];
   const messageIds = [];
   let channel = null;
@@ -115,17 +173,9 @@ async function publishRoleMenuChannel(guild, payload, reason) {
       const selectors = m.selectors.map(s => ({
         ...s, options: s.options.map(({ new_role, ...o }) => ({ ...o, role_id: o.role_id || roleIds.get(new_role) }))
       }));
-      const response = await fetch(`http://127.0.0.1:${process.env.BOT_API_PORT || 49605}/bot/send-autorole`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guildId: guild.id, channelId: channel.id, title: m.title, description: m.description, color: m.color, type: 'select', mode: 'normal', selectors, options: [] })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.messageId) throw new Error('Publication du menu impossible : ' + (data.error || 'HTTP ' + response.status));
-      messageIds.push(data.messageId);
-      db.transaction(() => {
-        addAutoroleEmbed(guild.id, data.messageId, channel.id, m.title, m.description, m.color, 0, null, 'select', 'normal', JSON.stringify(selectors), m.required_role_id);
-        selectors.forEach(s => s.options.forEach(o => addAutoroleOption(data.messageId, o.role_id, o.label, o.emoji, o.style)));
-      })();
+      const messageId = await sendMenuMessage(guild, channel.id, m, selectors);
+      messageIds.push(messageId);
+      saveMenuMessage(guild, channel.id, messageId, m, selectors);
     }
     return { id: channel.id, name: channel.name, messageIds, createdRoles: createdRoles.map(r => ({ id: r.id, name: r.name })) };
   } catch (error) {
@@ -137,4 +187,4 @@ async function publishRoleMenuChannel(guild, payload, reason) {
   }
 }
 
-module.exports = { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel };
+module.exports = { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage };

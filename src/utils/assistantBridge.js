@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel } = require('./roleMenuPublisher');
+const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage } = require('./roleMenuPublisher');
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
@@ -295,6 +295,8 @@ function createAssistantBridge(client) {
         }, { reason: 'Permissions modifiées via Bagbot MCP (' + req.assistantClient + ')' });
       } else if (change.action === 'create_role_menu_channel') {
         result = await publishRoleMenuChannel(guild, p, 'Menus de rôles demandés via Bagbot MCP (' + req.assistantClient + ')');
+      } else if (change.action === 'update_role_menu_message') {
+        result = await updateRoleMenuMessage(guild, p);
       } else {
         throw new Error('Action non reconnue.');
       }
@@ -373,6 +375,9 @@ function createAssistantBridge(client) {
       } else if (action === 'create_role_menu_channel') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeRoleMenuChannel(guild, validateRoleMenuChannel(guild, p));
+      } else if (action === 'update_role_menu_message') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeRoleMenuUpdate(guild, await validateRoleMenuUpdate(guild, p));
       } else {
         throw new Error('Action non autorisée.');
       }
