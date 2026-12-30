@@ -1865,6 +1865,7 @@ client.once('ready', async () => {
     const { syncGuild } = require('./utils/gatedAccess');
     for (const guild of client.guilds.cache.values()) {
       syncGuild(guild).catch(err => console.error('Erreur synchronisation des accès conditionnels:', err));
+      require('./utils/directAccess').syncDirectGuild(guild).catch(err => console.error('Erreur synchronisation des accès directs:', err));
     }
 
     // Vérification automatique des élections Star de la Semaine (toutes les 60s)

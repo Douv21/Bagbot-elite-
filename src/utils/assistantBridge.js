@@ -13,6 +13,7 @@ const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPan
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
 const { summarizeLeaveChannel, setupLeaveChannel } = require('./leaveChannel');
+const { summarizeDirectAccess, setupDirectAccess } = require('./directAccess');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
@@ -347,6 +348,9 @@ function createAssistantBridge(client) {
       } else if (change.action === 'setup_leave_channel') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await setupLeaveChannel(guild, p, 'Salon des départs approuvé');
+      } else if (change.action === 'setup_direct_access') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await setupDirectAccess(guild, p, 'Accès par deux rôles approuvé');
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -472,6 +476,9 @@ function createAssistantBridge(client) {
       } else if (action === 'setup_leave_channel') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeLeaveChannel(guild, p);
+      } else if (action === 'setup_direct_access') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeDirectAccess(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);

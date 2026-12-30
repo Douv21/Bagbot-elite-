@@ -15,6 +15,8 @@ module.exports = {
       markMemberLeft(member);
     } catch (_) {}
 
+    await require('../utils/directAccess').removeDirectAccess(member.guild, member.id).catch(err => console.error('Erreur accès direct (départ):', err));
+
     // --- TRACKING D'INVITATIONS ---
     try {
       await handleMemberLeaveInvite(member);
