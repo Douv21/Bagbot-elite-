@@ -11,6 +11,7 @@ const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChanne
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
+const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
@@ -199,6 +200,7 @@ function createAssistantBridge(client) {
     ]);
     const roleMenus = await listAllRoleMenus(guild).catch(() => []);
     const botTexts = await listOwnTexts(guild).catch(() => []);
+    const usage = await roleUsage(guild).catch(error => { console.error('[MCP] Usage des rôles :', error.message); return []; });
     const channels = [...guild.channels.cache.values()].map(channel => ({
       id: channel.id,
       name: channel.name || 'Sans nom',
@@ -229,7 +231,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
       }
     });
   });
@@ -334,6 +336,12 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'delete_roles') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
+      } else if (change.action === 'restore_roles') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await restoreRoles(guild, p, 'Rétablissement approuvé');
       } else if (change.action === 'update_role_menus') {
         result = await updateRoleMenus(guild, p);
       } else if (change.action === 'setup_optin_channels') {
@@ -444,6 +452,11 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'delete_roles') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeRoleDeletion(guild, p);
+      } else if (action === 'restore_roles') {
+        summary = summarizeRoleRestore(guild, p);
       } else if (action === 'update_role_menus') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleMenuUpdates(guild, p);
