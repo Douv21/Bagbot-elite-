@@ -12,6 +12,7 @@ const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require(
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
+const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
 const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
@@ -231,7 +232,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), rightsBackups: listRightsBackups(guild.id), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
       }
     });
   });
@@ -336,6 +337,12 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'limit_role_rights') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await applyRoleRights(guild, p, 'Droits des rôles : approuvé');
+      } else if (change.action === 'restore_role_rights') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await restoreRights(guild, p, 'Rétablissement des droits approuvé');
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -452,6 +459,12 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'limit_role_rights') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeRoleRights(guild, p);
+      } else if (action === 'restore_role_rights') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeRightsRestore(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);
