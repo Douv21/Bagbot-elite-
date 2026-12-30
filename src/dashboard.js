@@ -4,6 +4,7 @@ const session = require('express-session');
 const path = require('path');
 const { PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { client } = require('./index');
+const { checkRequiredRoles, applySavedMenuSettings } = require('./utils/roleRules');
 const { 
   db, 
   getAllActionGifs, 
@@ -1797,8 +1798,11 @@ app.post('/api/config/autorole-embeds/add', async (req, res) => {
     const guildId = getReqGuildId(req);
     if (!guildId) return res.status(400).json({ error: 'No guild selected' });
 
-    const { channel_id, title, description, color, thumbnail, image_url, options = [], selectors = [], type = 'buttons', mode = 'normal', existing_message_id = null } = req.body || {};
+    const { channel_id, title, description, color, thumbnail, image_url, options = [], selectors = [], type = 'buttons', mode = 'normal', existing_message_id = null, required_role_id } = req.body || {};
     if (!channel_id) return res.status(400).json({ error: 'ID du salon requis' });
+
+    const requirementError = checkRequiredRoles({ required_role_id, options, selectors: type === 'buttons' ? [] : selectors });
+    if (requirementError) return res.status(400).json({ error: requirementError });
 
     const finalSelectors = (type === 'buttons') ? [] : (selectors || []);
     const finalOptions = options || [];
@@ -1845,7 +1849,8 @@ app.post('/api/config/autorole-embeds/add', async (req, res) => {
       image_url,
       type,
       mode,
-      selectorsJson
+      selectorsJson,
+      required_role_id
     );
     
     db.prepare('DELETE FROM autorole_options WHERE message_id = ?').run(messageId);
@@ -2021,6 +2026,7 @@ app.get('/api/config/autorole-embeds/fetch-message', async (req, res) => {
     if (botRes && botRes.ok) {
       const msgData = await botRes.json();
       if (msgData && !msgData.error) {
+        applySavedMenuSettings(guildId, cleanMsgId, msgData);
         return res.json(msgData);
       }
     }
@@ -2046,6 +2052,7 @@ app.get('/api/config/autorole-embeds/fetch-message', async (req, res) => {
         image_url: foundDb.image_url || '',
         type: foundDb.type || 'buttons',
         mode: foundDb.mode || 'normal',
+        required_role_id: foundDb.required_role_id || '',
         options: options,
         selectors: parsedSelectors
       });

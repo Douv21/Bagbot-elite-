@@ -74,4 +74,33 @@ async function removeDependentRoles(oldMember, newMember) {
   return ids;
 }
 
-module.exports = { CLEAR_VALUE, isAgeRole, findMissingRequirement, missingRequirementMessage, removeDependentRoles };
+// Vérifie les rôles prérequis d'un message de rôles ; renvoie un message d'erreur ou null
+function checkRequiredRoles({ required_role_id, options, selectors }) {
+  const rolesOf = opts => (opts || []).flatMap(o => String(o.role_id || '').match(/\d{17,20}/g) || []);
+  const all = [...rolesOf(options), ...(selectors || []).flatMap(s => rolesOf(s.options))];
+  const groups = [[required_role_id, all], ...(selectors || []).map(s => [s.required_role_id, rolesOf(s.options)])];
+  for (const [required, roles] of groups) {
+    if (!required) continue;
+    if (!/^\d{17,20}$/.test(String(required))) return 'Rôle prérequis invalide.';
+    if (roles.includes(String(required))) return 'Un rôle proposé dans un menu ne peut pas être aussi son prérequis.';
+  }
+  return null;
+}
+
+/** Complète un message relu sur Discord : lui ne connaît ni les modes ni les prérequis, la base fait foi. */
+function applySavedMenuSettings(guildId, messageId, msgData) {
+  const { getAutoroleEmbeds, getAutoroleOptions } = require('../database/db');
+  const saved = (getAutoroleEmbeds(guildId) || []).find(e => String(e.message_id).trim() === messageId);
+  if (!saved || saved.type === 'simple') return msgData;
+  let selectors = [];
+  try { selectors = JSON.parse(saved.selectors_json || '[]') || []; } catch (_) {}
+  const options = getAutoroleOptions(saved.message_id) || [];
+  msgData.type = saved.type || msgData.type;
+  msgData.mode = saved.mode || msgData.mode;
+  msgData.required_role_id = saved.required_role_id || '';
+  if (selectors.length > 0) msgData.selectors = selectors;
+  if (options.length > 0) msgData.options = options;
+  return msgData;
+}
+
+module.exports = { CLEAR_VALUE, isAgeRole, findMissingRequirement, missingRequirementMessage, removeDependentRoles, checkRequiredRoles, applySavedMenuSettings };

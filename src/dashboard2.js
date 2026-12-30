@@ -69,6 +69,7 @@ const {
   getEventDropConfig,
   updateEventDropConfig
 } = require('./database/db');
+const { checkRequiredRoles, applySavedMenuSettings } = require('./utils/roleRules');
 const { requireDashboardAccess, consumeLoginLink, filterManageableGuilds, maskAiKey, isBotOwner } = require('./utils/dashboardAuth');
 const { resetEventDrops } = require('./utils/eventLeaderboardManager');
 
@@ -1937,19 +1938,6 @@ app.post('/api/config/automod', (req, res) => {
 // --- SYSTEM D'AUTO-ROLES ---
 
 // Envoyer et enregistrer un embed d'auto-rôle
-// Vérifie les rôles prérequis d'un message de rôles ; renvoie un message d'erreur ou null
-function checkRequiredRoles({ required_role_id, options, selectors }) {
-  const rolesOf = opts => (opts || []).flatMap(o => String(o.role_id || '').match(/\d{17,20}/g) || []);
-  const all = [...rolesOf(options), ...(selectors || []).flatMap(s => rolesOf(s.options))];
-  const groups = [[required_role_id, all], ...(selectors || []).map(s => [s.required_role_id, rolesOf(s.options)])];
-  for (const [required, roles] of groups) {
-    if (!required) continue;
-    if (!/^\d{17,20}$/.test(String(required))) return 'Rôle prérequis invalide.';
-    if (roles.includes(String(required))) return 'Un rôle proposé dans un menu ne peut pas être aussi son prérequis.';
-  }
-  return null;
-}
-
 app.post('/api/config/autorole-embeds/add', async (req, res) => {
   try {
     const guildId = getReqGuildId(req);
@@ -2228,18 +2216,7 @@ app.get('/api/config/autorole-embeds/fetch-message', async (req, res) => {
     if (botRes && botRes.ok) {
       const msgData = await botRes.json();
       if (msgData && !msgData.error) {
-        // Discord ne connaît ni les modes ni les prérequis : la base fait foi pour ces réglages
-        const saved = (getAutoroleEmbeds(guildId) || []).find(e => String(e.message_id).trim() === cleanMsgId);
-        if (saved && saved.type !== 'simple') {
-          let savedSelectors = [];
-          try { savedSelectors = JSON.parse(saved.selectors_json || '[]') || []; } catch (e) {}
-          const savedOptions = getAutoroleOptions(saved.message_id) || [];
-          msgData.type = saved.type || msgData.type;
-          msgData.mode = saved.mode || msgData.mode;
-          msgData.required_role_id = saved.required_role_id || '';
-          if (savedSelectors.length > 0) msgData.selectors = savedSelectors;
-          if (savedOptions.length > 0) msgData.options = savedOptions;
-        }
+        applySavedMenuSettings(guildId, cleanMsgId, msgData);
         return res.json(msgData);
       }
     }

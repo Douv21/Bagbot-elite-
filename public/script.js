@@ -3649,6 +3649,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Affiche un rôle prérequis ; un rôle supprimé reste visible pour ne pas être effacé en silence
+  function setRequiredRoleSelect(select, roleId) {
+    if (!select) return;
+    select.querySelectorAll('option[data-missing-role]').forEach(o => o.remove());
+    if (roleId && !Array.from(select.options).some(o => o.value === String(roleId))) {
+      const option = new Option(`Rôle supprimé (${roleId})`, roleId);
+      option.dataset.missingRole = '1';
+      select.add(option);
+    }
+    select.value = roleId || '';
+    if (select.syncCustomSelect) select.syncCustomSelect();
+  }
+
   function openSelectorModal(index = -1) {
     const modal = document.getElementById('modal-selector-editor');
     if (!modal) return;
@@ -3659,6 +3672,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const typeEl = document.getElementById('modal-selector-type');
     const modeEl = document.getElementById('modal-selector-mode');
     const optionsContainer = document.getElementById('modal-selector-options-list');
+    const allowClearEl = document.getElementById('modal-selector-allow-clear');
+    const requiredEl = document.getElementById('modal-selector-required-role');
+    setRequiredRoleSelect(requiredEl, index >= 0 ? autoroleSelectorsList[index]?.required_role_id : '');
+    if (allowClearEl) allowClearEl.checked = Boolean(index >= 0 && autoroleSelectorsList[index]?.allow_clear);
 
     optionsContainer.innerHTML = '';
 
@@ -4052,6 +4069,8 @@ document.addEventListener('DOMContentLoaded', () => {
       placeholder: placeholder || 'Sélecteur',
       type,
       mode,
+      required_role_id: document.getElementById('modal-selector-required-role')?.value || null,
+      allow_clear: mode === 'unique' && type !== 'buttons' && Boolean(document.getElementById('modal-selector-allow-clear')?.checked),
       options: collectedOptions
     };
 
@@ -4451,6 +4470,7 @@ document.addEventListener('DOMContentLoaded', () => {
         type,
         mode,
         existing_message_id,
+        required_role_id: document.getElementById('autorole-embed-required-role')?.value || '',
         selectors: finalSelectors,
         options: finalOptions
       })
@@ -4463,6 +4483,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('autorole-embed-desc').value = '';
         document.getElementById('autorole-embed-image').value = '';
         document.getElementById('autorole-embed-existing-msg').value = '';
+        setRequiredRoleSelect(document.getElementById('autorole-embed-required-role'), '');
         autoroleButtonsList = [];
         autoroleSelectorsList = [];
         renderSelectorsListUI();
@@ -4551,6 +4572,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeEl.syncCustomSelect) typeEl.syncCustomSelect();
       typeEl.dispatchEvent(new Event('change'));
     }
+
+    setRequiredRoleSelect(document.getElementById('autorole-embed-required-role'), item.required_role_id);
 
     const modeEl = document.getElementById('autorole-embed-mode');
     if (modeEl) {

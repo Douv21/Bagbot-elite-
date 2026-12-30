@@ -532,6 +532,12 @@
                         <option value="select">Sélecteur (Menu déroulant)</option>
                       </select>
                     </div>
+                    <div style="flex: 1; min-width: 200px;">
+                      <label for="autorole-embed-required-role" style="font-size: 0.8rem; font-weight: 600; color: #b9bbbe; margin-bottom: 4px; display: block;"><i class="fa-solid fa-lock"></i> Rôle prérequis pour tout le message (optionnel) :</label>
+                      <select id="autorole-embed-required-role" class="role-select">
+                        <option value="">Sélectionner un rôle</option>
+                      </select>
+                    </div>
                     <div style="flex: 1; min-width: 180px; display: none;">
                       <label for="autorole-embed-mode" style="font-size: 0.8rem; font-weight: 600; color: #b9bbbe; margin-bottom: 4px; display: block;"><i class="fa-solid fa-sliders"></i> Mode de rôle :</label>
                       <select id="autorole-embed-mode">
@@ -673,6 +679,23 @@
                               <option value="unique_verify">🔒 Unique et Définitif (1 seul rôle max + ne peut plus être retiré)</option>
                             </select>
                           </div>
+
+                          <!-- Field 2b-bis: RÔLE PRÉREQUIS DU SÉLECTEUR -->
+                          <div style="margin-bottom: 16px;">
+                            <label for="modal-selector-required-role" style="font-weight: 700; font-size: 0.78rem; text-transform: uppercase; color: #b5bac1; display: block; margin-bottom: 6px;">
+                              🔒 RÔLE PRÉREQUIS (OPTIONNEL)
+                            </label>
+                            <select id="modal-selector-required-role" class="role-select" style="width: 100%; background: #2b2d31; border: 1px solid #383a40; border-radius: 6px; color: #ffffff; font-size: 0.92rem; padding: 10px 14px; font-family: inherit;">
+                              <option value="">Sélectionner un rôle</option>
+                            </select>
+                            <small style="color: #b5bac1; display: block; margin-top: 6px;">Seuls les membres ayant ce rôle peuvent utiliser ce menu. S'ils le perdent, les rôles du menu leur sont retirés.</small>
+                          </div>
+
+                          <!-- Field 2c: OPTION « AUCUN » (mode Unique seulement) -->
+                          <label for="modal-selector-allow-clear" style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: #dbdee1; font-size: 0.88rem; cursor: pointer;">
+                            <input type="checkbox" id="modal-selector-allow-clear" style="width: 18px; height: 18px; flex-shrink: 0;">
+                            Ajouter « ❌ Aucun » pour retirer son choix (menu déroulant en mode Unique, 24 options max)
+                          </label>
 
                           <!-- Section Header: OPTIONS DU SÉLECTEUR -->
                           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -3361,6 +3384,6 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
 
   <div id="toast" class="toast glass">Configuration enregistrée !</div>
 
-  <script src="script.js?v=8.0.0"></script>
+  <script src="script.js?v=8.1.0"></script>
 </body>
 </html>
