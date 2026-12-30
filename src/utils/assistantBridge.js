@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage } = require('./roleMenuPublisher');
+const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus } = require('./roleMenuPublisher');
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
@@ -227,6 +227,17 @@ function createAssistantBridge(client) {
     res.json({ success: true, count: commands.length, commands });
   });
 
+  router.get('/guilds/:guildId/role-menus/:channelId', async (req, res) => {
+    const guild = getGuild(req, res);
+    if (!guild) return;
+    try {
+      const menus = await listRoleMenus(guild, cleanSnowflake(req.params.channelId, 'channelId'));
+      res.json({ success: true, count: menus.length, menus });
+    } catch (error) {
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
   // Write actions are disabled until explicitly enabled in .env.
   // Every mutation requires a second, exact confirmation string from the caller.
   router.post('/changes/execute', async (req, res) => {
@@ -297,6 +308,8 @@ function createAssistantBridge(client) {
         result = await publishRoleMenuChannel(guild, p, 'Menus de rôles demandés via Bagbot MCP (' + req.assistantClient + ')');
       } else if (change.action === 'update_role_menu_message') {
         result = await updateRoleMenuMessage(guild, p);
+      } else if (change.action === 'publish_role_menus') {
+        result = await publishRoleMenus(guild, p, 'Menus de rôles demandés via Bagbot MCP (' + req.assistantClient + ')');
       } else {
         throw new Error('Action non reconnue.');
       }
@@ -378,6 +391,9 @@ function createAssistantBridge(client) {
       } else if (action === 'update_role_menu_message') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeRoleMenuUpdate(guild, await validateRoleMenuUpdate(guild, p));
+      } else if (action === 'publish_role_menus') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeRoleMenuPublication(guild, validateRoleMenuPublication(guild, p));
       } else {
         throw new Error('Action non autorisée.');
       }
