@@ -125,4 +125,4 @@ function applyTicketRoles(guild, payload) {
   return { id: String(u.option.id), name: u.option.label };
 }
 
-module.exports = { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles };
+module.exports = { HARMLESS, listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles };

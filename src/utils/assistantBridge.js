@@ -10,6 +10,7 @@ const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butto
 const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
+const { validateArrange, summarizeArrange, arrangeRoles } = require('./roleArranger');
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
@@ -318,6 +319,9 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
+      } else if (change.action === 'arrange_roles') {
+        await guild.roles.fetch();
+        result = await arrangeRoles(guild, p, 'Rangement demandé via Bagbot MCP (' + req.assistantClient + ')');
       } else {
         throw new Error('Action non reconnue.');
       }
@@ -409,6 +413,9 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
+      } else if (action === 'arrange_roles') {
+        await guild.roles.fetch();
+        summary = summarizeArrange(guild, validateArrange(guild, p));
       } else {
         throw new Error('Action non autorisée.');
       }
