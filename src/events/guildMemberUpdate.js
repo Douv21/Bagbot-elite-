@@ -84,6 +84,13 @@ module.exports = {
       }
     }
 
+    // --- ACCÈS CONDITIONNEL (RÔLE CHOISI + RÔLE VALIDÉ) ---
+    try {
+      await require('../utils/gatedAccess').syncMember(newMember);
+    } catch (err) {
+      console.error('Erreur accès conditionnel:', err);
+    }
+
     // --- RETRAIT DES RÔLES DONT LE PRÉREQUIS EST PERDU ---
     try {
       const { removeDependentRoles } = require('../utils/roleRules');

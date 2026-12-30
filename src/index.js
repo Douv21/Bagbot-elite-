@@ -1230,6 +1230,21 @@ client.on('interactionCreate', async interaction => {
     } else if (interaction.customId.startsWith('ticket_')) {
       const { handleTicketInteraction } = require('./utils/ticketHandler');
       return handleTicketInteraction(interaction, client);
+    } else if (/^myroles_(one|multi)_\d{17,20}_\d+$/.test(interaction.customId)) {
+      // Menus personnels de /roles : le message d'origine est dans l'identifiant
+      const [, kind, sourceMessageId, idx] = interaction.customId.split('_');
+      try {
+        await interaction.deferReply({ ephemeral: true });
+        const { getRolesCommandPanels } = require('./database/db');
+        if (!getRolesCommandPanels(interaction.guildId).some(p => p.message_id === sourceMessageId)) {
+          return interaction.editReply({ content: '❌ Ce menu n\'est plus disponible. Refaites la commande `/roles`.' });
+        }
+        if (kind === 'multi') await handleMultiRoleSelect(interaction, interaction.values || [], sourceMessageId, Number(idx));
+        else await handleRoleModeAssignment(interaction, interaction.values[0], sourceMessageId, Number(idx));
+      } catch (err) {
+        console.error('Erreur menu /roles:', err);
+      }
+      return;
     } else if (interaction.customId === 'autorole_select_menu' || interaction.customId === 'autorole_multi_select_menu' || interaction.customId.startsWith('autorole_select_') || interaction.customId.startsWith('autorole_multi_select_')) {
       try {
         await interaction.deferReply({ ephemeral: true });
@@ -1607,7 +1622,7 @@ client.on('interactionCreate', async interaction => {
       (command.category === 'actions' || 
        command.category === 'game' ||
        (command.category === 'economy' && !['dropargent', 'drop-argent', 'dropkarma', 'drop-karma', 'dropxp', 'drop-xp'].includes(interaction.commandName)) ||
-       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes'].includes(interaction.commandName)) &&
+       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles'].includes(interaction.commandName)) &&
       !['dashboard'].includes(interaction.commandName);
       
     if (!isAllowedForEveryone) {
@@ -1829,6 +1844,12 @@ client.once('ready', async () => {
     // Vérification des rappels de Bumps toutes les 30 secondes
     setInterval(() => checkBumpReminders(client), 30000);
     checkBumpReminders(client);
+
+    // Accès conditionnels : rattrape les changements de rôles survenus pendant l'arrêt du bot
+    const { syncGuild } = require('./utils/gatedAccess');
+    for (const guild of client.guilds.cache.values()) {
+      syncGuild(guild).catch(err => console.error('Erreur synchronisation des accès conditionnels:', err));
+    }
 
     // Vérification automatique des élections Star de la Semaine (toutes les 60s)
     const { checkStarElections } = require('./utils/starManager');

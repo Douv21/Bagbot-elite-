@@ -493,6 +493,17 @@ function initDatabase() {
     )
   `).run();
 
+  // 20b. Accès conditionnel : access_role_id = source_role_id ET required_role_id (voir utils/gatedAccess.js)
+  db.prepare(`
+    CREATE TABLE IF NOT EXISTS gated_access (
+      guild_id TEXT,
+      source_role_id TEXT,
+      required_role_id TEXT,
+      access_role_id TEXT,
+      PRIMARY KEY (guild_id, source_role_id, access_role_id)
+    )
+  `).run();
+
   // 21. Auto-rôles sur obtention de rôle
   db.prepare(`
     CREATE TABLE IF NOT EXISTS autoroles_on_role (
@@ -874,7 +885,7 @@ function initDatabase() {
     db.prepare("ALTER TABLE autorole_embeds ADD COLUMN mode TEXT DEFAULT 'normal'").run();
   } catch (e) {}
   // selectors_json est aussi ajouté plus haut, mais trop tôt sur une base neuve (table pas encore créée)
-  for (const column of ['selectors_json', 'required_role_id']) {
+  for (const column of ['selectors_json', 'required_role_id', 'roles_command']) {
     try {
       db.prepare(`ALTER TABLE autorole_embeds ADD COLUMN ${column} TEXT`).run();
     } catch (e) {}
@@ -1346,9 +1357,9 @@ const addAutoroleEmbed = (guildId, messageId, channelId, title, description, col
     ? (requiredRoleId || null)
     : (db.prepare('SELECT required_role_id FROM autorole_embeds WHERE message_id = ?').get(messageId)?.required_role_id || null);
   return db.prepare(`
-    INSERT OR REPLACE INTO autorole_embeds (guild_id, message_id, channel_id, title, description, color, thumbnail, image_url, type, mode, selectors_json, required_role_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type, mode, selectorsJson, required);
+    INSERT OR REPLACE INTO autorole_embeds (guild_id, message_id, channel_id, title, description, color, thumbnail, image_url, type, mode, selectors_json, required_role_id, roles_command)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT roles_command FROM autorole_embeds WHERE message_id = ?))
+  `).run(guildId, messageId, channelId, title, description, color, thumbnail, imageUrl, type, mode, selectorsJson, required, messageId);
 };
 
 const addAutoroleOption = (messageId, roleId, label, emoji, style) => {
@@ -1387,6 +1398,15 @@ const addAutoroleOnRole = (guildId, triggerRoleId, targetRoleId) => {
 
 const deleteAutoroleOnRole = (guildId, triggerRoleId, targetRoleId) => {
   return db.prepare('DELETE FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ? AND target_role_id = ?').run(guildId, triggerRoleId, targetRoleId);
+};
+
+// Messages de menus repris par la commande /roles
+const getRolesCommandPanels = (guildId) => {
+  return db.prepare("SELECT * FROM autorole_embeds WHERE guild_id = ? AND roles_command = '1' ORDER BY message_id").all(guildId);
+};
+
+const setRolesCommandPanel = (messageId, enabled) => {
+  return db.prepare('UPDATE autorole_embeds SET roles_command = ? WHERE message_id = ?').run(enabled ? '1' : null, messageId);
 };
 
 // Counting Channels
@@ -2334,6 +2354,8 @@ const updateAllGuildModules = (guildId, isEnabled) => {
 };
 
 module.exports = {
+  getRolesCommandPanels,
+  setRolesCommandPanel,
   getGuildModules,
   isModuleEnabled,
   updateGuildModule,

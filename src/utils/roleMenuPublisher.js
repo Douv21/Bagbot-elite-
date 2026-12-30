@@ -88,7 +88,8 @@ function validateMenuMessage(guild, m, newRoles) {
   if (requiredName && [...options, ...selectors.flatMap(s => s.options)].some(o => o.new_role === requiredName)) throw new Error('Un rôle proposé dans un menu ne peut pas être aussi son prérequis.');
   return {
     title: text(m.title, 'Titre', 256), description: text(m.description, 'Description', 2000, true), color: m.color || '#5865F2',
-    required_role_id: required, required_role_name: requiredName, type, options, selectors
+    required_role_id: required, required_role_name: requiredName, type, options, selectors,
+    roles_command: m.roles_command === undefined ? undefined : m.roles_command === true && type === 'select'
   };
 }
 
@@ -148,9 +149,10 @@ async function sendMenuMessage(guild, channelId, m, existingMessageId = null) {
 }
 
 function saveMenuMessage(guild, channelId, messageId, m, record = null) {
-  const { db, addAutoroleEmbed, addAutoroleOption } = require('../database/db');
+  const { db, addAutoroleEmbed, addAutoroleOption, setRolesCommandPanel } = require('../database/db');
   db.transaction(() => {
     addAutoroleEmbed(guild.id, messageId, channelId, m.title, m.description, m.color, record?.thumbnail || 0, record?.image_url || null, m.type, 'normal', m.selectors.length ? JSON.stringify(m.selectors) : null, m.required_role_id);
+    if (m.roles_command !== undefined) setRolesCommandPanel(messageId, m.roles_command);
     db.prepare('DELETE FROM autorole_options WHERE message_id = ?').run(messageId);
     [...m.options, ...m.selectors.flatMap(s => s.options)].forEach(o => addAutoroleOption(messageId, o.role_id, o.label, o.emoji, o.style));
   })();
@@ -169,7 +171,7 @@ function describeMessage(guild, m) {
   const content = m.type === 'buttons'
     ? m.options.map(o => `bouton « ${o.label} » → ${[...o.role_id.split(',').filter(Boolean).map(roleName), ...(o.new_role ? [o.new_role] : [])].join(' + ')}`)
     : m.selectors.map(s => `${s.placeholder} (${s.options.length}${s.required_role_id ? ', prérequis ' + roleName(s.required_role_id) : ''})`);
-  return `• Publier « ${m.title} »${required ? ` (prérequis : ${required})` : ' (SANS prérequis)'} : ${content.join(', ')}`;
+  return `• Publier « ${m.title} »${m.roles_command ? ' (repris par /roles)' : ''}${required ? ` (prérequis : ${required})` : ' (SANS prérequis)'} : ${content.join(', ')}`;
 }
 
 /** Vérifie la publication de menus dans un salon texte existant. */
