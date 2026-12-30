@@ -122,12 +122,12 @@ module.exports = {
       console.error('Erreur drop événement messageCreate:', e);
     }
 
-    // --- SUITES PRIVÉES : ACCÈS SILENCIEUX DU STAFF (ADMIN / MODÉRATEUR) SUR MENTION ---
+    // --- SUITES PRIVÉES & TICKETS : ACCÈS SILENCIEUX DU STAFF (ADMIN / MODÉRATEUR) SUR MENTION ---
     try {
-      const { grantStaffAccessOnPing } = require('../utils/suiteStaffPing');
+      const { grantStaffAccessOnPing } = require('../utils/staffPingAccess');
       await grantStaffAccessOnPing(message);
     } catch (err) {
-      console.error('Erreur accès staff sur mention dans une suite:', err);
+      console.error('Erreur accès staff sur mention (suite/ticket):', err);
     }
 
     // --- SUIVI ET PROGRESSION DES QUÊTES (MESSAGES & PHOTOS) ---
