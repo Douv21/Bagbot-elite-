@@ -31,11 +31,24 @@ async function syncMember(member, rules = getRules(member.guild.id)) {
   return add.length + remove.length > 0;
 }
 
+/** Liste complète des membres. Discord n'accepte qu'un chargement complet toutes les 30 s par serveur : le cache, tenu à jour en direct, sert ensuite. */
+async function loadMembers(guild) {
+  if (guild.members.cache.size >= guild.memberCount) return guild.members.cache;
+  try {
+    return await guild.members.fetch();
+  } catch (error) {
+    const seconds = Number(/Retry after ([\d.]+) seconds/i.exec(error.message || '')?.[1]);
+    if (!seconds || seconds > 40) throw error;
+    await new Promise(resolve => setTimeout(resolve, (seconds + 1) * 1000));
+    return guild.members.cache.size >= guild.memberCount ? guild.members.cache : guild.members.fetch();
+  }
+}
+
 /** Remet tous les membres en règle (démarrage du bot, ou création d'une règle). */
 async function syncGuild(guild) {
   const rules = getRules(guild.id);
   if (rules.length === 0) return 0;
-  const members = await guild.members.fetch();
+  const members = await loadMembers(guild);
   let changed = 0;
   for (const member of members.values()) if (await syncMember(member, rules)) changed++;
   return changed;
@@ -59,7 +72,7 @@ async function validateGatedAccess(guild, p) {
   const accessRoleName = typeof p.accessRoleName === 'string' ? p.accessRoleName.trim() : '';
   if (!accessRoleName || accessRoleName.length > 100) throw new Error('Nom du rôle d\'accès invalide.');
   if (guild.roles.cache.some(r => r.name === accessRoleName)) throw new Error(`Un rôle « ${accessRoleName} » existe déjà.`);
-  const members = await guild.members.fetch();
+  const members = await loadMembers(guild);
   const holders = [...members.values()].filter(m => sources.some(id => m.roles.cache.has(id)));
   const kept = holders.filter(m => m.roles.cache.has(required.id)).length;
   return { channel, sources, required, accessRoleName, kept, lost: holders.length - kept };
