@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
+const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel } = require('./roleMenuPublisher');
+
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
   'ViewChannel', 'SendMessages', 'ReadMessageHistory', 'Connect', 'Speak',
@@ -118,7 +120,7 @@ function createAssistantBridge(client) {
   async function sendApprovalRequest(change, guild) {
     if (!/^\d{17,20}$/.test(approverId)) throw new Error('BAGBOT_MCP_APPROVER_ID doit contenir votre identifiant Discord.');
     const approver = await client.users.fetch(approverId);
-    const summary = JSON.stringify({ serveur: guild.name, action: change.action, paramètres: change.payload }, null, 2).slice(0, 1300);
+    const summary = change.summary || JSON.stringify({ serveur: guild.name, action: change.action, paramètres: change.payload }, null, 2).slice(0, 1300);
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('bagbot_mcp:approve:' + change.id).setLabel('Approuver').setStyle(ButtonStyle.Success),
       new ButtonBuilder().setCustomId('bagbot_mcp:reject:' + change.id).setLabel('Refuser').setStyle(ButtonStyle.Danger)
@@ -291,6 +293,8 @@ function createAssistantBridge(client) {
           ...Object.fromEntries(allow.map(name => [name, true])),
           ...Object.fromEntries(deny.map(name => [name, false]))
         }, { reason: 'Permissions modifiées via Bagbot MCP (' + req.assistantClient + ')' });
+      } else if (change.action === 'create_role_menu_channel') {
+        result = await publishRoleMenuChannel(guild, p, 'Menus de rôles demandés via Bagbot MCP (' + req.assistantClient + ')');
       } else {
         throw new Error('Action non reconnue.');
       }
@@ -301,7 +305,8 @@ function createAssistantBridge(client) {
       res.json({ success: true, action: change.action, guildId: change.guildId, result: {
         id: result?.id || p.channelId || p.roleId || null,
         name: result?.name || null,
-        deleted: Boolean(result?.deleted)
+        deleted: Boolean(result?.deleted),
+        ...(result?.messageIds ? { messageIds: result.messageIds, createdRoles: result.createdRoles } : {})
       } });
     } catch (error) {
       res.status(400).json({ success: false, error: error.message || 'Échec de la modification Discord.' });
@@ -320,6 +325,7 @@ function createAssistantBridge(client) {
       const guild = client.guilds.cache.get(guildId);
       if (!guild) throw new Error('Serveur introuvable.');
       const p = { ...payload };
+      let summary = null;
       const requiredString = (key, max) => {
         if (typeof p[key] !== 'string' || !p[key].trim() || p[key].length > max) throw new Error('Champ ' + key + ' invalide.');
         p[key] = p[key].trim();
@@ -364,15 +370,18 @@ function createAssistantBridge(client) {
         if (!guild.channels.cache.has(p.channelId) || !guild.roles.cache.has(p.roleId)) throw new Error('Salon ou rôle introuvable.');
         validateSafePermissions(p.allow || []);
         validateSafePermissions(p.deny || []);
+      } else if (action === 'create_role_menu_channel') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeRoleMenuChannel(guild, validateRoleMenuChannel(guild, p));
       } else {
         throw new Error('Action non autorisée.');
       }
       const changeId = crypto.randomUUID();
       const confirmation = 'CONFIRMER ' + action + ' ' + guildId;
-      const change = { id: changeId, client: req.assistantClient, guildId, action, payload: p, confirmation, approved: false, expiresAt: Date.now() + CHANGE_TTL_MS };
+      const change = { id: changeId, client: req.assistantClient, guildId, action, payload: p, summary, confirmation, approved: false, expiresAt: Date.now() + CHANGE_TTL_MS };
       pendingChanges.set(changeId, change);
       try { await sendApprovalRequest(change, guild); } catch (sendError) { pendingChanges.delete(changeId); throw new Error('Impossible d’envoyer la demande d’approbation Discord : ' + sendError.message); }
-      const preview = { changeId, guildId, guildName: guild.name, action, payload: p, confirmation, expiresInSeconds: CHANGE_TTL_MS / 1000 };
+      const preview = { changeId, guildId, guildName: guild.name, action, payload: p, ...(summary ? { summary } : {}), confirmation, expiresInSeconds: CHANGE_TTL_MS / 1000 };
       res.json({ success: true, preview, note: 'Aucun changement effectué. Appelez /changes/execute uniquement après validation explicite de la proposition.' });
     } catch (error) {
       res.status(400).json({ success: false, error: error.message || 'Proposition invalide.' });

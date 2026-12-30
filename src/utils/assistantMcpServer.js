@@ -10,7 +10,8 @@ const { getClient } = require('./assistantMcpContext');
 const GUILD_ID = /^\d{17,20}$/;
 const ACTIONS = [
   'create_channel', 'update_channel', 'delete_channel',
-  'create_role', 'update_role', 'set_channel_permissions'
+  'create_role', 'update_role', 'set_channel_permissions',
+  'create_role_menu_channel'
 ];
 
 function createAssistantMcpServer() {
@@ -29,7 +30,7 @@ function createAssistantMcpServer() {
         ...(payload ? { 'Content-Type': 'application/json' } : {})
       },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
-      timeout: 15000,
+      timeout: 60000,
       size: 1024 * 1024
     });
     const body = await response.text();
@@ -58,7 +59,7 @@ function createAssistantMcpServer() {
 
   server.tool(
     'bagbot_prepare_change',
-    'PRÉPARE une modification Discord sans l’exécuter. Présente la proposition à l’utilisateur et attends son accord explicite avant d’appeler bagbot_execute_change. Actions autorisées : créer/modifier/supprimer un salon, créer/modifier un rôle, régler les permissions d’un salon pour un rôle. Les permissions dangereuses (Administrateur, gérer le serveur, gérer les rôles/salons, bannir/expulser) sont bloquées.',
+    'PRÉPARE une modification Discord sans l’exécuter. Présente la proposition à l’utilisateur et attends son accord explicite avant d’appeler bagbot_execute_change. Actions autorisées : créer/modifier/supprimer un salon, créer/modifier un rôle, régler les permissions d’un salon pour un rôle, créer un salon privé (administrateurs uniquement) avec des menus de rôles. Pour create_role_menu_channel, payload = { name, parentId?, nsfw?, messages: [{ title, description?, color?, required_role_id?, selectors: [{ placeholder, type: select|multi_select, mode: normal|add|remove|unique|verify|unique_verify, allow_clear?, options: [{ label, emoji?, role_id | new_role }] }] }] } ; new_role est le nom d’un rôle à créer sans permission. Les permissions dangereuses (Administrateur, gérer le serveur, gérer les rôles/salons, bannir/expulser) sont bloquées.',
     {
       guildId: z.string().regex(GUILD_ID, 'Identifiant de serveur Discord invalide.'),
       action: z.enum(ACTIONS),
