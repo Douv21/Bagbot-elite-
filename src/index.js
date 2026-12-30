@@ -711,6 +711,9 @@ const handleMultiRoleSelect = async (interaction, selectedRoleIds, messageId, se
 
 // Événement d'interaction (Slash Commands)
 client.on('interactionCreate', async interaction => {
+  if (interaction.customId?.startsWith('bday_')) {
+    return require('./commands/fun/anniversaire').handleComponent(interaction).catch(error => console.error('Erreur menu anniversaire:', error));
+  }
   // Prise en charge directe des boutons, sélecteurs et modaux du Tribunal
   if (interaction.customId && (interaction.customId.startsWith('tribunal:') || interaction.customId.startsWith('tribunal_case:'))) {
     const tribunalCmd = client.commands.get('tribunal');

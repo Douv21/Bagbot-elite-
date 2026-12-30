@@ -276,4 +276,4 @@ function startBirthdays(client) {
   checkBirthdays(client);
 }
 
-module.exports = { MONTHS, IMPORT_MINUTES, parisNow, checkDate, getBirthday, getBirthdays, setBirthday, removeBirthday, getConfig, saveConfig, upcoming, label, buildAnnouncement, usableRole, checkBirthdays, parseList, importList, messageText, startImport, onBotMessage, startBirthdays };
+module.exports = { IMPORT_MINUTES, findDate, parisNow, checkDate, getBirthday, getBirthdays, setBirthday, removeBirthday, getConfig, saveConfig, upcoming, label, buildAnnouncement, usableRole, checkBirthdays, parseList, importList, messageText, startImport, onBotMessage, startBirthdays };
