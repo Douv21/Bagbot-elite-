@@ -12,6 +12,7 @@ const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require(
 const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
+const { summarizeLeaveChannel, setupLeaveChannel } = require('./leaveChannel');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
@@ -343,6 +344,9 @@ function createAssistantBridge(client) {
       } else if (change.action === 'restore_role_rights') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await restoreRights(guild, p, 'Rétablissement des droits approuvé');
+      } else if (change.action === 'setup_leave_channel') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await setupLeaveChannel(guild, p, 'Salon des départs approuvé');
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -465,6 +469,9 @@ function createAssistantBridge(client) {
       } else if (action === 'restore_role_rights') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeRightsRestore(guild, p);
+      } else if (action === 'setup_leave_channel') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeLeaveChannel(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);

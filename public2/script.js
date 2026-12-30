@@ -777,7 +777,8 @@ document.addEventListener('DOMContentLoaded', () => {
           image_url: wl.leave_image || '',
           author_name: wl.leave_author_name || '',
           author_icon: wl.leave_author_icon || '',
-          footer: wl.leave_footer || ''
+          footer: wl.leave_footer || '',
+          role_filter: wl.leave_role_filter || ''
         };
         try { updateInteractiveEditor(); } catch (e) {}
 
@@ -1109,12 +1110,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filterGroup = document.getElementById('welcome-role-filter-group');
     if (filterGroup) {
-      if (mode === 'welcome') {
-        filterGroup.style.display = 'block';
-        safeSetVal('welcome-role-filter-select', welcomeData.role_filter || '');
-      } else {
-        filterGroup.style.display = 'none';
-      }
+      const label = document.getElementById('welcome-role-filter-text');
+      if (label) label.textContent = mode === 'welcome' ? 'Annoncer sur rôle (Optionnel) :' : 'Seulement si le membre avait ce rôle :';
+      const none = filterGroup.querySelector('option[value=""]');
+      if (none) none.textContent = mode === 'welcome' ? 'Immédiat (Tous les membres)' : 'Tous les départs';
+      safeSetVal('welcome-role-filter-select', data.role_filter || '');
     }
 
     const thumbImg = document.getElementById('discord-thumbnail-img');
@@ -1267,7 +1267,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('welcome-role-filter-select')?.addEventListener('change', (e) => {
-    welcomeData.role_filter = e.target.value;
+    const mode = document.getElementById('edit-mode-select')?.value;
+    (mode === 'welcome' ? welcomeData : leaveData).role_filter = e.target.value;
   });
 
   document.getElementById('discord-thumbnail-box')?.addEventListener('click', () => {
@@ -1381,7 +1382,8 @@ document.addEventListener('DOMContentLoaded', () => {
       leave_image: leaveData.image_url,
       leave_author_name: leaveData.author_name,
       leave_author_icon: leaveData.author_icon,
-      leave_footer: leaveData.footer
+      leave_footer: leaveData.footer,
+      leave_role_filter: leaveData.role_filter || ''
     };
 
     saveConfig('/api/config/welcome-leave', data);

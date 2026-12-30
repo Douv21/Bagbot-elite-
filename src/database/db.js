@@ -206,6 +206,9 @@ function initDatabase() {
   try {
     db.prepare('ALTER TABLE welcome_leave ADD COLUMN leave_footer TEXT').run();
   } catch (e) {}
+  try {
+    db.prepare('ALTER TABLE welcome_leave ADD COLUMN leave_role_filter TEXT').run();
+  } catch (e) {}
 
   // 7. Configuration de la Quarantaine
   db.prepare(`

@@ -751,7 +751,8 @@ app.get('/api/config', (req, res) => {
         leave_image: null,
         leave_author_name: null,
         leave_author_icon: null,
-        leave_footer: null
+        leave_footer: null,
+        leave_role_filter: null
       };
     }
 
@@ -924,15 +925,15 @@ app.post('/api/config/welcome-leave', (req, res) => {
     const {
       welcome_channel, leave_channel, welcome_title, welcome_desc,
       welcome_color, welcome_thumbnail, welcome_image, welcome_author_name, welcome_author_icon, welcome_footer, welcome_role_filter,
-      leave_title, leave_desc, leave_color, leave_thumbnail, leave_image, leave_author_name, leave_author_icon, leave_footer
+      leave_title, leave_desc, leave_color, leave_thumbnail, leave_image, leave_author_name, leave_author_icon, leave_footer, leave_role_filter
     } = req.body || {};
 
     db.prepare(`
       INSERT INTO welcome_leave (
         guild_id, welcome_channel, leave_channel, welcome_title, welcome_desc,
         welcome_color, welcome_thumbnail, welcome_image, welcome_author_name, welcome_author_icon, welcome_footer, welcome_role_filter,
-        leave_title, leave_desc, leave_color, leave_thumbnail, leave_image, leave_author_name, leave_author_icon, leave_footer
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        leave_title, leave_desc, leave_color, leave_thumbnail, leave_image, leave_author_name, leave_author_icon, leave_footer, leave_role_filter
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(guild_id) DO UPDATE SET
         welcome_channel = excluded.welcome_channel,
         leave_channel = excluded.leave_channel,
@@ -952,11 +953,12 @@ app.post('/api/config/welcome-leave', (req, res) => {
         leave_image = excluded.leave_image,
         leave_author_name = excluded.leave_author_name,
         leave_author_icon = excluded.leave_author_icon,
-        leave_footer = excluded.leave_footer
+        leave_footer = excluded.leave_footer,
+        leave_role_filter = excluded.leave_role_filter
     `).run(
       guildId, welcome_channel || null, leave_channel || null, welcome_title || '', welcome_desc || '',
       welcome_color || '#00FF00', welcome_thumbnail ? 1 : 0, welcome_image || null, welcome_author_name || null, welcome_author_icon || null, welcome_footer || null, welcome_role_filter || null,
-      leave_title || '', leave_desc || '', leave_color || '#FF0000', leave_thumbnail ? 1 : 0, leave_image || null, leave_author_name || null, leave_author_icon || null, leave_footer || null
+      leave_title || '', leave_desc || '', leave_color || '#FF0000', leave_thumbnail ? 1 : 0, leave_image || null, leave_author_name || null, leave_author_icon || null, leave_footer || null, leave_role_filter || null
     );
 
     res.json({ success: true });

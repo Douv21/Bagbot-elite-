@@ -2,6 +2,7 @@ const { EmbedBuilder, AttachmentBuilder, AuditLogEvent } = require('discord.js')
 const { db } = require('../database/db');
 const { formatWelcomeLeaveMessage, sendLog } = require('../utils/helpers');
 const { handleMemberLeaveInvite } = require('../utils/inviteTracker');
+const { announcesLeave } = require('../utils/leaveChannel');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,7 +24,7 @@ module.exports = {
 
     // --- SYSTÈME DE DÉPART ---
     const config = db.prepare('SELECT * FROM welcome_leave WHERE guild_id = ?').get(guildId);
-    if (config && config.leave_channel) {
+    if (config && config.leave_channel && announcesLeave(config, member)) {
       const channel = member.guild.channels.cache.get(config.leave_channel);
       if (channel) {
         const title = formatWelcomeLeaveMessage(config.leave_title || 'Départ', member);
