@@ -147,11 +147,7 @@ module.exports = {
     // --- REMISE À ZÉRO COMPLÈTE & CONSERVATION DU RÔLE D'ÂGE ---
     try {
       // 1. Détecter et sauvegarder le rôle d'âge (s'il en possède un)
-      const isAgeRole = (role) => {
-        const name = (role.name || '').toLowerCase();
-        return name.includes('ans') || name.includes('age') || name.includes('âge') ||
-               name.includes('18+') || name.includes('🔞') || name.includes('majeur') || name.includes('mineur');
-      };
+      const { isAgeRole } = require('../utils/roleRules');
       const ageRole = member.roles.cache.find(isAgeRole);
       if (ageRole) {
         db.prepare(`

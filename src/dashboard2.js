@@ -35,6 +35,9 @@ const {
   getAutorolesOnRole,
   addAutoroleOnRole,
   deleteAutoroleOnRole,
+  getRoleRequirements,
+  addRoleRequirement,
+  deleteRoleRequirement,
   getCountingChannels,
   getCountingChannel,
   addCountingChannel,
@@ -876,6 +879,7 @@ app.get('/api/config', (req, res) => {
       recurring_embeds: recurringEmbeds,
       autoroles_on_join: autorolesOnJoin,
       autoroles_on_role: autorolesOnRole,
+      role_requirements: getRoleRequirements(guildId),
       counting_channels: countingChannels,
       bump_config: bumpConfig,
       shop_config: shopConfig,
@@ -2325,7 +2329,7 @@ app.get('/api/config/autorole-embeds/fetch-message', async (req, res) => {
                   if (comp.placeholder) selPlaceholder = comp.placeholder;
                   
                   if (comp.options && comp.options.length > 0) {
-                    comp.options.forEach(opt => {
+                    comp.options.filter(o => o.value !== 'autorole_clear').forEach(opt => {
                       let rawVal = opt.value || '';
                       const roleIdMatch = rawVal.match(/\d{17,20}/);
                       const roleId = roleIdMatch ? roleIdMatch[0] : rawVal;
@@ -2827,6 +2831,45 @@ app.post('/api/config/autoroles-on-role/delete', (req, res) => {
     if (!trigger_role_id || !target_role_id) return res.status(400).json({ error: 'Rôles requis' });
 
     deleteAutoroleOnRole(guildId, trigger_role_id, target_role_id);
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Rôles prérequis
+app.post('/api/config/role-requirements/add', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const { role_ids, required_role_id } = req.body || {};
+    const isId = id => /^\d{17,20}$/.test(String(id || ''));
+    const ids = [...new Set((Array.isArray(role_ids) ? role_ids : [role_ids]).map(String))];
+    if (!isId(required_role_id) || ids.length === 0 || !ids.every(isId)) return res.status(400).json({ error: 'Rôles requis' });
+
+    // Refuser les boucles (A exige B qui exige A) : plus personne ne pourrait obtenir ces rôles
+    const rules = getRoleRequirements(guildId);
+    const ancestors = new Set([String(required_role_id)]);
+    for (const id of ancestors) rules.filter(r => r.role_id === id).forEach(r => ancestors.add(r.required_role_id));
+    if (ids.some(id => ancestors.has(id))) return res.status(400).json({ error: 'Cette règle créerait une boucle entre les rôles.' });
+
+    ids.forEach(id => addRoleRequirement(guildId, id, String(required_role_id)));
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/config/role-requirements/delete', (req, res) => {
+  try {
+    const guildId = getReqGuildId(req);
+    if (!guildId) return res.status(400).json({ error: 'No guild selected' });
+    const { role_id, required_role_id } = req.body || {};
+    if (!role_id || !required_role_id) return res.status(400).json({ error: 'Rôles requis' });
+
+    deleteRoleRequirement(guildId, role_id, required_role_id);
     res.json({ success: true });
   } catch (error) {
     console.error(error);

@@ -46,6 +46,14 @@ module.exports = {
 
     const mode = embedRule.mode || 'normal';
 
+    if (mode !== 'reversed') {
+      const { findMissingRequirement } = require('../utils/roleRules');
+      if (findMissingRequirement(member, [option.role_id])) {
+        await reaction.users.remove(user.id).catch(() => {});
+        return;
+      }
+    }
+
     if (mode === 'unique') {
       // Retirer les autres rôles du même message
       const allOptions = db.prepare('SELECT role_id FROM autorole_options WHERE message_id = ?').all(messageId);

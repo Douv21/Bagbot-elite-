@@ -2138,7 +2138,7 @@ app.get('/api/config/autorole-embeds/fetch-message', async (req, res) => {
                   if (comp.placeholder) selPlaceholder = comp.placeholder;
                   
                   if (comp.options && comp.options.length > 0) {
-                    comp.options.forEach(opt => {
+                    comp.options.filter(o => o.value !== 'autorole_clear').forEach(opt => {
                       let rawVal = opt.value || '';
                       const roleIdMatch = rawVal.match(/\d{17,20}/);
                       const roleId = roleIdMatch ? roleIdMatch[0] : rawVal;
@@ -2577,7 +2577,7 @@ app.get('/api/config/embeds/fetch-channel-messages', async (req, res) => {
                 });
               } else if (comp.type === 3) { // Select Menu
                 if (comp.options) {
-                  comp.options.forEach(opt => {
+                  comp.options.filter(o => o.value !== 'autorole_clear').forEach(opt => {
                     let emojiStr = '';
                     if (opt.emoji) {
                       emojiStr = opt.emoji.id ? (opt.emoji.animated ? `<a:${opt.emoji.name}:${opt.emoji.id}>` : `<:${opt.emoji.name}:${opt.emoji.id}>`) : (opt.emoji.name || '');
@@ -2690,7 +2690,7 @@ app.get('/api/config/embeds/fetch-message-details', async (req, res) => {
               let emojiStr = comp.emoji ? (comp.emoji.id ? (comp.emoji.animated ? `<a:${comp.emoji.name}:${comp.emoji.id}>` : `<:${comp.emoji.name}:${comp.emoji.id}>`) : comp.emoji.name) : '';
               options.push({ role_id: roleId, label: comp.label || '', emoji: emojiStr, style: styleStr });
             } else if (comp.type === 3 && comp.options) {
-              comp.options.forEach(opt => {
+              comp.options.filter(o => o.value !== 'autorole_clear').forEach(opt => {
                 let emojiStr = opt.emoji ? (opt.emoji.id ? (opt.emoji.animated ? `<a:${opt.emoji.name}:${opt.emoji.id}>` : `<:${opt.emoji.name}:${opt.emoji.id}>`) : opt.emoji.name) : '';
                 options.push({ role_id: opt.value, label: opt.label || '', emoji: emojiStr, style: 'PRIMARY' });
               });

@@ -808,6 +808,33 @@
                   <button id="btn-sync-autorole-role" class="btn btn-info" style="margin-top: 15px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(52, 152, 219, 0.2); color: #3498db; border: 1px solid rgba(52, 152, 219, 0.4);"><i class="fa-solid fa-arrows-rotate"></i> Synchroniser rétroactivement tous les membres</button>
                 </div>
               </div>
+
+              <div class="col-md-6" style="flex: 1; min-width: 300px; margin-bottom: 20px;">
+                <div class="card glass">
+                  <h3><i class="fa-solid fa-lock"></i> Rôle prérequis</h3>
+                  <p class="description-text">Un rôle ne peut être choisi dans un menu que si le membre a déjà le rôle prérequis. S'il perd ce prérequis, le rôle lui est retiré.</p>
+
+                  <form id="form-add-role-requirement" style="margin-top: 15px;">
+                    <div class="form-row" style="display: flex; gap: 10px; margin-bottom: 10px;">
+                      <div class="form-group" style="flex: 1;">
+                        <label for="requirement-role-select">Pour obtenir :</label>
+                        <select id="requirement-role-select" class="role-select" required>
+                          <option value="">-- Rôle --</option>
+                        </select>
+                      </div>
+                      <div class="form-group" style="flex: 1;">
+                        <label for="requirement-required-select">Il faut avoir :</label>
+                        <select id="requirement-required-select" class="role-select" required>
+                          <option value="">-- Rôle prérequis --</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button type="submit" class="btn btn-add" style="width: 100%; height: 42px;"><i class="fa-solid fa-plus"></i> Ajouter la règle</button>
+                  </form>
+
+                  <ul id="role-requirement-list" class="shop-list" style="margin-top: 15px; padding-left: 0; list-style: none;"></ul>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1051,6 +1078,12 @@
                           <option value="unique_verify">🔒 Unique et Définitif (1 seul rôle max + ne peut plus être retiré)</option>
                         </select>
                       </div>
+
+                      <!-- Field 2c: OPTION « AUCUN » (mode Unique seulement) -->
+                      <label for="modal-selector-allow-clear" style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: #dbdee1; font-size: 0.88rem; cursor: pointer;">
+                        <input type="checkbox" id="modal-selector-allow-clear" style="width: 18px; height: 18px; flex-shrink: 0;">
+                        Ajouter « ❌ Aucun » pour retirer son choix (menu déroulant en mode Unique, 24 options max)
+                      </label>
 
                       <!-- Section Header: OPTIONS DU SÉLECTEUR -->
                       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -4309,7 +4342,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.0.0"></script>
+  <script src="script.js?v=10.1.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>

@@ -84,6 +84,15 @@ module.exports = {
       }
     }
 
+    // --- RETRAIT DES RÔLES DONT LE PRÉREQUIS EST PERDU ---
+    try {
+      const { removeDependentRoles } = require('../utils/roleRules');
+      const removedIds = await removeDependentRoles(oldMember, newMember);
+      if (removedIds.length > 0) console.log(`[Rôles prérequis] ${removedIds.length} rôle(s) retiré(s) à ${newMember.user.tag}`);
+    } catch (err) {
+      console.error('Erreur retrait des rôles dépendants:', err);
+    }
+
     // --- SYSTÈME D'AUTO-RÔLE SUR OBTENTION DE RÔLE ---
     try {
       const addedRoles = newMember.roles.cache.filter(role => !oldMember.roles.cache.has(role.id));

@@ -281,6 +281,28 @@ const handleRoleModeAssignment = async (interaction, roleId, messageId, selector
   const botMember = guild.members.me;
 
   let currentSelectorIdx = (typeof selectorIdx === 'number' && !isNaN(selectorIdx)) ? selectorIdx : 0;
+  const { CLEAR_VALUE, findMissingRequirement, missingRequirementMessage } = require('./utils/roleRules');
+
+  // Option « Aucun » : retire tous les rôles de ce sélecteur
+  if (roleId === CLEAR_VALUE) {
+    try {
+      const record = db.prepare('SELECT selectors_json FROM autorole_embeds WHERE message_id = ?').get(messageId);
+      const sel = record?.selectors_json ? JSON.parse(record.selectors_json)[currentSelectorIdx] : null;
+      if (!sel || !sel.allow_clear || sel.mode !== 'unique') {
+        return interaction.editReply({ content: '❌ Ce menu ne permet pas de retirer son choix.' });
+      }
+      const ids = [...new Set((sel.options || []).flatMap(o => String(o.role_id || '').match(/\d{17,20}/g) || []))]
+        .filter(id => member.roles.cache.has(id));
+      if (ids.length === 0) return interaction.editReply({ content: 'Vous n\'avez aucun rôle de ce menu.' });
+      const tooHigh = ids.map(id => guild.roles.cache.get(id)).find(r => r && r.position >= botMember.roles.highest.position);
+      if (tooHigh) return interaction.editReply({ content: `❌ Je ne peux pas gérer le rôle **${tooHigh.name}** (position trop élevée).` });
+      await member.roles.remove(ids);
+      return interaction.editReply({ content: '✅ Votre choix a été retiré.' });
+    } catch (err) {
+      console.error('Erreur option Aucun:', err);
+      return interaction.editReply({ content: '❌ Une erreur est survenue lors de la mise à jour de vos rôles.' });
+    }
+  }
 
   if (typeof roleId === 'string' && roleId.startsWith('opt_')) {
     const parts = roleId.replace('opt_', '').split('_');
@@ -353,6 +375,11 @@ const handleRoleModeAssignment = async (interaction, roleId, messageId, selector
   try {
     const validIds = validRoles.map(r => r.id);
     const validNames = validRoles.map(r => `**${r.name}**`).join(', ');
+
+    if (mode !== 'reversed' && mode !== 'remove') {
+      const missing = findMissingRequirement(member, validIds);
+      if (missing) return interaction.editReply({ content: missingRequirementMessage(guild, missing) });
+    }
 
     if (mode === 'unique_verify') {
       const groupRoleIds = new Set();
@@ -610,6 +637,12 @@ const handleMultiRoleSelect = async (interaction, selectedRoleIds, messageId, se
         if (m) possibleRoleIdsSet.add(m[0]);
       });
     });
+  }
+
+  if (selectorMode !== 'remove') {
+    const { findMissingRequirement, missingRequirementMessage } = require('./utils/roleRules');
+    const missing = findMissingRequirement(member, Array.from(resolvedIdsSet));
+    if (missing) return interaction.editReply({ content: missingRequirementMessage(guild, missing) });
   }
 
   const added = [];
@@ -2107,6 +2140,9 @@ apiApp.post('/bot/send-autorole', async (req, res) => {
               if (pEmoji) optionObj.emoji = pEmoji;
               return optionObj;
             });
+            if (sel.allow_clear && selMode === 'unique' && selectOptions.length < 25) {
+              selectOptions.push({ label: 'Aucun (retirer mon choix)', value: require('./utils/roleRules').CLEAR_VALUE, emoji: '❌' });
+            }
             selectMenu.addOptions(selectOptions);
             actionRows.push(new ActionRowBuilder().addComponents(selectMenu));
           }
@@ -2926,7 +2962,7 @@ apiApp.get('/guilds/:guildId/channels/:channelId/embed-messages', async (req, re
                 options.push({ role_id: roleId, label: comp.label || '', emoji: emojiStr, style: styleStr });
               } else if (comp.type === 3) {
                 if (comp.options) {
-                  comp.options.forEach(opt => {
+                  comp.options.filter(o => o.value !== 'autorole_clear').forEach(opt => {
                     let emojiStr = '';
                     if (opt.emoji) {
                       emojiStr = opt.emoji.id ? (opt.emoji.animated ? `<a:${opt.emoji.name}:${opt.emoji.id}>` : `<:${opt.emoji.name}:${opt.emoji.id}>`) : (opt.emoji.name || '');
@@ -3111,7 +3147,7 @@ apiApp.get('/guilds/:guildId/messages/:messageId', async (req, res) => {
             } else if (compTypeNum === 3 || compTypeNum === 5 || compTypeNum === 6 || compTypeNum === 7 || compTypeNum === 8 || rawData.options || rawData.type === 'STRING_SELECT' || rawData.type === 'ROLE_SELECT') {
               rowType = (rawData.max_values > 1 || rawData.maxValues > 1) ? 'multi_select' : 'select';
 
-              const rawOptions = rawData.options || [];
+              const rawOptions = (rawData.options || []).filter(o => (o.data || o).value !== 'autorole_clear');
               if (rawOptions.length > 0) {
                 rawOptions.forEach(opt => {
                   const optData = opt.data || opt;
