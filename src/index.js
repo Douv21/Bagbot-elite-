@@ -2180,6 +2180,7 @@ apiApp.post('/bot/send-autorole', async (req, res) => {
               };
               const pEmoji = parseEmojiForDiscord(opt.emoji, opt.role_id, guild);
               if (pEmoji) optionObj.emoji = pEmoji;
+              if (opt.description) optionObj.description = String(opt.description).slice(0, 100);
               return optionObj;
             });
             if (sel.allow_clear && selMode === 'unique' && selectOptions.length < 25) {
@@ -2244,6 +2245,7 @@ apiApp.post('/bot/send-autorole', async (req, res) => {
             };
             const pEmoji = parseEmojiForDiscord(opt.emoji, opt.role_id, guild);
             if (pEmoji) optionObj.emoji = pEmoji;
+            if (opt.description) optionObj.description = String(opt.description).slice(0, 100);
             return optionObj;
           });
           selectMenu.addOptions(selectOptions);

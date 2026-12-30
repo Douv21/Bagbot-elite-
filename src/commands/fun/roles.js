@@ -22,7 +22,8 @@ function buildPanel(record, member) {
       return {
         label: String(o.label || 'Rôle').slice(0, 100), value: o.role_id,
         default: multi ? owned.includes(o) : owned[0] === o,
-        ...(emoji ? { emoji } : {})
+        ...(emoji ? { emoji } : {}),
+        ...(o.description ? { description: String(o.description).slice(0, 100) } : {})
       };
     });
     if (sel.allow_clear && sel.mode === 'unique' && choices.length < 25) choices.push({ label: 'Aucun (retirer mon choix)', value: CLEAR_VALUE, emoji: '❌' });

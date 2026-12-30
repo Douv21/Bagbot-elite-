@@ -46,6 +46,9 @@ function validateOption(guild, o, newRoles) {
   const ids = [...(o.role_id ? [o.role_id] : []), ...(Array.isArray(o.role_ids) ? o.role_ids : [])].map(String);
   if (ids.some(id => !SNOWFLAKE.test(id))) throw new Error(`Rôle invalide pour « ${label} ».`);
   const option = { label, emoji: text(o.emoji, 'Emoji', 64, true), style: STYLES.includes(o.style) ? o.style : 'PRIMARY' };
+  // Affichée sous le choix dans un menu ; Discord ne l'accepte pas sur un bouton
+  const description = text(o.description, `Description de « ${label} »`, 100, true);
+  if (description) option.description = description;
   if (o.new_role) {
     const named = resolveNamedRole(guild, o.new_role, newRoles);
     if (named.id) ids.push(named.id); else option.new_role = named.name;
@@ -132,7 +135,8 @@ function summarizeRoleMenuUpdate(guild, u) {
     `• Modifier le message « ${u.record.title} » dans #${u.channel.name} (aucun rôle créé)`,
     `• Nouveau titre : ${u.title}${u.required_role_id ? ` (prérequis : ${roleName(u.required_role_id)})` : ' (SANS rôle prérequis)'}`,
     ...u.options.map(o => `• Bouton ${o.label} → ${o.role_id.split(',').map(roleName).join(' + ')}`),
-    ...u.selectors.map(s => `• ${s.placeholder}${s.required_role_id ? ` (prérequis : ${roleName(s.required_role_id)})` : ''} : ${s.options.map(o => o.label).join(', ')}`)
+    ...u.selectors.map(s => `• ${s.placeholder}${s.required_role_id ? ` (prérequis : ${roleName(s.required_role_id)})` : ''} : ${s.options.map(o => o.label).join(', ')}`),
+    ...(u.selectors.some(x => x.options.some(o => o.description)) ? [`• ${u.selectors.reduce((n, x) => n + x.options.filter(o => o.description).length, 0)} description(s) affichée(s) sous les choix`] : [])
   ].join('\n');
   if (summary.length > 1300) throw new Error('Proposition trop longue pour être relue en message privé : réduisez-la.');
   return summary;

@@ -4278,7 +4278,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const row = document.createElement('div');
     row.className = 'modal-option-row';
-    row.style.cssText = 'display: flex; gap: 8px; align-items: center; background: #2b2d31; padding: 8px 12px; border-radius: 8px; border: 1px solid #383a40; margin-bottom: 8px;';
+    row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #2b2d31; padding: 8px 12px; border-radius: 8px; border: 1px solid #383a40; margin-bottom: 8px;';
 
     const rolesOptionsHtml = buildRolesSelectHTML(opt ? opt.role_id : '');
     const emojiVal = opt ? (opt.emoji || '') : '';
@@ -4319,6 +4319,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       <!-- Intitulé personnalisé de l'option -->
       <input type="text" class="opt-label" value="${labelVal}" placeholder="Libellé (ex: Homme)" style="flex: 1; min-width: 120px; background: #1e1f22; border: 1px solid #383a40; border-radius: 6px; color: #fff; font-size: 0.85rem; padding: 8px 10px; outline: none;">
+      <input type="text" class="opt-description" maxlength="100" placeholder="Description sous le choix (facultatif, menus seulement)" aria-label="Description affichée sous le choix" style="flex: 1 1 100%; order: 10; min-width: 120px; background: #1e1f22; border: 1px solid #383a40; border-radius: 6px; color: #fff; font-size: 0.85rem; padding: 8px 10px; outline: none;">
 
       <!-- Bouton Action Plus (+) -->
       <button type="button" class="btn-add-action-popup" style="width: 28px; height: 28px; border-radius: 50%; background: #383a40; border: none; color: #dcddde; display: inline-flex; justify-content: center; align-items: center; cursor: pointer; flex-shrink: 0;" title="Ajouter une action (Message, Rôles...)">
@@ -4335,6 +4336,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
+    row.querySelector('.opt-description').value = opt?.description || '';
     const roleSelect = row.querySelector('.opt-role');
     const roleDot = row.querySelector('.role-dot');
     const btnEmoji = row.querySelector('.btn-emoji-picker');
@@ -4448,7 +4450,8 @@ document.addEventListener('DOMContentLoaded', () => {
           role_id,
           label: label || (typeof getRoleName === 'function' ? getRoleName(role_id) : 'Rôle'),
           emoji,
-          style: r.querySelector('.opt-style')?.value || 'PRIMARY'
+          style: r.querySelector('.opt-style')?.value || 'PRIMARY',
+          description: type === 'buttons' ? '' : (r.querySelector('.opt-description')?.value?.trim() || '')
         });
       }
     });
