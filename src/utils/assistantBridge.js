@@ -177,6 +177,16 @@ function createAssistantBridge(client) {
     res.json({ success: true, count: guilds.length, guilds });
   });
 
+  // Rôles donnés automatiquement par le bot : à l'arrivée, ou quand un autre rôle est obtenu
+  const listAutoRoles = guild => {
+    const { getAutorolesOnJoin, getAutorolesOnRole } = require('../database/db');
+    const role = id => ({ id, name: guild.roles.cache.get(id)?.name || 'Rôle supprimé' });
+    return {
+      onJoin: getAutorolesOnJoin(guild.id).map(r => role(r.role_id)),
+      onRole: getAutorolesOnRole(guild.id).map(r => ({ trigger: role(r.trigger_role_id), gives: role(r.target_role_id) }))
+    };
+  };
+
   router.get('/guilds/:guildId', async (req, res) => {
     const guild = getGuild(req, res);
     if (!guild) return;
@@ -215,7 +225,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, autoRoles: listAutoRoles(guild), channels, roles
       }
     });
   });

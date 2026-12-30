@@ -278,8 +278,9 @@ async function publishRoleMenus(guild, payload, reason) {
 async function listRoleMenus(guild, channelId) {
   const channel = guild.channels.cache.get(channelId);
   if (!channel || channel.type !== ChannelType.GuildText) throw new Error('Salon texte introuvable.');
-  const { getAutoroleEmbeds } = require('../database/db');
+  const { getAutoroleEmbeds, getAutoroleOptions } = require('../database/db');
   const known = new Map(getAutoroleEmbeds(guild.id).map(e => [e.message_id, e]));
+  const roleNames = value => String(value || '').split(',').filter(Boolean).map(id => ({ id, name: guild.roles.cache.get(id)?.name || 'Rôle supprimé' }));
   const messages = await channel.messages.fetch({ limit: 100 });
   return [...messages.values()]
     .filter(m => m.author.bot && (m.components.length > 0 || m.reactions.cache.size > 0))
@@ -288,7 +289,8 @@ async function listRoleMenus(guild, channelId) {
       messageId: m.id, author: m.author.username, ownMessage: m.author.id === guild.members.me.id,
       title: m.embeds[0]?.title || null, createdAt: new Date(m.createdTimestamp).toISOString(),
       menus: m.components.flatMap(row => (row.components || []).map(c => c.placeholder || c.label || 'composant')),
-      reactions: m.reactions.cache.size, registered: known.has(m.id), requiredRoleId: known.get(m.id)?.required_role_id || null
+      reactions: m.reactions.cache.size, registered: known.has(m.id), requiredRoleId: known.get(m.id)?.required_role_id || null,
+      options: known.has(m.id) ? getAutoroleOptions(m.id).map(o => ({ label: o.label, roles: roleNames(o.role_id) })) : []
     }));
 }
 

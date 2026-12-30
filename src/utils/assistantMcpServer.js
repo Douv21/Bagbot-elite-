@@ -51,7 +51,7 @@ function createAssistantMcpServer() {
     async () => { try { return result(await request('/health')); } catch (error) { return toolError(error); } });
   server.tool('bagbot_list_servers', 'Liste les serveurs Discord sur lesquels Bagbot est présent. Lecture seule.', {},
     async () => { try { return result(await request('/guilds')); } catch (error) { return toolError(error); } });
-  server.tool('bagbot_get_server', 'Récupère la structure d’un serveur Discord : salons, catégories, rôles, permissions, surcharges de permissions catégories de tickets et menus de rôles publiés. Lecture seule.',
+  server.tool('bagbot_get_server', 'Récupère la structure d’un serveur Discord : salons, catégories, rôles, permissions, surcharges de permissions catégories de tickets, menus de rôles publiés (avec les rôles donnés) et rôles automatiques. Lecture seule.',
     { guildId: z.string().regex(GUILD_ID, 'Identifiant de serveur Discord invalide.') },
     async ({ guildId }) => { try { return result(await request('/guilds/' + encodeURIComponent(guildId))); } catch (error) { return toolError(error); } });
   server.tool('bagbot_list_commands', 'Liste les commandes Discord chargées par Bagbot pour un serveur. Lecture seule.',
