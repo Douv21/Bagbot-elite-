@@ -9,6 +9,7 @@ const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butto
 
 const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, listRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
+const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const SAFE_PERMISSION_NAMES = new Set([
@@ -212,7 +213,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), channels, roles
       }
     });
   });
@@ -313,6 +314,10 @@ function createAssistantBridge(client) {
         result = await publishRoleMenus(guild, p, 'Menus de rôles demandés via Bagbot MCP (' + req.assistantClient + ')');
       } else if (change.action === 'setup_gated_access') {
         result = await setupGatedAccess(guild, p, 'Accès conditionnel demandé via Bagbot MCP (' + req.assistantClient + ')');
+      } else if (change.action === 'publish_ticket_panel') {
+        result = await publishTicketPanel(guild, client, p);
+      } else if (change.action === 'set_ticket_roles') {
+        result = applyTicketRoles(guild, p);
       } else {
         throw new Error('Action non reconnue.');
       }
@@ -400,6 +405,10 @@ function createAssistantBridge(client) {
       } else if (action === 'setup_gated_access') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeGatedAccess(guild, await validateGatedAccess(guild, p));
+      } else if (action === 'publish_ticket_panel') {
+        summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
+      } else if (action === 'set_ticket_roles') {
+        summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
       } else {
         throw new Error('Action non autorisée.');
       }

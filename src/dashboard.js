@@ -3718,7 +3718,7 @@ app.post('/api/config/tickets/panel/update', async (req, res) => {
     const { id, title, description, color, thumbnail, selector_type, channel_id, image_url, allowed_options } = req.body || {};
     if (!id) return res.status(400).json({ error: 'Missing panel ID' });
 
-    updateTicketPanelById(id, {
+    updateTicketPanelById(guildId, id, {
       title: title || '🎫 Support / Tickets',
       description: description || '',
       color: color || '#5865F2',
@@ -3800,7 +3800,7 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
     const { id } = req.body || {};
     if (!id) return res.status(400).json({ error: 'Missing panel ID' });
 
-    const panel = getTicketPanelById(id);
+    const panel = getTicketPanelById(guildId, id);
     if (panel && panel.channel_id && panel.message_id) {
       const guild = client.guilds.cache.get(guildId);
       if (guild) {
@@ -3812,7 +3812,7 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
       }
     }
 
-    deleteTicketPanel(id);
+    deleteTicketPanel(guildId, id);
     res.json({ success: true });
   } catch (error) {
     console.error(error);

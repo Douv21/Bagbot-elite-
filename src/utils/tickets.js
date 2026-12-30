@@ -1,8 +1,8 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
-const { getTicketPanelById, getTicketOptions, updateTicketPanelById } = require('../database/db');
+const { db, getTicketOptions, updateTicketPanelById } = require('../database/db');
 
 async function sendOrUpdateTicketPanel(panelId, client, forceResend = false) {
-  const panelConfig = getTicketPanelById(panelId);
+  const panelConfig = db.prepare('SELECT * FROM ticket_panels WHERE id = ?').get(panelId);
   if (!panelConfig) return { success: false, error: "Configuration du panel introuvable." };
   
   const guildId = panelConfig.guild_id;
@@ -121,7 +121,7 @@ async function sendOrUpdateTicketPanel(panelId, client, forceResend = false) {
     await message.edit({ embeds: [embed], components: components }).catch(async (err) => {
       console.error('Erreur lors de la modification du panel ticket, envoi d\'un nouveau :', err);
       const newMsg = await channel.send({ embeds: [embed], components: components }).catch(console.error);
-      if (newMsg) updateTicketPanelById(panelId, { message_id: newMsg.id });
+      if (newMsg) updateTicketPanelById(guildId, panelId, { message_id: newMsg.id });
     });
   } else {
     // Envoyer un TOUT NOUVEAU message dans le salon
@@ -129,7 +129,7 @@ async function sendOrUpdateTicketPanel(panelId, client, forceResend = false) {
       console.error("Erreur lors de l'envoi du panel ticket:", err);
     });
     if (newMsg) {
-      updateTicketPanelById(panelId, { message_id: newMsg.id });
+      updateTicketPanelById(guildId, panelId, { message_id: newMsg.id });
     }
   }
 
