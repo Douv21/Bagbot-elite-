@@ -3681,6 +3681,10 @@
                   <textarea id="birthday-message" rows="4" maxlength="1500"></textarea>
                   <p class="description-text">Variables : {user} mention, {username} pseudo, {server} serveur, {age} âge (vide si l'année est inconnue).</p>
                 </div>
+                <div class="form-group">
+                  <label for="birthday-notify-role">Rôle prévenu à chaque anniversaire :</label>
+                  <select id="birthday-notify-role"></select>
+                </div>
                 <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
                   <input type="checkbox" id="birthday-ping" style="width: 20px; height: 20px;">
                   <label for="birthday-ping" style="margin: 0;">Notifier le membre fêté</label>
@@ -4425,7 +4429,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
-  <script src="birthdays.js?v=1.0.0"></script>
+  <script src="birthdays.js?v=1.0.0.1"></script>
   <script src="action-ping.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>

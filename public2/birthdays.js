@@ -66,10 +66,12 @@ document.addEventListener('DOMContentLoaded', () => {
       members = people;
       fillSelect($('birthday-channel'), channels.filter(c => c.type === undefined || [0, 5].includes(c.type)), 'Aucun (annonces coupées)');
       fillSelect($('birthday-role'), roles.filter(r => r.name !== '@everyone'), 'Aucun rôle');
+      fillSelect($('birthday-notify-role'), roles.filter(r => r.name !== '@everyone'), 'Aucun rôle');
       fillSelect($('birthday-add-member'), people.map(m => ({ id: m.id, name: m.displayName || m.name })).sort((a, b) => a.name.localeCompare(b.name)), 'Choisir un membre');
       const c = data.config;
       setValue('birthday-channel', c.channel_id);
       setValue('birthday-role', c.role_id);
+      setValue('birthday-notify-role', c.notify_role_id);
       $('birthday-hour').value = c.hour; $('birthday-hour').syncCustomSelect?.();
       $('birthday-title').value = c.title;
       $('birthday-message').value = c.message;
@@ -82,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     try {
-      await api('/config', { channel_id: $('birthday-channel').value, role_id: $('birthday-role').value, hour: $('birthday-hour').value,
+      await api('/config', { channel_id: $('birthday-channel').value, role_id: $('birthday-role').value, notify_role_id: $('birthday-notify-role').value, hour: $('birthday-hour').value,
         title: $('birthday-title').value, message: $('birthday-message').value, color: $('birthday-color').value, ping: $('birthday-ping').checked });
       toast('Anniversaires enregistrés.');
     } catch (error) { toast(error.message, true); }

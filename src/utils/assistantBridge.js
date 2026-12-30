@@ -353,7 +353,7 @@ function createAssistantBridge(client) {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await setupDirectAccess(guild, p, 'Accès par deux rôles approuvé');
       } else if (change.action === 'set_bot_settings') {
-        result = applyBotSettings(guild, p);
+        result = await applyBotSettings(guild, p, 'Réglages du bot approuvés');
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -484,7 +484,7 @@ function createAssistantBridge(client) {
         summary = await summarizeDirectAccess(guild, p);
       } else if (action === 'set_bot_settings') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
-        summary = summarizeBotSettings(guild, p);
+        summary = await summarizeBotSettings(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);

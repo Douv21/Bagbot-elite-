@@ -12,6 +12,7 @@ db.prepare(`CREATE TABLE IF NOT EXISTS birthdays (
   source TEXT, last_announced TEXT, updated_at INTEGER, PRIMARY KEY (guild_id, user_id))`).run();
 db.prepare(`CREATE TABLE IF NOT EXISTS birthday_config (
   guild_id TEXT PRIMARY KEY, channel_id TEXT, role_id TEXT, hour INTEGER DEFAULT 9, title TEXT, message TEXT, color TEXT, ping INTEGER DEFAULT 1)`).run();
+try { db.prepare('ALTER TABLE birthday_config ADD COLUMN notify_role_id TEXT').run(); } catch (_) { /* déjà présente */ }
 db.prepare(`CREATE TABLE IF NOT EXISTS birthday_roles (
   guild_id TEXT NOT NULL, user_id TEXT NOT NULL, role_id TEXT NOT NULL, given_on TEXT NOT NULL, PRIMARY KEY (guild_id, user_id, role_id))`).run();
 
@@ -47,7 +48,7 @@ function setBirthday(guildId, userId, day, month, year, source) {
 }
 
 function getConfig(guildId) {
-  return { guild_id: guildId, channel_id: null, role_id: null, hour: 9, title: '🎂 Joyeux anniversaire !', message: DEFAULT_MESSAGE, color: '#FF69B4', ping: 1,
+  return { guild_id: guildId, channel_id: null, role_id: null, notify_role_id: null, hour: 9, title: '🎂 Joyeux anniversaire !', message: DEFAULT_MESSAGE, color: '#FF69B4', ping: 1,
     ...Object.fromEntries(Object.entries(db.prepare('SELECT * FROM birthday_config WHERE guild_id = ?').get(guildId) || {}).filter(([, v]) => v !== null)) };
 }
 
@@ -59,9 +60,9 @@ function saveConfig(guildId, c) {
   const title = String(c.title || '').trim(), message = String(c.message || '').trim();
   if (title.length > 200) throw new Error('Titre trop long (200 caractères maximum).');
   if (message.length > 1500) throw new Error('Message trop long (1500 caractères maximum).');
-  db.prepare(`INSERT INTO birthday_config (guild_id, channel_id, role_id, hour, title, message, color, ping) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(guild_id) DO UPDATE SET channel_id = excluded.channel_id, role_id = excluded.role_id, hour = excluded.hour, title = excluded.title, message = excluded.message, color = excluded.color, ping = excluded.ping`)
-    .run(guildId, id(c.channel_id), id(c.role_id), hour, title || null, message || null, c.color, c.ping ? 1 : 0);
+  db.prepare(`INSERT INTO birthday_config (guild_id, channel_id, role_id, hour, title, message, color, ping, notify_role_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(guild_id) DO UPDATE SET channel_id = excluded.channel_id, role_id = excluded.role_id, hour = excluded.hour, title = excluded.title, message = excluded.message, color = excluded.color, ping = excluded.ping, notify_role_id = excluded.notify_role_id`)
+    .run(guildId, id(c.channel_id), id(c.role_id), hour, title || null, message || null, c.color, c.ping ? 1 : 0, c.notify_role_id === guildId ? null : id(c.notify_role_id));
 }
 
 /** Le 29 février se fête le 28 les années non bissextiles. */
@@ -86,7 +87,10 @@ function buildAnnouncement(config, member, birthday, now) {
   if (config.title) embed.setTitle(fill(config.title.replace(/{user}/g, '{username}')).slice(0, 256));
   const avatar = member.displayAvatarURL?.({ size: 256 });
   if (avatar) embed.setThumbnail(avatar);
-  return { content: config.ping ? `<@${member.id}>` : undefined, embeds: [embed], allowedMentions: { users: config.ping ? [member.id] : [] } };
+  // Rôle choisi par les membres qui veulent être prévenus des anniversaires
+  const notify = config.notify_role_id && member.guild.roles?.cache.has(config.notify_role_id) ? config.notify_role_id : null;
+  const content = [config.ping && `<@${member.id}>`, notify && `<@&${notify}>`].filter(Boolean).join(' ');
+  return { content: content || undefined, embeds: [embed], allowedMentions: { users: config.ping ? [member.id] : [], ...(notify ? { roles: [notify] } : {}) } };
 }
 
 function usableRole(guild, roleId) {
