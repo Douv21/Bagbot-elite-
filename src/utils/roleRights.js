@@ -34,7 +34,8 @@ function validate(guild, p) {
   if (p.mentionable !== undefined && (!Array.isArray(p.mentionable) || p.mentionable.length > 5)) throw new Error('Liste « mentionable » invalide.');
   const mentionable = (p.mentionable || []).map(getRole).filter(r => !r.mentionable);
   const botAdmin = p.botAdminRoleId === undefined ? null : getRole(p.botAdminRoleId);
-  const rawRoles = p.roles || [], rawChannels = p.channels || [];
+  // Un même réglage peut viser plusieurs salons d'un coup (channelIds)
+  const rawRoles = p.roles || [], rawChannels = Array.isArray(p.channels) ? p.channels.flatMap(c => Array.isArray(c?.channelIds) ? c.channelIds.map(channelId => ({ ...c, channelId })) : [c]) : p.channels || [];
   if (!Array.isArray(rawRoles) || !Array.isArray(rawChannels) || rawRoles.length + rawChannels.length + mentionable.length + (botAdmin ? 1 : 0) < 1 || rawRoles.length > 15 || rawChannels.length > 80) throw new Error('Entre 1 et 15 rôles, et 80 salons maximum.');
   const seen = new Set();
   const once = key => { if (seen.has(key)) throw new Error('Élément cité deux fois.'); seen.add(key); };
