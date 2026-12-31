@@ -27,7 +27,8 @@ function configuredRoles(guild) {
       // Un rôle d'accès qui n'ouvre plus aucun salon ne sert plus, même si sa règle existe encore
       if (name === 'gated_access' && !opensChannel(guild, row.access_role_id)) continue;
       for (const [column, value] of Object.entries(row)) {
-        if (column === 'guild_id') continue;
+        // Un rôle qui en déclenche un autre n'est pas indispensable : sa règle disparaît avec lui
+        if (column === 'guild_id' || (name === 'autoroles_on_role' && column === 'trigger_role_id')) continue;
         for (const id of String(value ?? '').match(/\d{17,20}/g) || []) {
           if (!guild.roles.cache.has(id) || id === guild.id) continue;
           if (!found.has(id)) found.set(id, new Set());
@@ -45,13 +46,20 @@ function configuredRoles(guild) {
   return found;
 }
 
+/** Rôles donnés par le bouton « Certifié » des tickets : réservés aux adultes vérifiés. */
+function certifiedRoles(guild) {
+  const ids = db.prepare('SELECT certify_roles_add FROM ticket_options WHERE guild_id = ?').all(guild.id).flatMap(o => String(o.certify_roles_add || '').match(/\d{17,20}/g) || []);
+  return [...new Set(ids)].filter(id => guild.roles.cache.has(id));
+}
+
 async function roleUsage(guild) {
   const members = [...(await loadMembers(guild)).values()];
-  const configured = configuredRoles(guild);
+  const configured = configuredRoles(guild), certified = certifiedRoles(guild);
   return [...guild.roles.cache.values()].filter(r => r.id !== guild.id).sort((a, b) => b.position - a.position).map(r => ({
     id: r.id, name: r.name, managed: Boolean(r.managed),
     people: members.filter(m => !m.user.bot && m.roles.cache.has(r.id)).length,
     bots: members.filter(m => m.user.bot && m.roles.cache.has(r.id)).length,
+    ...(certified.length ? { notCertified: members.filter(m => !m.user.bot && m.roles.cache.has(r.id) && !certified.some(id => m.roles.cache.has(id))).length } : {}),
     usedBy: [...(configured.get(r.id) || [])],
     opens: [...guild.channels.cache.values()].filter(c => c.permissionOverwrites?.cache.get(r.id)?.allow.has(PermissionFlagsBits.ViewChannel)).map(c => c.name)
   }));
@@ -89,12 +97,13 @@ async function deleteRoles(guild, p, reason) {
   const saved = list.map(({ role }) => ({
     id: role.id, name: role.name, color: role.color, hoist: role.hoist, mentionable: role.mentionable, permissions: String(role.permissions.bitfield), position: role.position,
     members: members.filter(m => m.roles.cache.has(role.id)).map(m => m.id),
+    gives: db.prepare('SELECT target_role_id FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ?').all(guild.id, role.id).map(r => r.target_role_id),
     channels: [...guild.channels.cache.values()].flatMap(c => { const o = c.permissionOverwrites?.cache.get(role.id); return o ? [{ id: c.id, allow: String(o.allow.bitfield), deny: String(o.deny.bitfield) }] : []; })
   }));
   const backupId = Number(db.prepare('INSERT INTO role_backups (guild_id, created_at, roles_json) VALUES (?, ?, ?)').run(guild.id, Date.now(), JSON.stringify(saved)).lastInsertRowid);
   let done = 0;
   for (const { role } of list) {
-    try { await role.delete(reason); done++; db.prepare('DELETE FROM gated_access WHERE guild_id = ? AND access_role_id = ?').run(guild.id, role.id); } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
+    try { await role.delete(reason); done++; db.prepare('DELETE FROM gated_access WHERE guild_id = ? AND access_role_id = ?').run(guild.id, role.id); db.prepare('DELETE FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ?').run(guild.id, role.id); } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
   }
   return { id: String(backupId), name: `${done} rôle(s) supprimé(s), sauvegarde n° ${backupId}` };
 }
@@ -127,6 +136,7 @@ async function restoreRoles(guild, p, reason) {
       const channel = guild.channels.cache.get(o.id);
       if (channel) await channel.permissionOverwrites.edit(role.id, { ...Object.fromEntries(names(o.allow).map(n => [n, true])), ...Object.fromEntries(names(o.deny).map(n => [n, false])) }, { reason }).catch(() => problems.push(`accès de ${saved.name}`));
     }
+    for (const id of saved.gives || []) if (guild.roles.cache.has(id)) db.prepare('INSERT OR IGNORE INTO autoroles_on_role (guild_id, trigger_role_id, target_role_id) VALUES (?, ?, ?)').run(guild.id, role.id, id);
     for (const id of saved.members) {
       const member = guild.members.cache.get(id);
       if (member) await member.roles.add(role.id, reason).catch(() => problems.push(`${saved.name} pour ${id}`));

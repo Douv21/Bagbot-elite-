@@ -11,7 +11,7 @@ const FR = {
   Administrator: 'Administrateur', ManageGuild: 'Gérer le serveur', ManageRoles: 'Gérer les rôles', ManageChannels: 'Gérer les salons', ManageWebhooks: 'Gérer les webhooks', BanMembers: 'Bannir', KickMembers: 'Expulser',
   ModerateMembers: 'Exclure temporairement', ManageMessages: 'Gérer les messages', ManageNicknames: 'Gérer les pseudos', ManageThreads: 'Gérer les fils', ManageEvents: 'Gérer les événements', CreateEvents: 'Créer des événements', MentionEveryone: 'Mentionner @everyone',
   ManageGuildExpressions: 'Gérer les emojis', CreateGuildExpressions: 'Créer des emojis', MuteMembers: 'Rendre muet', DeafenMembers: 'Mettre en sourdine', MoveMembers: 'Déplacer en vocal', SendTTSMessages: 'Messages vocaux de synthèse', ViewChannel: 'Voir les salons',
-  SendMessages: 'Écrire', ReadMessageHistory: 'Lire l\'historique', PrioritySpeaker: 'Voix prioritaire'
+  SendMessages: 'Écrire', ReadMessageHistory: 'Lire l\'historique', PrioritySpeaker: 'Voix prioritaire', AttachFiles: 'Joindre des fichiers', EmbedLinks: 'Liens', AddReactions: 'Réagir', SendMessagesInThreads: 'Écrire dans les fils', Connect: 'Se connecter', Speak: 'Parler'
 };
 const fr = n => FR[n] || n;
 const list = (value, label) => {

@@ -754,6 +754,12 @@ client.on('interactionCreate', async interaction => {
   if (interaction.isButton()) {
     const customId = interaction.customId;
 
+    // Bouton du rappel des rôles : mêmes menus personnels que /roles
+    if (customId === require('./utils/rolesReminder').BUTTON_ID) {
+      try { await client.commands.get('roles').execute(interaction); } catch (err) { console.error('Erreur bouton des rôles :', err); }
+      return;
+    }
+
     if (customId.startsWith('claim_event_drop_')) {
       const parts = customId.split('_');
       // Format: claim_event_drop_<expireTimestamp>_<timestamp>

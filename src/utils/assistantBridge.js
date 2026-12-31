@@ -17,6 +17,9 @@ const { summarizeDirectAccess, setupDirectAccess } = require('./directAccess');
 const { summarizeBotSettings, applyBotSettings, readBotSettings } = require('./botSettings');
 const { summarizeLogSetup, applyLogSetup } = require('./logSetup');
 const { logAssistantChange } = require('./configLog');
+const { summarizeStyle, applyStyle, listStyleBackups, summarizeStyleRestore, restoreStyle } = require('./roleStyle');
+const { summarizeTopics, applyTopics } = require('./channelTopics');
+const { summarizeReminder, publishReminder } = require('./rolesReminder');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
@@ -237,7 +240,7 @@ function createAssistantBridge(client) {
       success: true,
       guild: {
         id: guild.id, name: guild.name, ownerId: guild.ownerId, memberCount: guild.memberCount,
-        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), rightsBackups: listRightsBackups(guild.id), botSettings: readBotSettings(guild), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
+        channelCount: channels.length, roleCount: roles.length, tickets: listTickets(guild), roleMenus, botTexts, autoRoles: listAutoRoles(guild), roleUsage: usage, roleBackups: listRoleBackups(guild.id), rightsBackups: listRightsBackups(guild.id), styleBackups: listStyleBackups(guild.id), botSettings: readBotSettings(guild), reorganisation: { job: getJob(guild.id), backups: listBackups(guild.id) }, channels, roles
       }
     });
   });
@@ -359,6 +362,17 @@ function createAssistantBridge(client) {
       } else if (change.action === 'setup_logs') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await applyLogSetup(guild, p, 'Réglage des logs approuvé');
+      } else if (change.action === 'style_roles') {
+        await guild.roles.fetch();
+        result = await applyStyle(guild, p, 'Présentation des rôles approuvée');
+      } else if (change.action === 'restore_role_style') {
+        await guild.roles.fetch();
+        result = await restoreStyle(guild, p, 'Retour à l\'ancienne présentation approuvé');
+      } else if (change.action === 'set_channel_topics') {
+        await guild.channels.fetch();
+        result = await applyTopics(guild, p, 'Descriptions des salons approuvées');
+      } else if (change.action === 'publish_roles_reminder') {
+        result = await publishReminder(guild, p);
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -494,6 +508,18 @@ function createAssistantBridge(client) {
       } else if (action === 'setup_logs') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = summarizeLogSetup(guild, p);
+      } else if (action === 'style_roles') {
+        await guild.roles.fetch();
+        summary = summarizeStyle(guild, p);
+      } else if (action === 'restore_role_style') {
+        await guild.roles.fetch();
+        summary = summarizeStyleRestore(guild, p);
+      } else if (action === 'set_channel_topics') {
+        await guild.channels.fetch();
+        summary = summarizeTopics(guild, p);
+      } else if (action === 'publish_roles_reminder') {
+        await guild.channels.fetch();
+        summary = summarizeReminder(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);
