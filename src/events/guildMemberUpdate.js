@@ -144,6 +144,13 @@ module.exports = {
     const wasBoosting = Boolean(oldMember.premiumSince);
     const isBoosting = Boolean(newMember.premiumSince);
 
+    if (wasBoosting !== isBoosting) {
+      sendLog(newMember.guild, 'boost', new EmbedBuilder()
+        .setTitle(isBoosting ? '🚀 Boost Reçu' : '💔 Boost Perdu')
+        .setDescription(`**Membre :** ${newMember.user.tag} (<@${newMember.id}>)\n**Serveur :** niveau ${newMember.guild.premiumTier}, ${newMember.guild.premiumSubscriptionCount || 0} boost(s)`)
+        .setColor(isBoosting ? '#F47FFF' : '#95A5A6').setTimestamp());
+    }
+
     if (!wasBoosting && isBoosting) {
       console.log(`[Boost] 🚀 ${newMember.user.tag} vient de booster le serveur !`);
       try {
@@ -212,13 +219,6 @@ module.exports = {
             }
 
             channel.send({ content: `<@${newMember.id}>`, embeds: [boostEmbed] }).catch(console.error);
-
-            const logEmbed = new EmbedBuilder()
-              .setTitle('🚀 Nouveau Boost Réceptionné')
-              .setDescription(`**Booster :** ${newMember.user.tag} (<@${newMember.id}>)\n**Niveau du serveur :** Niveau ${newMember.guild.premiumTier} (${newMember.guild.premiumSubscriptionCount} boosts)`)
-              .setColor('#F47FFF')
-              .setTimestamp();
-            sendLog(newMember.guild, 'memberUpdate', logEmbed);
           }
         }
       } catch (err) {

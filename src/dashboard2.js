@@ -214,6 +214,20 @@ app.use((req, res, next) => {
 
 app.use('/api', requireDashboardAccess);
 
+// Chaque réglage enregistré avec succès est signalé au bot, qui le note dans les logs de configuration (page et auteur, jamais les valeurs)
+app.use('/api', (req, res, next) => {
+  if (!['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) return next();
+  const route = req.path;
+  res.on('finish', () => {
+    const userId = req.session?.user?.id, guildId = getReqGuildId(req);
+    if (res.statusCode >= 300 || !userId || !guildId) return;
+    fetch(`http://127.0.0.1:${process.env.BOT_API_PORT || 49605}/bot/log-config`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guildId, userId, path: route }), signal: AbortSignal.timeout(5000)
+    }).catch(() => null);
+  });
+  next();
+});
+
 // Connexion par le lien personnel que donne la commande /dashboard
 app.post('/api/auth/link', (req, res) => {
   const user = consumeLoginLink((req.body || {}).token);

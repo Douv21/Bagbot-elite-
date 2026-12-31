@@ -84,6 +84,7 @@ async function applyBotSettings(guild, p, reason) {
 function readBotSettings(guild) {
   const bump = getBumpConfig(guild.id), b = birthdays.getConfig(guild.id);
   return {
+    logs: require('./logSetup').readLogs(guild.id),
     bump: { channelId: bump.reminder_channel, roleId: bump.reminder_role },
     birthdays: { enabled: isModuleEnabled(guild.id, 'birthdays'), channelId: b.channel_id, roleId: b.role_id, notifyRoleId: b.notify_role_id, hour: b.hour, ping: Boolean(b.ping), title: b.title, message: b.message, saved: birthdays.getBirthdays(guild.id).length }
   };

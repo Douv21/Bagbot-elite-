@@ -1,5 +1,6 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const { db, getLeveling, updateLeveling, getLevelingConfig } = require('../database/db');
+const { PRIVATE_CATEGORIES, categoryOf, resolveChannelId } = require('./logCategories');
 
 // Remplacer les variables pour les messages de bienvenue/départ
 function formatWelcomeLeaveMessage(text, member, extra = {}) {
@@ -34,76 +35,53 @@ function isHiddenFromLogReaders(guild, logChannel, sourceId) {
     && o.allow.has(PermissionFlagsBits.ViewChannel) && source.permissionOverwrites.cache.get(o.id)?.deny.has(PermissionFlagsBits.ViewChannel));
 }
 
+// Les logs arrivent souvent par rafales : ils sont regroupés pour ne pas saturer Discord
+const logQueue = new Map();
+const LOG_DELAY_MS = 1200;
+function flushLogs(channel) {
+  const queue = logQueue.get(channel.id);
+  logQueue.delete(channel.id);
+  let batch = [], size = 0;
+  const send = () => { if (batch.length) channel.send({ embeds: batch, allowedMentions: { parse: [] } }).catch(error => console.error('[Logs] Envoi impossible :', error.message)); batch = []; size = 0; };
+  for (const embed of queue?.embeds || []) {
+    const length = JSON.stringify(embed.toJSON?.() ?? embed).length;
+    if (batch.length === 10 || size + length > 5500) send();
+    batch.push(embed); size += length;
+  }
+  send();
+}
+
 // Envoyer un log dans le salon de logs configuré
 function sendLog(guild, eventType, embed, options = {}) {
   const config = db.prepare('SELECT * FROM logs_config WHERE guild_id = ?').get(guild.id);
   if (!config || !config.channel_id) return;
 
-  // Le contenu des suites privées reste privé : ses messages supprimés ou modifiés ne sont pas recopiés dans les logs
-  if (['messageDelete', 'messageUpdate', 'messageDeleteBulk'].includes(eventType) && options.channelId) {
-    if (db.prepare('SELECT 1 FROM private_suites WHERE text_channel_id = ? OR voice_channel_id = ?').get(options.channelId, options.channelId)) return;
-  }
+  let category = categoryOf(eventType);
+  if (!category) return console.error('[Logs] Type inconnu :', eventType);
+  const source = options.channelId;
 
-  // Déterminer la catégorie
-  let category = 'messages';
-  if (['messageDelete', 'messageUpdate', 'messageDeleteBulk'].includes(eventType)) {
-    category = 'messages';
-  } else if (['memberAdd', 'memberRemove', 'memberUpdate'].includes(eventType)) {
-    category = 'members';
-  } else if (eventType === 'voiceState') {
-    category = 'voice';
-  } else if (eventType === 'moderation') {
-    category = 'moderation';
-  } else if (['channelUpdate', 'roleUpdate'].includes(eventType)) {
-    category = 'structure';
-  } else if (eventType === 'confession') {
-    category = 'confessions';
-  } else if (eventType === 'tickets') {
-    category = 'tickets';
-  } else if (eventType === 'pseudo') {
-    category = 'pseudo';
-  } else if (['roleAdd', 'roleRemove', 'roles'].includes(eventType)) {
-    category = 'roles';
-  } else if (eventType === 'bots') {
-    category = 'bots';
-  }
+  // Les suites privées restent privées : ni contenu, ni fil, ni commande recopiés dans les logs
+  if (source && PRIVATE_CATEGORIES.has(category) && db.prepare('SELECT 1 FROM private_suites WHERE text_channel_id = ? OR voice_channel_id = ?').get(source, source)) return;
+  const isPrivate = PRIVATE_CATEGORIES.has(category);
 
   // Rediriger vers la catégorie "bots" si c'est un bot
-  if (options.isBot && eventType !== 'tickets' && eventType !== 'confession') {
-    category = 'bots';
-  }
+  if (options.isBot && !['tickets', 'confessions'].includes(category)) category = 'bots';
 
-  let channelId = null;
-  if (config.channel_id.startsWith('{')) {
-    try {
-      const channelMap = JSON.parse(config.channel_id);
-      channelId = channelMap[category];
-      
-      const activeCategories = config.events ? config.events.split(',') : [];
-      if (!activeCategories.includes(category)) return;
-    } catch (e) {
-      console.error('Error parsing JSON channel_id:', e);
-    }
-  } else {
-    // Mode d'ancien salon unique
-    channelId = config.channel_id;
-    if (config.events !== 'all') {
-      const activeEvents = config.events.split(',');
-      if (!activeEvents.includes(eventType)) return;
-    }
-  }
+  // Mode d'ancien salon unique : la liste contient des noms d'événements
+  if (!config.channel_id.startsWith('{') && config.events !== 'all' && !String(config.events).split(',').includes(eventType)) return;
+  const channel = guild.channels.cache.get(resolveChannelId(config, category));
+  if (!channel) return;
+  if (isPrivate && source && isHiddenFromLogReaders(guild, channel, source)) return;
 
-  if (!channelId) return;
-
-  const channel = guild.channels.cache.get(channelId);
-  if (category === 'messages' && options.channelId && isHiddenFromLogReaders(guild, channel, options.channelId)) return;
-  if (channel) {
-    const payload = { embeds: [embed] };
-    if (options.files) {
-      payload.files = options.files;
-    }
-    channel.send(payload).catch(console.error);
+  if (options.files) {
+    channel.send({ embeds: [embed], files: options.files, allowedMentions: { parse: [] } }).catch(console.error);
+    return;
   }
+  if (!logQueue.has(channel.id)) {
+    logQueue.set(channel.id, { embeds: [] });
+    setTimeout(() => flushLogs(channel), LOG_DELAY_MS);
+  }
+  logQueue.get(channel.id).embeds.push(embed);
 }
 
 // Gérer l'XP et le Level Up (texte ou vocal)

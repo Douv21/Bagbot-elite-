@@ -1236,8 +1236,21 @@ const getEconomy = (guildId, userId) => {
   return row;
 };
 
+// Le journal des transactions (bot uniquement) est prévenu de chaque mouvement ; la source est le fichier qui l'a demandé
+let economyListener = null;
+const setEconomyListener = listener => { economyListener = listener; };
+const reportEconomy = (guildId, userId, before, data) => {
+  const diff = {};
+  for (const k of ['wallet', 'bank', 'karma']) if (data[k] !== undefined && data[k] !== before[k]) diff[k] = data[k] - (before[k] || 0);
+  if (!Object.keys(diff).length) return;
+  const frame = (new Error().stack || '').split('\n')[3] || '';
+  const source = frame.match(/([\w-]+)\.js:\d+/)?.[1] || '';
+  economyListener(guildId, userId, source, diff);
+};
+
 const updateEconomy = (guildId, userId, data) => {
-  getEconomy(guildId, userId); // Assure la création
+  const before = getEconomy(guildId, userId); // Assure la création
+  if (economyListener) try { reportEconomy(guildId, userId, before, data); } catch (_) { /* le journal ne doit jamais bloquer un gain */ }
   const keys = Object.keys(data);
   const assignments = keys.map(k => `${k} = ?`).join(', ');
   const values = keys.map(k => data[k]);
@@ -2377,6 +2390,7 @@ module.exports = {
   updatePermissionsConfig,
   getEconomy,
   updateEconomy,
+  setEconomyListener,
   getLeveling,
   updateLeveling,
   getLevelingConfig,

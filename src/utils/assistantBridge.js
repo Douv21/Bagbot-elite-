@@ -15,6 +15,8 @@ const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summariz
 const { summarizeLeaveChannel, setupLeaveChannel } = require('./leaveChannel');
 const { summarizeDirectAccess, setupDirectAccess } = require('./directAccess');
 const { summarizeBotSettings, applyBotSettings, readBotSettings } = require('./botSettings');
+const { summarizeLogSetup, applyLogSetup } = require('./logSetup');
+const { logAssistantChange } = require('./configLog');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
 const { summarizeLayout, applyLayout, restoreBackup, listBackups, getJob } = require('./serverReorg');
@@ -354,6 +356,9 @@ function createAssistantBridge(client) {
         result = await setupDirectAccess(guild, p, 'Accès par deux rôles approuvé');
       } else if (change.action === 'set_bot_settings') {
         result = await applyBotSettings(guild, p, 'Réglages du bot approuvés');
+      } else if (change.action === 'setup_logs') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await applyLogSetup(guild, p, 'Réglage des logs approuvé');
       } else if (change.action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         result = await deleteRoles(guild, p, 'Ménage des rôles approuvé');
@@ -382,6 +387,7 @@ function createAssistantBridge(client) {
       } else {
         throw new Error('Action non reconnue.');
       }
+      try { logAssistantChange(guild, approverId, change.action, result?.name); } catch (_) { /* le log ne doit pas faire échouer la demande */ }
       console.log('[Bagbot MCP WRITE]', JSON.stringify({
         client: req.assistantClient, action: change.action, guildId: change.guildId,
         payload: change.payload, at: new Date().toISOString()
@@ -485,6 +491,9 @@ function createAssistantBridge(client) {
       } else if (action === 'set_bot_settings') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeBotSettings(guild, p);
+      } else if (action === 'setup_logs') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = summarizeLogSetup(guild, p);
       } else if (action === 'delete_roles') {
         await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
         summary = await summarizeRoleDeletion(guild, p);

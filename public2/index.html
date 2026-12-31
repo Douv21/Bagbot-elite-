@@ -1510,171 +1510,317 @@
                 <p>Configurez les salons de logs pour chaque type d'événement. Activez un interrupteur et sélectionnez un salon pour enregistrer les événements correspondants.</p>
                 
                 <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 15px;">
-                  <!-- Logs Messages -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-message" style="color: #7289da;"></i> Logs des Messages</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Messages supprimés, modifiés et suppressions groupées (bulk).</p>
+                      <h4 style="margin: 0; color: #fff;">💬 Messages</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Messages supprimés, modifiés, épinglés et suppressions groupées.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_messages" class="log-enable-checkbox" data-category="messages">
+                        <input type="checkbox" id="log_enable_messages" class="log-enable-checkbox" data-category="messages" aria-label="Activer : Messages">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_messages" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_messages" class="channel-select" style="min-width: 180px;" aria-label="Salon : Messages">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Membres -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-users" style="color: #3498db;"></i> Logs des Membres</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Arrivées, départs, changements de pseudos, rôles obtenus/perdus.</p>
+                      <h4 style="margin: 0; color: #fff;">👥 Arrivées et départs</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Arrivées et départs des membres.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_members" class="log-enable-checkbox" data-category="members">
+                        <input type="checkbox" id="log_enable_members" class="log-enable-checkbox" data-category="members" aria-label="Activer : Arrivées et départs">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_members" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_members" class="channel-select" style="min-width: 180px;" aria-label="Salon : Arrivées et départs">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Vocaux -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-volume-high" style="color: #2ecc71;"></i> Logs des Salons Vocaux</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Connexions, déconnexions et changements de salons vocaux.</p>
+                      <h4 style="margin: 0; color: #fff;">✍️ Pseudos</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Changements de pseudo et de nom d&#x27;utilisateur.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_voice" class="log-enable-checkbox" data-category="voice">
+                        <input type="checkbox" id="log_enable_pseudo" class="log-enable-checkbox" data-category="pseudo" aria-label="Activer : Pseudos">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_voice" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_pseudo" class="channel-select" style="min-width: 180px;" aria-label="Salon : Pseudos">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Modération -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-gavel" style="color: #e74c3c;"></i> Logs de Modération</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Bannissements, débannissements, kicks, mutes et avertissements automod.</p>
+                      <h4 style="margin: 0; color: #fff;">🏷️ Rôles des membres</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Rôles donnés ou retirés à un membre.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_moderation" class="log-enable-checkbox" data-category="moderation">
+                        <input type="checkbox" id="log_enable_roles" class="log-enable-checkbox" data-category="roles" aria-label="Activer : Rôles des membres">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_moderation" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_roles" class="channel-select" style="min-width: 180px;" aria-label="Salon : Rôles des membres">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Structure -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-sitemap" style="color: #e67e22;"></i> Structure du Serveur</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Créations, modifications et suppressions de salons ou rôles.</p>
+                      <h4 style="margin: 0; color: #fff;">🚀 Boosts</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Boosts reçus et perdus.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_structure" class="log-enable-checkbox" data-category="structure">
+                        <input type="checkbox" id="log_enable_boosts" class="log-enable-checkbox" data-category="boosts" aria-label="Activer : Boosts">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_structure" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_boosts" class="channel-select" style="min-width: 180px;" aria-label="Salon : Boosts">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Bots -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-robot" style="color: #9b59b6;"></i> Activité des Bots</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Ajouts de bots, modifications de profils ou de rôles de bots, messages de bots.</p>
+                      <h4 style="margin: 0; color: #fff;">🔗 Invitations</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Liens d&#x27;invitation créés ou supprimés.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_bots" class="log-enable-checkbox" data-category="bots">
+                        <input type="checkbox" id="log_enable_invites" class="log-enable-checkbox" data-category="invites" aria-label="Activer : Invitations">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_bots" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_invites" class="channel-select" style="min-width: 180px;" aria-label="Salon : Invitations">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Tickets -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-ticket" style="color: #f1c40f;"></i> Transcripts de Tickets</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Transcripts HTML riches générés lors de la fermeture des tickets de support.</p>
+                      <h4 style="margin: 0; color: #fff;">🔊 Vocal</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Connexions, déconnexions, déplacements et sourdines en vocal.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_tickets" class="log-enable-checkbox" data-category="tickets">
+                        <input type="checkbox" id="log_enable_voice" class="log-enable-checkbox" data-category="voice" aria-label="Activer : Vocal">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_tickets" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_voice" class="channel-select" style="min-width: 180px;" aria-label="Salon : Vocal">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Pseudos -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-id-card" style="color: #1abc9c;"></i> Logs des Pseudos & Noms</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Modifications de surnoms (nicknames) et de noms d'affichage des membres.</p>
+                      <h4 style="margin: 0; color: #fff;">🎤 Conférences</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Conférences lancées, modifiées ou terminées.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_pseudo" class="log-enable-checkbox" data-category="pseudo">
+                        <input type="checkbox" id="log_enable_stages" class="log-enable-checkbox" data-category="stages" aria-label="Activer : Conférences">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_pseudo" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_stages" class="channel-select" style="min-width: 180px;" aria-label="Salon : Conférences">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Rôles -->
                   <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-user-tag" style="color: #9b59b6;"></i> Logs des Rôles Membres</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Rôles ajoutés (obtenus) et rôles retirés aux membres du serveur.</p>
+                      <h4 style="margin: 0; color: #fff;">🔨 Modération</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Bannissements, expulsions, exclusions, avertissements, quarantaine.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_roles" class="log-enable-checkbox" data-category="roles">
+                        <input type="checkbox" id="log_enable_moderation" class="log-enable-checkbox" data-category="moderation" aria-label="Activer : Modération">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_roles" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_moderation" class="channel-select" style="min-width: 180px;" aria-label="Salon : Modération">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
                   </div>
-
-                  <!-- Logs Confessions -->
-                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-bottom: 5px; flex-wrap: wrap;">
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 250px;">
-                      <h4 style="margin: 0; color: #fff;"><i class="fa-solid fa-user-secret" style="color: #9b59b6;"></i> Logs des Confessions</h4>
-                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Permet de voir qui a envoyé chaque confession anonyme (visible uniquement par le staff dans ce salon).</p>
+                      <h4 style="margin: 0; color: #fff;">🛡️ Auto-modération</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Messages bloqués par le bot ou par l&#x27;AutoMod de Discord.</p>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
                       <label class="switch-label" style="margin: 0;">
-                        <input type="checkbox" id="log_enable_confessions" class="log-enable-checkbox" data-category="confessions">
+                        <input type="checkbox" id="log_enable_automod" class="log-enable-checkbox" data-category="automod" aria-label="Activer : Auto-modération">
                         <span class="slider"></span>
                       </label>
-                      <select id="log_channel_confessions" class="channel-select" style="min-width: 180px;">
+                      <select id="log_channel_automod" class="channel-select" style="min-width: 180px;" aria-label="Salon : Auto-modération">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">📁 Salons</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Salons créés, modifiés, supprimés et leurs permissions.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_structure" class="log-enable-checkbox" data-category="structure" aria-label="Activer : Salons">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_structure" class="channel-select" style="min-width: 180px;" aria-label="Salon : Salons">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">🎭 Rôles du serveur</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Rôles créés, modifiés ou supprimés, avec le détail des permissions.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_server_roles" class="log-enable-checkbox" data-category="server_roles" aria-label="Activer : Rôles du serveur">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_server_roles" class="channel-select" style="min-width: 180px;" aria-label="Salon : Rôles du serveur">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">🧵 Fils</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Fils et sujets de forum créés, modifiés ou supprimés.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_threads" class="log-enable-checkbox" data-category="threads" aria-label="Activer : Fils">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_threads" class="channel-select" style="min-width: 180px;" aria-label="Salon : Fils">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">😀 Émojis et autocollants</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Émojis, autocollants et sons ajoutés, modifiés ou supprimés.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_emojis" class="log-enable-checkbox" data-category="emojis" aria-label="Activer : Émojis et autocollants">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_emojis" class="channel-select" style="min-width: 180px;" aria-label="Salon : Émojis et autocollants">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">📅 Événements</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Événements Discord créés, modifiés ou supprimés.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_events" class="log-enable-checkbox" data-category="events" aria-label="Activer : Événements">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_events" class="channel-select" style="min-width: 180px;" aria-label="Salon : Événements">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">⚙️ Configuration</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Réglages du serveur, dashboard, connecteur IA, webhooks et bots ajoutés.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_config" class="log-enable-checkbox" data-category="config" aria-label="Activer : Configuration">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_config" class="channel-select" style="min-width: 180px;" aria-label="Salon : Configuration">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">⌨️ Commandes slash</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Commandes du bot utilisées par les membres.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_commands" class="log-enable-checkbox" data-category="commands" aria-label="Activer : Commandes slash">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_commands" class="channel-select" style="min-width: 180px;" aria-label="Salon : Commandes slash">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">🤖 Bots</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Arrivées, rôles et changements qui concernent des bots.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_bots" class="log-enable-checkbox" data-category="bots" aria-label="Activer : Bots">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_bots" class="channel-select" style="min-width: 180px;" aria-label="Salon : Bots">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">💰 Transactions</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Achats, dons, gains et pertes de pièces, regroupés toutes les 5 minutes.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_economy" class="log-enable-checkbox" data-category="economy" aria-label="Activer : Transactions">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_economy" class="channel-select" style="min-width: 180px;" aria-label="Salon : Transactions">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">🎫 Tickets</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Copie des tickets fermés.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_tickets" class="log-enable-checkbox" data-category="tickets" aria-label="Activer : Tickets">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_tickets" class="channel-select" style="min-width: 180px;" aria-label="Salon : Tickets">
+                        <option value="">Sélectionner un salon</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="log-category-row" style="display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 15px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px;">
+                      <h4 style="margin: 0; color: #fff;">🤫 Confessions</h4>
+                      <p style="margin: 3px 0 0; font-size: 0.8rem; color: #8e9297;">Auteur des confessions anonymes. À réserver aux administrateurs.</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 250px;">
+                      <label class="switch-label" style="margin: 0;">
+                        <input type="checkbox" id="log_enable_confessions" class="log-enable-checkbox" data-category="confessions" aria-label="Activer : Confessions">
+                        <span class="slider"></span>
+                      </label>
+                      <select id="log_channel_confessions" class="channel-select" style="min-width: 180px;" aria-label="Salon : Confessions">
                         <option value="">Sélectionner un salon</option>
                       </select>
                     </div>
@@ -4425,7 +4571,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.4.1"></script>
+  <script src="script.js?v=10.5.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>

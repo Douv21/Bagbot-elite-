@@ -587,7 +587,7 @@ module.exports = {
           .setColor('#FF8C00')
           .setTimestamp();
         
-        sendLog(message.guild, 'moderation', logEmbed);
+        sendLog(message.guild, 'automod', logEmbed);
         return; // Ne pas donner d'XP si automod s'applique
       }
     }

@@ -1755,8 +1755,8 @@ client.on('interactionCreate', async interaction => {
       }
     }
 
-    // Log de l'exécution de la commande dans la catégorie 'bots'
-    if (interaction.guild) {
+    // Log de la commande, sauf les confessions : leur auteur n'est noté que dans le salon des confessions
+    if (interaction.guild && command.category !== 'confession') {
       try {
         let subcommand = null;
         try { subcommand = interaction.options?.getSubcommand(false); } catch (_) {}
@@ -1764,17 +1764,16 @@ client.on('interactionCreate', async interaction => {
         if (subcommand) cmdDetails += ` \`${subcommand}\``;
 
         const logEmbed = new EmbedBuilder()
-          .setTitle('🤖 Exécution de Commande Slash')
+          .setTitle('⌨️ Commande Utilisée')
           .setDescription(
-            `**Exécuteur :** ${interaction.user.tag} (<@${interaction.user.id}>) ${interaction.user.bot ? '[BOT]' : ''}\n` +
-            `**Bot Cible / Application :** ${client.user.tag} (<@${client.user.id}>)\n` +
+            `**Membre :** ${interaction.user.tag} (<@${interaction.user.id}>)\n` +
             `**Commande :** ${cmdDetails}\n` +
             `**Salon :** <#${interaction.channelId}>`
           )
           .setColor('#9B59B6')
           .setTimestamp();
 
-        sendLog(interaction.guild, 'bots', logEmbed, { isBot: true });
+        sendLog(interaction.guild, 'commands', logEmbed, { channelId: interaction.channelId });
       } catch (e) {
         console.error('Erreur log commande bots:', e);
       }
@@ -1881,6 +1880,9 @@ client.once('ready', async () => {
     // Anniversaires : annonces du jour, rôle temporaire et reprise de la liste DraftBot
     require('./utils/birthdays').startBirthdays(client);
 
+    // Résumé des transactions dans les logs
+    require('./utils/economyLog').startEconomyLog(client);
+
     // Vérification des drops d'événements par minuteur (toutes les 30s)
     setInterval(() => checkTimerEventDrops(client), 30000);
     checkTimerEventDrops(client);
@@ -1942,6 +1944,14 @@ const parseEmojiForDiscord = (emojiStr, roleId, guild) => {
 
   return targetEmoji;
 };
+
+// Un réglage changé dans le dashboard (processus séparé) est noté dans les logs de configuration
+apiApp.post('/bot/log-config', (req, res) => {
+  const { guildId, userId, path: route } = req.body || {};
+  const guild = client.guilds.cache.get(String(guildId));
+  if (guild && /^\d{15,21}$/.test(String(userId))) require('./utils/configLog').logDashboardChange(guild, String(userId), String(route || ''));
+  res.json({ success: true });
+});
 
 apiApp.post('/bot/event-drop/trigger', async (req, res) => {
   try {

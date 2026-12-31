@@ -40,6 +40,6 @@ module.exports = {
       .setColor('#E67E22')
       .setTimestamp();
 
-    sendLog(newGuild, 'structure', logEmbed);
+    sendLog(newGuild, 'guildUpdate', logEmbed);
   }
 };

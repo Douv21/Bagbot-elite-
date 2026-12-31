@@ -1,5 +1,6 @@
 const { EmbedBuilder, AuditLogEvent } = require('discord.js');
 const { sendLog } = require('../utils/helpers');
+const { permissionDiff, list } = require('../utils/auditEntryLog');
 
 module.exports = {
   name: 'roleUpdate',
@@ -18,7 +19,9 @@ module.exports = {
       changes.push(`**Mentionnable :** \`${oldRole.mentionable ? 'Oui' : 'Non'}\` ➡️ \`${newRole.mentionable ? 'Oui' : 'Non'}\``);
     }
     if (!oldRole.permissions.equals(newRole.permissions)) {
-      changes.push(`**Permissions modifiées** (les permissions de ce rôle ont été éditées)`);
+      const { added, removed } = permissionDiff(oldRole.permissions.bitfield, newRole.permissions.bitfield);
+      if (added.length) changes.push(`✅ **Permissions ajoutées :** ${list(added)}`);
+      if (removed.length) changes.push(`❌ **Permissions retirées :** ${list(removed)}`);
     }
 
     if (changes.length === 0) return;

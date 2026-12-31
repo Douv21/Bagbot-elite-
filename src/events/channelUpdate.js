@@ -49,6 +49,6 @@ module.exports = {
       .setColor('#E67E22')
       .setTimestamp();
 
-    sendLog(newChannel.guild, 'structure', logEmbed);
+    sendLog(newChannel.guild, 'channelUpdate', logEmbed);
   }
 };

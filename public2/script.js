@@ -60,6 +60,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const formConfessions = document.getElementById('form-confessions');
   const formQuarantine = document.getElementById('form-quarantine');
   const formLogs = document.getElementById('form-logs');
+  const logCategories = () => Array.from(document.querySelectorAll('.log-enable-checkbox'), cb => cb.dataset.category);
+  const LOG_FALLBACK = {"boosts": "members", "automod": "moderation", "server_roles": "structure", "commands": "bots"};
   const formAddShopItem = document.getElementById('form-add-shop-item');
   const formAddLevelReward = document.getElementById('form-add-level-reward');
   const formLevelingSettings = document.getElementById('form-leveling-settings');
@@ -826,11 +828,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const activeCategories = logs.events ? logs.events.split(',') : [];
         const isLegacyAll = !logs.events || logs.events === 'all';
-        const categories = ['messages', 'members', 'voice', 'moderation', 'structure', 'bots', 'tickets', 'pseudo', 'roles', 'confessions'];
+        const categories = logCategories();
         
         categories.forEach(cat => {
-          safeSetCheck(`log_enable_${cat}`, isLegacyAll ? true : activeCategories.includes(cat));
-          safeSetVal(`log_channel_${cat}`, channelMap[cat]);
+          // Type ajouté depuis le dernier enregistrement : il suit encore son ancien type
+          const key = cat in channelMap ? cat : LOG_FALLBACK[cat] || cat;
+          safeSetCheck(`log_enable_${cat}`, activeCategories.includes(key) || (isLegacyAll && Boolean(channelMap[key])));
+          safeSetVal(`log_channel_${cat}`, channelMap[key]);
         });
 
         // Shop Items & Level Rewards
@@ -2882,7 +2886,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 4. Logs
   formLogs.addEventListener('submit', (e) => {
     e.preventDefault();
-    const categories = ['messages', 'members', 'voice', 'moderation', 'structure', 'bots', 'tickets', 'pseudo', 'roles', 'confessions'];
+    const categories = logCategories();
     const channelMap = {};
     const checkedEvents = [];
 
