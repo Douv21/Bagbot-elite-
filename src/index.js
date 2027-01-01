@@ -711,6 +711,8 @@ const handleMultiRoleSelect = async (interaction, selectedRoleIds, messageId, se
 
 // Événement d'interaction (Slash Commands)
 client.on('interactionCreate', async interaction => {
+  // Concours et sondages rapides (les droits de /concours et /sondage sont vérifiés dans la commande)
+  if (interaction.customId?.startsWith('fx_') && await require('./utils/features').onComponent(interaction)) return;
   if (interaction.customId?.startsWith('bday_')) {
     return require('./commands/fun/anniversaire').handleComponent(interaction).catch(error => console.error('Erreur menu anniversaire:', error));
   }
@@ -1643,7 +1645,7 @@ client.on('interactionCreate', async interaction => {
       (command.category === 'actions' || 
        command.category === 'game' ||
        (command.category === 'economy' && !['dropargent', 'drop-argent', 'dropkarma', 'drop-karma', 'dropxp', 'drop-xp'].includes(interaction.commandName)) ||
-       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles', 'anniversaire'].includes(interaction.commandName)) &&
+       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles', 'anniversaire', 'concours', 'sondage', 'vocal'].includes(interaction.commandName)) &&
       !['dashboard'].includes(interaction.commandName);
       
     if (!isAllowedForEveryone) {
@@ -1885,6 +1887,9 @@ client.once('ready', async () => {
 
     // Anniversaires : annonces du jour, rôle temporaire et reprise de la liste DraftBot
     require('./utils/birthdays').startBirthdays(client);
+
+    // Pépites, concours, sondages, vocal à la demande, question du jour et sauvegarde
+    require('./utils/features').startFeatures(client);
 
     // Résumé des transactions dans les logs
     require('./utils/economyLog').startEconomyLog(client);
@@ -3600,6 +3605,20 @@ apiApp.post('/bot/autoroles-on-role/sync', async (req, res) => {
     console.error('Erreur autoroles-on-role sync bridge:', error);
     res.status(500).json({ error: error.message });
   }
+});
+
+apiApp.post('/bot/features/action', async (req, res) => {
+  try {
+    const guild = client.guilds.cache.get(String(req.body?.guildId || ''));
+    if (!guild) return res.status(404).json({ error: 'Serveur introuvable.' });
+    res.json({ message: await require('./utils/features').runAction(guild, String(req.body.action || ''), req.body.data || {}, req.body.userId || null) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+apiApp.post('/bot/backup', async (req, res) => {
+  try { res.json(await require('./utils/features/backup').run()); } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
 apiApp.post('/bot/birthdays/import', async (req, res) => {

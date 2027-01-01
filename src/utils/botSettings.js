@@ -1,10 +1,13 @@
 /** Réglages du bot modifiables par le pont MCP : rappel de bump et annonces d'anniversaire. */
 const { PermissionFlagsBits, ChannelType } = require('discord.js');
-const { getBumpConfig, updateBumpConfig, isModuleEnabled } = require('../database/db');
+const { getBumpConfig, updateBumpConfig, isModuleEnabled, getAutoThreadChannels, updateAutoThreadChannels } = require('../database/db');
 const birthdays = require('./birthdays');
 const { readMenu } = require('./actionPingSetup');
 const { validateRoleMenuUpdate, updateRoleMenuMessage } = require('./roleMenuPublisher');
 const { validateArrange, arrangeRoles } = require('./roleArranger');
+
+const { FEATURES, getFeature, mergeFeature, saveFeature } = require('./features/config');
+const { cleanChannels } = require('./features/images');
 
 const has = (o, k) => o[k] !== undefined;
 
@@ -33,7 +36,7 @@ async function validateNotify(guild, n) {
 }
 
 async function validate(guild, p) {
-  if (!p.bump && !p.birthdays) throw new Error('Aucun réglage demandé.');
+  if (!p.bump && !p.birthdays && !p.features && !p.imageChannels) throw new Error('Aucun réglage demandé.');
   const out = {};
   if (p.bump) {
     const channel = textChannel(guild, p.bump.channelId), role = guild.roles.cache.get(String(p.bump.roleId));
@@ -50,7 +53,38 @@ async function validate(guild, p) {
     if (has(b, 'ping') && typeof b.ping !== 'boolean') throw new Error('ping invalide.');
     out.birthdays = { channel, notify: b.notify ? await validateNotify(guild, b.notify) : null, config: { ...current, channel_id: channel.id, hour, title: b.title ?? current.title, message: b.message ?? current.message, ping: b.ping ?? Boolean(current.ping) } };
   }
+  if (p.features) {
+    out.features = Object.entries(p.features).map(([name, changes]) => {
+      if (!Object.hasOwn(FEATURES, name)) throw new Error('Fonction inconnue : ' + name);
+      const next = mergeFeature(guild.id, name, changes);
+      for (const f of FEATURES[name].fields) {
+        if (!has(changes, f.key)) continue;
+        const value = next[f.key];
+        if (f.type === 'channel' && value) textChannel(guild, value);
+        if (f.type === 'voices') for (const id of value) if (guild.channels.cache.get(id)?.type !== ChannelType.GuildVoice) throw new Error('Salon vocal introuvable : ' + id);
+        if (f.type === 'channels') for (const id of value) if (!guild.channels.cache.has(id)) throw new Error('Salon introuvable : ' + id);
+        for (const id of f.type === 'role' ? [value].filter(Boolean) : f.type === 'roles' ? value : []) if (id === guild.id || !guild.roles.cache.has(id)) throw new Error('Rôle introuvable : ' + id);
+      }
+      return { name, changes, next };
+    });
+  }
+  if (p.imageChannels) {
+    out.images = cleanChannels(p.imageChannels);
+    out.images.forEach(c => textChannel(guild, c.channel_id));
+  }
   return out;
+}
+
+/** Valeur lisible d'un réglage, pour le message d'approbation. */
+function shown(guild, field, value) {
+  const channel = id => '#' + (guild.channels.cache.get(id)?.name || id), role = id => guild.roles.cache.get(id)?.name || id;
+  if (field.type === 'bool') return value ? 'oui' : 'non';
+  if (field.type === 'channel') return value ? channel(value) : 'aucun';
+  if (field.type === 'role') return value ? role(value) : 'aucun';
+  if (field.type === 'channels' || field.type === 'voices') return value.map(channel).join(', ') || 'aucun';
+  if (field.type === 'roles') return value.map(role).join(', ') || 'aucun';
+  if (field.type === 'select') return field.options.find(([k]) => k === value)[1];
+  return String(value) || 'vide';
 }
 
 async function summarizeBotSettings(guild, p) {
@@ -59,7 +93,14 @@ async function summarizeBotSettings(guild, p) {
   if (u.birthdays) lines.push(`• Anniversaires : annoncés dans #${u.birthdays.channel.name} à ${u.birthdays.config.hour} h${u.birthdays.config.ping ? ', avec le ping de la personne' : ', sans ping'}`, `• Titre : ${u.birthdays.config.title}`, `• Message : ${u.birthdays.config.message}`);
   const n = u.birthdays?.notify;
   if (n) lines.push(`• Créer le rôle « ${n.name} », sans permission, sous « ${n.anchor.name} » : il sera mentionné à chaque anniversaire`, `• Ajouter le choix « ${p.birthdays.notify.menu.label} » au menu « ${p.birthdays.notify.menu.placeholder} » dans #${n.menu.channel.name} et dans /roles`);
-  return lines.join('\n').slice(0, 1700);
+  for (const f of u.features || []) lines.push(`• ${FEATURES[f.name].label}`, ...FEATURES[f.name].fields.filter(x => has(f.changes, x.key)).map(x => `   – ${x.label} : ${shown(guild, x, f.next[x.key])}`));
+  if (u.images) {
+    lines.push('• Salons images et fils automatiques (remplace la liste actuelle) :');
+    for (const c of u.images) lines.push(`   – #${guild.channels.cache.get(c.channel_id).name} : ${c.image_only ? (c.allow_video ? 'images et vidéos seulement' : 'images seulement') : 'tous les messages'}, ${c.create_thread ? 'avec un fil' : 'sans fil'}`);
+  }
+  const text = lines.join('\n');
+  if (text.length > 1700) throw new Error('Demande trop longue pour être affichée en entier : fais-la en plusieurs fois.');
+  return text;
 }
 
 async function applyBotSettings(guild, p, reason) {
@@ -77,7 +118,9 @@ async function applyBotSettings(guild, p, reason) {
   }
   if (u.bump) updateBumpConfig(guild.id, u.bump.channel.id, u.bump.role.id);
   if (u.birthdays) birthdays.saveConfig(guild.id, u.birthdays.config);
-  return { id: guild.id, name: 'Réglé : ' + [u.bump && 'rappel de bump', u.birthdays && 'anniversaires'].filter(Boolean).join(' et ') };
+  for (const f of u.features || []) saveFeature(guild.id, f.name, f.changes);
+  if (u.images) updateAutoThreadChannels(guild.id, u.images);
+  return { id: guild.id, name: 'Réglé : ' + [u.bump && 'rappel de bump', u.birthdays && 'anniversaires', ...(u.features || []).map(f => FEATURES[f.name].label), u.images && 'salons images'].filter(Boolean).join(', ') };
 }
 
 /** Réglages actuels, visibles dans bagbot_get_server. */
@@ -85,6 +128,8 @@ function readBotSettings(guild) {
   const bump = getBumpConfig(guild.id), b = birthdays.getConfig(guild.id);
   return {
     logs: require('./logSetup').readLogs(guild.id),
+    features: Object.fromEntries(Object.keys(FEATURES).map(name => [name, getFeature(guild.id, name)])),
+    imageChannels: getAutoThreadChannels(guild.id),
     bump: { channelId: bump.reminder_channel, roleId: bump.reminder_role },
     birthdays: { enabled: isModuleEnabled(guild.id, 'birthdays'), channelId: b.channel_id, roleId: b.role_id, notifyRoleId: b.notify_role_id, hour: b.hour, ping: Boolean(b.ping), title: b.title, message: b.message, saved: birthdays.getBirthdays(guild.id).length }
   };

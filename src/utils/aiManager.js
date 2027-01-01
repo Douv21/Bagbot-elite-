@@ -1,10 +1,11 @@
 const { db, getAiKeys, getAiConfig } = require('../database/db');
-const { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiModel: currentGeminiModel, currentModels } = require('./aiModels');
+const { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiModel: currentGeminiModel, nvidiaModel, NVIDIA_SUPER, NVIDIA_ULTRA, currentModels } = require('./aiModels');
 
 // Index de rotation pour répartition équitable des clés
 const keyRotationIndex = {
   groq: 0,
-  gemini: 0
+  gemini: 0,
+  nvidia: 0
 };
 
 function isRefusalResponse(text) {
@@ -218,6 +219,63 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
 }
 
 /**
+ * Appelle l'API NVIDIA (Nemotron, compatible OpenAI). Si Ultra n'est pas ouvert à ce compte ou ne répond pas, Super prend le relais.
+ */
+async function callNvidiaApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 15000, reasoningEffort = 'none' } = {}) {
+  const messages = [
+    ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+    ...(messagesHistory?.length ? messagesHistory : [{ role: 'user', content: userPrompt }])
+  ];
+  const started = Date.now();
+  let lastError = null;
+  for (const target of new Set([nvidiaModel(model), NVIDIA_SUPER])) {
+    const left = timeoutMs - (Date.now() - started);
+    if (left < 1000) break;
+    // Ultra a souvent une file d'attente : on garde du temps pour Super
+    const budget = target === NVIDIA_ULTRA ? Math.max(1000, Math.round(left * 0.65)) : left;
+    try {
+      const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ model: target, messages, temperature: Math.min(1, Math.max(0.01, temperature)), max_tokens: reasoningEffort === 'none' ? maxTokens : maxTokens + 8000, stream: false, reasoning_effort: reasoningEffort }),
+        signal: AbortSignal.timeout(budget)
+      });
+      if (response.status !== 200) {
+        const text = await response.text().catch(() => '');
+        lastError = new Error(`NVIDIA API (${target}) HTTP ${response.status}: ${text.substring(0, 200)}`);
+        if (response.status === 401 || response.status === 403) throw lastError;
+        continue;
+      }
+      const data = await response.json();
+      const content = String(data?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      if (content) return content;
+      lastError = new Error(`NVIDIA API (${target}) : réponse vide`);
+    } catch (error) {
+      if (/HTTP 40[13]/.test(error.message)) throw error;
+      lastError = error.name === 'TimeoutError' ? new Error(`NVIDIA API (${target}) : pas de réponse à temps`) : error;
+    }
+  }
+  throw lastError || new Error('NVIDIA API indisponible');
+}
+
+/** Demande à une IA précise ('groq', 'gemini', 'nvidia-super', 'nvidia-ultra'). null si elle n'a pas de clé active. */
+async function askProvider(provider, { systemPrompt, userPrompt, temperature = 0.7, maxTokens = 500, timeoutMs = 20000 }) {
+  const name = provider.startsWith('nvidia') ? 'nvidia' : provider;
+  const keys = getAiKeys(name, 'text').filter(k => k.is_active === 1);
+  if (!keys.length) return null;
+  const config = currentModels(getAiConfig() || {});
+  let lastError = null;
+  for (const { api_key: key } of keys) {
+    try {
+      if (name === 'groq') return await callGroqApi(key, config.groq_text_model, systemPrompt, userPrompt, temperature, maxTokens, null, { timeoutMs });
+      if (name === 'gemini') return await callGeminiApi(key, config.gemini_model, systemPrompt, userPrompt, temperature, maxTokens, null, null, { timeoutMs });
+      return await callNvidiaApi(key, provider === 'nvidia-ultra' ? NVIDIA_ULTRA : NVIDIA_SUPER, systemPrompt, userPrompt, temperature, maxTokens, null, { timeoutMs });
+    } catch (error) { lastError = error; }
+  }
+  throw lastError;
+}
+
+/**
  * Appelle une instance locale ou distante Ollama (avec timeout rapide de 2.5s et fallback LAN/Public)
  */
 async function callOllamaApi(hostUrl, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null) {
@@ -421,6 +479,7 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
   const ollamaKeys = activeKeys.filter(k => k.provider === 'ollama');
   const groqKeys = activeKeys.filter(k => k.provider === 'groq');
   const geminiKeys = activeKeys.filter(k => k.provider === 'gemini');
+  const nvidiaKeys = activeKeys.filter(k => k.provider === 'nvidia');
 
   // Déterminer les modèles à utiliser selon la catégorie
   let groqModel = config.groq_text_model;
@@ -494,6 +553,20 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     return null;
   };
 
+  const tryNvidiaPool = async timeoutMs => {
+    for (let i = 0; i < nvidiaKeys.length; i++) {
+      const keyObj = nvidiaKeys[(keyRotationIndex.nvidia + i) % nvidiaKeys.length];
+      try {
+        const result = await callNvidiaApi(keyObj.api_key, config.nvidia_model, systemPrompt, userPrompt, temperature, maxTokens, messagesHistory, { timeoutMs });
+        keyRotationIndex.nvidia = (keyRotationIndex.nvidia + i + 1) % nvidiaKeys.length;
+        if (!isRefusalResponse(result)) return result;
+      } catch (err) {
+        console.warn(`[AI Manager] Clé NVIDIA ID ${keyObj.id} (${keyObj.label}) échouée : ${err.message}`);
+      }
+    }
+    return null;
+  };
+
   // Pour la catégorie vision : Gemini → Groq → Ollama local (moondream/llava)
   if (category === 'vision') {
     const resGemini = await tryGeminiPool();
@@ -517,9 +590,13 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
   }
 
   // Chaîne de fallback :
-  // SFW  : Groq (rapide) → Gemini → Ollama → Pollinations
+  // SFW  : Groq (rapide) → Gemini → NVIDIA → Ollama → Pollinations (NVIDIA d'abord s'il est choisi comme prioritaire)
   // NSFW : Gemini (permissif) → Groq (fallback si Gemini indispo) → Ollama → Pollinations
   if (!skipGroqForNsfw) {
+    if (config.preferred_provider === 'nvidia') {
+      const resFirst = await tryNvidiaPool(cloudOnly ? 5000 : 12000);
+      if (resFirst) return resFirst;
+    }
     // SFW : Groq en priorité
     const resGroq = await tryGroqPool();
     if (resGroq) return resGroq;
@@ -536,8 +613,14 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     if (resGroqFallback) return resGroqFallback;
   }
 
+  // NVIDIA n'est jamais utilisé pour le contenu adulte
+  if (!skipGroqForNsfw && config.preferred_provider !== 'nvidia') {
+    const resNvidia = await tryNvidiaPool(cloudOnly ? 5000 : 15000);
+    if (resNvidia) return resNvidia;
+  }
+
   // Réponse rapide demandée : ne pas enchaîner sur les secours lents
-  if (cloudOnly) throw new Error('Groq et Gemini indisponibles.');
+  if (cloudOnly) throw new Error('Groq, Gemini et NVIDIA indisponibles.');
 
   // Ollama Freebox (Qwen 0.5b RAM-safe)
   const resOllama = await tryOllamaPool();
@@ -552,12 +635,12 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
 
 /**
  * Demande une réponse JSON longue à Groq ou Gemini (sans les secours lents ni les services sans clé).
- * provider : 'auto', 'groq' ou 'gemini'. Renvoie { data, provider } ; lève une erreur lisible sinon.
+ * provider : 'auto', 'groq', 'gemini' ou 'nvidia'. Renvoie { data, provider } ; lève une erreur lisible sinon.
  */
 async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000, deep = false }) {
   const config = currentModels(getAiConfig() || {});
   const keys = getAiKeys(null, 'server').filter(k => k.is_active === 1);
-  const order = provider === 'auto' ? ['gemini', 'groq'] : [provider];
+  const order = provider === 'auto' ? ['gemini', 'groq', 'nvidia'] : [provider];
   const usable = keys.filter(k => order.includes(k.provider)).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   if (!usable.length) throw new Error('Aucune clé active pour ce fournisseur. Ajoutez-en une dans « Clés et modèles IA ».');
 
@@ -565,10 +648,12 @@ async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPr
   const geminiModels = [...new Set([deep ? 'gemini-3.8-flash' : null, config.gemini_model].filter(Boolean))];
   let lastError = null;
   for (const key of usable) {
-    for (const model of key.provider === 'gemini' ? geminiModels : [config.groq_server_model]) {
+    for (const model of key.provider === 'gemini' ? geminiModels : [key.provider === 'nvidia' ? config.nvidia_model : config.groq_server_model]) {
       try {
         const options = { timeoutMs, json: true, reasoningEffort: deep ? 'high' : 'low' };
-        const text = key.provider === 'groq'
+        const text = key.provider === 'nvidia'
+          ? await callNvidiaApi(key.api_key, model, `${systemPrompt}\nRéponds uniquement avec un objet JSON valide.`, userPrompt, 0.3, maxTokens, null, { timeoutMs, reasoningEffort: deep ? 'high' : 'none' })
+          : key.provider === 'groq'
           ? await callGroqApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens, null, options)
           : await callGeminiApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens * 3, null, null, options);
         const match = text.match(/\{[\s\S]*\}/);
@@ -783,6 +868,15 @@ function hasNsfwProvider() {
   return getAiKeys(null, 'text').some(k => k.is_active === 1 && k.provider === 'groq');
 }
 
+/** Interroge un modèle précis, sans passer à l'autre en cas d'échec. */
+async function testNvidiaModel(apiKey, model) {
+  const response = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+    method: 'POST', headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Réponds : ok' }], max_tokens: 10, stream: false, reasoning_effort: 'none' }), signal: AbortSignal.timeout(20000)
+  });
+  if (response.status !== 200) throw new Error(`NVIDIA API HTTP ${response.status}: ${(await response.text().catch(() => '')).slice(0, 150)}`);
+}
+
 async function testAiKey(provider, apiKey) {
   try {
     if (provider === 'groq') {
@@ -791,6 +885,10 @@ async function testAiKey(provider, apiKey) {
     } else if (provider === 'gemini') {
       const res = await callGeminiApi(apiKey, null, 'Test', 'Bonjour', 0.5, 10);
       return { success: true, message: `✅ Clé Gemini valide ! Réponse : "${res.substring(0, 50)}"` };
+    } else if (provider === 'nvidia') {
+      const out = [];
+      for (const [label, model] of [['Super', NVIDIA_SUPER], ['Ultra', NVIDIA_ULTRA]]) out.push(await testNvidiaModel(apiKey, model).then(() => `${label} répond`, err => { if (/HTTP 40[13]/.test(err.message) && label === 'Super') throw err; return `${label} indisponible pour ce compte`; }));
+      return { success: !out.every(t => t.includes('indisponible')), message: `✅ Clé NVIDIA : ${out.join(', ')}.`, error: `Clé NVIDIA : ${out.join(', ')}.` };
     } else if (provider === 'ollama') {
       const hostUrl = apiKey || 'http://127.0.0.1:11434';
       const res = await callOllamaApi(hostUrl, 'qwen2.5:7b', 'Test', 'Bonjour', 0.5, 10);
@@ -819,6 +917,8 @@ module.exports = {
   callGroqApi,
   callGroqVisionApi,
   callGeminiApi,
+  callNvidiaApi,
+  askProvider,
   callOllamaApi,
   callPollinationsFallback,
   generateAiCompletion,

@@ -3466,11 +3466,10 @@ app.post('/api/config/autothread', (req, res) => {
     const { channels } = req.body || {};
     if (!Array.isArray(channels)) return res.status(400).json({ error: 'Channels must be an array' });
 
-    updateAutoThreadChannels(guildId, channels);
+    updateAutoThreadChannels(guildId, require('./utils/features/images').cleanChannels(channels));
     res.json({ success: true });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    res.status(400).json({ error: error.message });
   }
 });
 
@@ -3868,13 +3867,14 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
 
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
+    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model, nvidia_model } = req.body || {};
     updateAiConfig(null, {
       preferred_provider: preferred_provider || 'auto',
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
-      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite',
+      nvidia_model: require('./utils/aiModels').nvidiaModel(nvidia_model)
     });
     res.json({ success: true });
   } catch (error) {
@@ -4318,6 +4318,52 @@ app.post('/api/birthdays/import', birthdayRoute(async (guildId, body) => {
   if (!response.ok) throw new Error(result.error || 'Import impossible.');
   return result;
 }));
+
+// --- ANIMATION : pépites, question du jour, concours, sondages, vocal à la demande ---
+const featureRoute = handler => async (req, res) => {
+  const guildId = getReqGuildId(req);
+  if (!guildId) return res.status(400).json({ error: 'Aucun serveur sélectionné.' });
+  try { res.json(await handler(guildId, req.body || {}, req)); } catch (error) { res.status(400).json({ error: error.message }); }
+};
+const askBot = async (path, body, timeoutMs = 90000) => {
+  const response = await fetch(`http://127.0.0.1:${process.env.BOT_API_PORT || 49605}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) }).catch(() => { throw new Error('Le bot ne répond pas.'); });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Action impossible.');
+  return result;
+};
+const featureDetails = (guildId, feature) => {
+  if (feature === 'qotd') return require('./utils/features/qotd').list(guildId);
+  if (feature === 'giveaways') return require('./utils/features/giveaways').list(guildId);
+  if (feature === 'polls') return require('./utils/features/polls').list(guildId);
+  return null;
+};
+const guildFeature = name => {
+  if (!Object.hasOwn(require('./utils/features/config').FEATURES, name)) throw new Error('Fonction inconnue.');
+  return name;
+};
+app.get('/api/features/:feature', featureRoute((guildId, _, req) => {
+  const { FEATURES, getFeature } = require('./utils/features/config'), feature = guildFeature(req.params.feature);
+  return { schema: FEATURES[feature], config: getFeature(guildId, feature), details: featureDetails(guildId, feature) };
+}));
+app.post('/api/features/qotd/add', featureRoute((guildId, body) => {
+  const { add } = require('./utils/features/qotd');
+  const lines = String(body.text || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 100);
+  if (!lines.length) throw new Error('Écrivez au moins une question.');
+  lines.forEach(line => add(guildId, line));
+  return { message: `${lines.length} question(s) ajoutée(s).` };
+}));
+app.post('/api/features/qotd/remove', featureRoute((guildId, body) => ({ success: require('./utils/features/qotd').remove(guildId, body.id) })));
+app.post('/api/features/:feature/action', featureRoute((guildId, body, req) => askBot('/bot/features/action', { guildId, action: body.action, data: body.data, userId: req.session.user.id })));
+app.post('/api/features/:feature', featureRoute((guildId, body, req) => ({ config: require('./utils/features/config').saveFeature(guildId, guildFeature(req.params.feature), body.config) })));
+
+// Sauvegarde du bot (propriétaire seulement, voir dashboardAuth)
+const backupRoute = handler => async (req, res) => { try { res.json(await handler(req.body || {})); } catch (error) { res.status(400).json({ error: error.message }); } };
+app.get('/api/backup', backupRoute(() => {
+  const { BACKUP, getFeature } = require('./utils/features/config');
+  return { schema: BACKUP, config: getFeature(null, 'backup'), details: require('./utils/features/backup').status() };
+}));
+app.post('/api/backup', backupRoute(body => ({ config: require('./utils/features/config').saveFeature(null, 'backup', body.config) })));
+app.post('/api/backup/run', backupRoute(() => askBot('/bot/backup', {}, 300000)));
 
 // Configuration des rappels de Bump
 app.get('/api/config/bump', (req, res) => {

@@ -1,0 +1,51 @@
+/** Point d'entrée des fonctions d'animation : événements, minuteries, boutons, et actions demandées par le dashboard. */
+const starboard = require('./starboard');
+const qotd = require('./qotd');
+const giveaways = require('./giveaways');
+const polls = require('./polls');
+const voice = require('./voice');
+const backup = require('./backup');
+
+const safe = (label, task) => Promise.resolve().then(task).catch(error => console.error(`[${label}]`, error.message));
+
+/** À appeler une seule fois, quand le bot est prêt. */
+function startFeatures(client) {
+  for (const event of ['messageReactionAdd', 'messageReactionRemove']) client.on(event, (reaction, user) => { if (!user.bot) safe('Pépites', () => starboard.onReaction(reaction)); });
+  client.on('messageDelete', message => safe('Pépites', () => starboard.onDelete(message)));
+  client.on('messageDeleteBulk', messages => messages.forEach(message => safe('Pépites', () => starboard.onDelete(message))));
+  client.on('voiceStateUpdate', (before, after) => safe('Vocal', () => voice.onVoice(before, after)));
+  setInterval(() => { safe('Concours', () => giveaways.tick(client)); safe('Sondages', () => polls.tick(client)); }, 15000);
+  let busy = false;
+  const slow = async () => { if (busy) return; busy = true; await safe('Question du jour', () => qotd.tick(client)); await safe('Sauvegarde', () => backup.tick()); busy = false; };
+  setInterval(slow, 60000);
+  safe('Vocal', () => voice.sweep(client));
+  slow();
+}
+
+/** Boutons « fx_… ». Renvoie true si l'interaction a été prise en charge. */
+async function onComponent(interaction) {
+  const handler = interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
+  if (!handler || !interaction.isButton()) return false;
+  try { await handler.onButton(interaction); } catch (error) {
+    console.error('[Animation] Bouton :', error.message);
+    if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Action impossible pour le moment.', ephemeral: true }).catch(() => null);
+  }
+  return true;
+}
+
+/** Actions du dashboard qui ont besoin du bot. */
+async function runAction(guild, action, data = {}, userId = null) {
+  switch (action) {
+    case 'qotd-publish': { const q = await qotd.publish(guild, { manual: true }); return `Publiée dans #${q.channel.name} : ${q.text}`; }
+    case 'qotd-generate': return `Ajoutée à la file : ${(await qotd.generate(guild.id)).text}`;
+    case 'giveaway-create': return `Concours publié dans #${(await giveaways.create(guild, { ...data, hostId: userId })).channel.name}.`;
+    case 'giveaway-end': { const ids = await giveaways.finish(guild, data.id); return ids?.length ? 'Gagnants tirés au sort.' : 'Concours terminé sans gagnant.'; }
+    case 'giveaway-reroll': await giveaways.reroll(guild, data.id); return 'Nouveau gagnant tiré au sort.';
+    case 'giveaway-cancel': await giveaways.cancel(guild, data.id); return 'Concours annulé.';
+    case 'poll-create': return `Sondage publié dans #${(await polls.create(guild, { ...data, authorId: userId })).channel.name}.`;
+    case 'poll-end': await polls.finish(guild, data.id); return 'Sondage terminé.';
+    default: throw new Error('Action inconnue.');
+  }
+}
+
+module.exports = { startFeatures, onComponent, runAction };

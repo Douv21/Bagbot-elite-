@@ -1077,6 +1077,9 @@ function initDatabase() {
       PRIMARY KEY (guild_id, channel_id)
     )
   `).run();
+  for (const column of ["thread_name TEXT DEFAULT ''", 'archive_minutes INTEGER DEFAULT 1440', 'allow_video INTEGER DEFAULT 1', 'create_thread INTEGER DEFAULT 1']) {
+    try { db.prepare(`ALTER TABLE autothread_channels ADD COLUMN ${column}`).run(); } catch (_) { /* déjà présente */ }
+  }
 
   // 27. Statistiques des sessions de comptage (Leaderboard par session)
   db.prepare(`
@@ -1131,6 +1134,7 @@ function initDatabase() {
     FROM ai_config ORDER BY rowid LIMIT 1
   `).run();
   db.prepare('INSERT OR IGNORE INTO ai_config_global (id) VALUES (1)').run();
+  try { db.prepare("ALTER TABLE ai_config_global ADD COLUMN nvidia_model TEXT DEFAULT 'nvidia/nemotron-3.5-super-vl-120b-a12b'").run(); } catch (_) { /* déjà présente */ }
 
   // 30. Système Star de la Semaine
   db.prepare(`
@@ -1615,9 +1619,9 @@ const getAutoThreadChannels = (guildId) => {
 
 const updateAutoThreadChannels = (guildId, channels) => {
   db.prepare('DELETE FROM autothread_channels WHERE guild_id = ?').run(guildId);
-  const insert = db.prepare('INSERT INTO autothread_channels (guild_id, channel_id, image_only) VALUES (?, ?, ?)');
+  const insert = db.prepare('INSERT INTO autothread_channels (guild_id, channel_id, image_only, allow_video, create_thread, thread_name, archive_minutes) VALUES (?, ?, ?, ?, ?, ?, ?)');
   for (const ch of channels) {
-    insert.run(guildId, ch.channel_id, ch.image_only ? 1 : 0);
+    insert.run(guildId, ch.channel_id, ch.image_only ? 1 : 0, ch.allow_video ?? 1, ch.create_thread ?? 1, ch.thread_name || '', ch.archive_minutes || 1440);
   }
 };
 
@@ -1666,7 +1670,7 @@ const getAiConfig = (_guildId = null) => {
 
 const updateAiConfig = (_guildId, updates) => {
   const fields = Object.keys(updates).filter(k => [
-    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model'
+    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model', 'nvidia_model'
   ].includes(k));
   if (!fields.length) return { changes: 0 };
   const values = fields.map(k => updates[k]);

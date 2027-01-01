@@ -12,7 +12,7 @@
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.4.0">
+  <link rel="stylesheet" href="theme.css?v=1.5.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -91,6 +91,9 @@
               <button type="button" class="tab-btn" data-tab="tab-birthdays" data-desc="Fêter les membres, reprendre la liste DraftBot" data-keywords="anniversaire birthday draftbot date"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i><span>Anniversaires</span></button>
               <button type="button" class="tab-btn" data-tab="tab-bump" data-desc="Prévenir quand le serveur peut être bumpé" data-keywords="disboard"><i class="fa-solid fa-bell" aria-hidden="true"></i><span>Rappels de bump</span></button>
               <button type="button" class="tab-btn" data-tab="tab-sondage" data-desc="Sondages et évaluations" data-keywords="sondage questionnaire google"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Formulaires</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-qotd" data-desc="Une question par jour, écrite par vous ou par l&#x27;IA" data-keywords="question quotidienne ia nvidia gemini groq qotd"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>Question du jour</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-polls" data-desc="Vote par boutons, résultats en direct" data-keywords="sondage vote poll"><i class="fa-solid fa-square-poll-vertical" aria-hidden="true"></i><span>Sondages rapides</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-starboard" data-desc="Reprendre les messages les plus aimés" data-keywords="starboard étoile meilleurs messages"><i class="fa-solid fa-gem" aria-hidden="true"></i><span>Pépites</span></button>
             </div></div>
           </section>
           <section class="nav-group sidebar-category" data-category="roles" style="--accent:#37c8c3">
@@ -101,9 +104,10 @@
               <button type="button" class="tab-btn" data-tab="tab-reorg" data-desc="L'IA propose un plan, vous validez" data-keywords="réorganiser organiser ranger salons catégories permissions ia groq gemini"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Réorganiser avec l'IA</span></button>
               <button type="button" class="tab-btn" data-tab="tab-autoroles" data-desc="Donner un rôle à l&#x27;arrivée" data-keywords="auto-rôles"><i class="fa-solid fa-user-plus" aria-hidden="true"></i><span>Rôles automatiques</span></button>
               <button type="button" class="tab-btn" data-tab="tab-reactionroles" data-desc="Boutons, menus et réactions" data-keywords="reaction role"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i><span>Rôles à choisir</span></button>
-              <button type="button" class="tab-btn" data-tab="tab-autothread" data-desc="Ouvrir un fil sous chaque message" data-keywords="auto-thread"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Fils automatiques</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-autothread" data-desc="Salons images seulement, fil sous chaque message" data-keywords="auto-thread image photo selfie"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Fils automatiques</span></button>
               <button type="button" class="tab-btn" data-tab="tab-forums" data-desc="Garder les fils de forum ouverts" data-keywords="forum archive"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span>Forums illimités</span></button>
               <button type="button" class="tab-btn" data-tab="tab-confessions" data-desc="Salons de confession et validation" data-keywords="anonyme"><i class="fa-solid fa-mask" aria-hidden="true"></i><span>Confessions anonymes</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-voice" data-desc="Un salon vocal créé quand on le rejoint" data-keywords="vocal temporaire salon"><i class="fa-solid fa-microphone-lines" aria-hidden="true"></i><span>Vocal à la demande</span></button>
             </div></div>
           </section>
           <section class="nav-group sidebar-category" data-category="moderation" style="--accent:#ff6b6b">
@@ -133,6 +137,7 @@
               <button type="button" class="tab-btn" data-tab="tab-quests" data-desc="Objectifs et récompenses" data-keywords=""><i class="fa-solid fa-scroll" aria-hidden="true"></i><span>Quêtes</span></button>
               <button type="button" class="tab-btn" data-tab="tab-star" data-desc="Élection et classement" data-keywords=""><i class="fa-solid fa-star" aria-hidden="true"></i><span>Star de la semaine</span></button>
               <button type="button" class="tab-btn" data-tab="tab-counting" data-desc="Compter ensemble, un par un" data-keywords="compter"><i class="fa-solid fa-calculator" aria-hidden="true"></i><span>Salons de comptage</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-giveaways" data-desc="Lots à gagner et tirage au sort" data-keywords="giveaway cadeau tirage"><i class="fa-solid fa-gift" aria-hidden="true"></i><span>Concours</span></button>
             </div></div>
           </section>
           <section class="nav-group sidebar-category" data-category="progression" style="--accent:#ffb454">
@@ -199,6 +204,9 @@
                 <li><button type="button" data-open-tab="tab-birthdays"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i><span><b>Anniversaires</b><small>Fêter les membres, reprendre la liste DraftBot</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-bump"><i class="fa-solid fa-bell" aria-hidden="true"></i><span><b>Rappels de bump</b><small>Prévenir quand le serveur peut être bumpé</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-sondage"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span><b>Formulaires</b><small>Sondages et évaluations</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-qotd"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span><b>Question du jour</b><small>Une question par jour, écrite par vous ou par l&#x27;IA</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-polls"><i class="fa-solid fa-square-poll-vertical" aria-hidden="true"></i><span><b>Sondages rapides</b><small>Vote par boutons, résultats en direct</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-starboard"><i class="fa-solid fa-gem" aria-hidden="true"></i><span><b>Pépites</b><small>Reprendre les messages les plus aimés</small></span></button></li>
               </ul>
             </section>
             <section class="hub-card" style="--accent:#37c8c3">
@@ -210,6 +218,7 @@
                 <li><button type="button" data-open-tab="tab-autothread"><i class="fa-solid fa-comments" aria-hidden="true"></i><span><b>Fils automatiques</b><small>Ouvrir un fil sous chaque message</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-forums"><i class="fa-solid fa-box-archive" aria-hidden="true"></i><span><b>Forums illimités</b><small>Garder les fils de forum ouverts</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-confessions"><i class="fa-solid fa-mask" aria-hidden="true"></i><span><b>Confessions anonymes</b><small>Salons de confession et validation</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-voice"><i class="fa-solid fa-microphone-lines" aria-hidden="true"></i><span><b>Vocal à la demande</b><small>Un salon vocal créé quand on le rejoint</small></span></button></li>
               </ul>
             </section>
             <section class="hub-card" style="--accent:#ff6b6b">
@@ -235,6 +244,7 @@
                 <li><button type="button" data-open-tab="tab-quests"><i class="fa-solid fa-scroll" aria-hidden="true"></i><span><b>Quêtes</b><small>Objectifs et récompenses</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-star"><i class="fa-solid fa-star" aria-hidden="true"></i><span><b>Star de la semaine</b><small>Élection et classement</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-counting"><i class="fa-solid fa-calculator" aria-hidden="true"></i><span><b>Salons de comptage</b><small>Compter ensemble, un par un</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-giveaways"><i class="fa-solid fa-gift" aria-hidden="true"></i><span><b>Concours</b><small>Lots à gagner et tirage au sort</small></span></button></li>
               </ul>
             </section>
             <section class="hub-card" style="--accent:#ffb454">
@@ -310,9 +320,10 @@
                   <div class="form-group">
                     <label for="reorg-provider">IA</label>
                     <select id="reorg-provider">
-                      <option value="auto">Automatique (Gemini, puis Groq)</option>
+                      <option value="auto">Automatique (Gemini, Groq, puis NVIDIA)</option>
                       <option value="gemini">Gemini</option>
                       <option value="groq">Groq</option>
+                      <option value="nvidia">NVIDIA Nemotron</option>
                     </select>
                   </div>
                   <label class="checkbox-group reorg-perms"><input type="checkbox" id="reorg-with-permissions"><span>Proposer aussi des permissions</span></label>
@@ -1263,8 +1274,22 @@
                       Images Uniquement 🖼️
                     </label>
                   </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1 feature-switch"><input type="checkbox" id="autothread-allow-video" checked><label for="autothread-allow-video">Accepter aussi les vidéos</label></div>
+                  <div class="form-group flex-1 feature-switch"><input type="checkbox" id="autothread-create-thread" checked><label for="autothread-create-thread">Ouvrir un fil sous chaque publication</label></div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group flex-1">
+                    <label for="autothread-name">Nom du fil :</label>
+                    <input type="text" id="autothread-name" maxlength="80" placeholder="Discussion - {pseudo}">
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="autothread-archive">Fermer le fil après :</label>
+                    <select id="autothread-archive"><option value="60">1 heure</option><option value="1440" selected>24 heures</option><option value="4320">3 jours</option><option value="10080">7 jours</option></select>
+                  </div>
                   <div class="form-group flex-1" style="margin-top: 25px;">
-                    <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px;"><i class="fa-solid fa-plus"></i> Ajouter</button>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px;"><i class="fa-solid fa-plus"></i> Ajouter ou modifier</button>
                   </div>
                 </div>
               </form>
@@ -3875,6 +3900,36 @@
             </div>
           </div>
 
+          <!-- Tab: Question du jour -->
+          <div id="tab-qotd" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-circle-question"></i> Question du jour</h2>
+            <div id="feature-qotd"></div>
+          </div>
+
+          <!-- Tab: Sondages rapides -->
+          <div id="tab-polls" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-square-poll-vertical"></i> Sondages rapides</h2>
+            <div id="feature-polls"></div>
+          </div>
+
+          <!-- Tab: Pépites -->
+          <div id="tab-starboard" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-gem"></i> Pépites</h2>
+            <div id="feature-starboard"></div>
+          </div>
+
+          <!-- Tab: Vocal à la demande -->
+          <div id="tab-voice" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-microphone-lines"></i> Vocal à la demande</h2>
+            <div id="feature-voice"></div>
+          </div>
+
+          <!-- Tab: Concours -->
+          <div id="tab-giveaways" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-gift"></i> Concours</h2>
+            <div id="feature-giveaways"></div>
+          </div>
+
           <!-- Tab: Rappel de Bumps -->
           <div id="tab-bump" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-bell"></i> Rappel de Bumps Multi-Bot</h2>
@@ -4154,6 +4209,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                       <option value="ollama">🏠 Ollama (LLM Local Freebox / Serveur - 0 Quota)</option>
                       <option value="groq">⚡ Groq API (Ultra-rapide)</option>
                       <option value="gemini">✨ Google AI Studio Gemini (Gemini Flash)</option>
+                      <option value="nvidia">🟢 NVIDIA Nemotron</option>
                       <option value="pollinations">🌐 Pollinations AI (Secours sans clé)</option>
                     </select>
                     <small class="form-help">En mode Auto, le système essaie vos modèles en priorité selon leur disponibilité sans aucune interruption.</small>
@@ -4163,6 +4219,13 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                     <select id="ai_gemini_model" class="custom-select">
                       <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite 🚀 (Recommandé)</option>
                       <option value="gemini-3.8-flash">Gemini 3.8 Flash 🧠</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="ai_nvidia_model">Modèle NVIDIA :</label>
+                    <select id="ai_nvidia_model" class="custom-select">
+                      <option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron 3.5 Super 🚀 (Recommandé)</option>
+                      <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra 🧠 (Plus lent)</option>
                     </select>
                   </div>
                 </div>
@@ -4225,6 +4288,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
               <button type="button" id="btn-set-global-logo" class="btn btn-warning"><i class="fa-solid fa-globe" aria-hidden="true"></i> Appliquer comme logo global</button>
             </div>
           </div>
+            <div id="feature-backup"></div>
             <!-- Card 2: Formulaire d'ajout ou modification de Clés d'API -->
             <div class="card glass mb-4">
               <h3>🔑 <span id="ai-key-form-title">Ajouter une Clé d'API (Multi-Clés Pool)</span></h3>
@@ -4237,6 +4301,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                     <select id="ai_key_provider" required class="custom-select">
                       <option value="groq">⚡ Groq API (Console Groq)</option>
                       <option value="gemini">✨ Google AI Studio Gemini</option>
+                      <option value="nvidia">🟢 NVIDIA (Nemotron)</option>
                       <option value="ollama">🏠 Ollama (LLM Local Freebox/Serveur)</option>
                     </select>
                   </div>
@@ -4258,7 +4323,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                   </div>
                   <div class="form-group">
                     <label for="ai_key_val">Clé d'API (Secret, laisser vide si inchangée en modif) :</label>
-                    <input type="password" id="ai_key_val" class="inner-input" placeholder="gsk_... ou AIzaSy...">
+                    <input type="password" id="ai_key_val" class="inner-input" placeholder="gsk_..., AIzaSy... ou nvapi-...">
                   </div>
                 </div>
 
@@ -4571,12 +4636,13 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.5.0"></script>
+  <script src="script.js?v=10.6.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
   <script src="birthdays.js?v=1.0.0.1"></script>
   <script src="action-ping.js?v=1.0.0"></script>
+  <script src="features.js?v=1.0.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

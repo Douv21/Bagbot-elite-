@@ -4991,12 +4991,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const channel_id = document.getElementById('autothread-channel-select').value;
     const image_only = document.getElementById('autothread-image-only').checked ? 1 : 0;
 
-    if (autothreadChannelsList.some(ch => ch.channel_id === channel_id)) {
-      showToast('Ce salon est déjà configuré.', true);
-      return;
-    }
+    if (!channel_id) return showToast('Choisissez un salon.', true);
 
-    const updatedList = [...autothreadChannelsList, { channel_id, image_only }];
+    // Un salon déjà présent est remplacé par son nouveau réglage
+    const updatedList = [...autothreadChannelsList.filter(ch => ch.channel_id !== channel_id), {
+      channel_id, image_only,
+      allow_video: document.getElementById('autothread-allow-video').checked ? 1 : 0,
+      create_thread: document.getElementById('autothread-create-thread').checked ? 1 : 0,
+      thread_name: document.getElementById('autothread-name').value.trim(),
+      archive_minutes: Number(document.getElementById('autothread-archive').value)
+    }];
     saveAutoThreadChannels(updatedList);
     
     // Reset form fields
@@ -5631,7 +5635,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const channelName = getChannelName(item.channel_id);
       const tr = document.createElement('tr');
       
-      const typeLabel = item.image_only === 1 ? '🖼️ Images Uniquement (Thread-only chat)' : '💬 Normal (Création de fil)';
+      const typeLabel = [item.image_only === 1 ? (item.allow_video === 0 ? '🖼️ Images seulement' : '🖼️ Images et vidéos') : '💬 Tous les messages', item.create_thread === 0 ? 'sans fil' : 'avec un fil'].join(' · ');
 
       tr.innerHTML = `
         <td style="font-weight: 600;"><i class="fa-solid fa-hashtag" style="color: #7289da;"></i> ${channelName}</td>
@@ -6565,6 +6569,7 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
         safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
         safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
+        safeSetVal('ai_nvidia_model', config.nvidia_model || 'nvidia/nemotron-3.5-super-vl-120b-a12b');
       })
       .catch(err => showToast(err.message, true));
     fetch('/api/config/ai/keys', { cache: 'no-store' })
@@ -6590,6 +6595,8 @@ document.addEventListener('DOMContentLoaded', () => {
       let providerBadge = '<span class="badge" style="background: rgba(230,126,34,0.2); color: #e67e22; padding: 4px 8px; border-radius: 4px; font-weight: bold;">⚡ Groq API</span>';
       if (k.provider === 'gemini') {
         providerBadge = '<span class="badge" style="background: rgba(52,152,219,0.2); color: #3498db; padding: 4px 8px; border-radius: 4px; font-weight: bold;">✨ Gemini API</span>';
+      } else if (k.provider === 'nvidia') {
+        providerBadge = '<span class="badge" style="background: rgba(118,185,0,0.2); color: #9ad62b; padding: 4px 8px; border-radius: 4px; font-weight: bold;">🟢 NVIDIA API</span>';
       } else if (k.provider === 'ollama') {
         providerBadge = '<span class="badge" style="background: rgba(155,89,182,0.2); color: #9b59b6; padding: 4px 8px; border-radius: 4px; font-weight: bold;">🏠 Ollama Local</span>';      }
       tdProvider.innerHTML = providerBadge;
@@ -6774,7 +6781,8 @@ document.addEventListener('DOMContentLoaded', () => {
         groq_text_model: document.getElementById('ai_groq_text_model').value,
         groq_vision_model: document.getElementById('ai_groq_vision_model').value,
         groq_server_model: document.getElementById('ai_groq_server_model').value,
-        gemini_model: document.getElementById('ai_gemini_model').value
+        gemini_model: document.getElementById('ai_gemini_model').value,
+        nvidia_model: document.getElementById('ai_nvidia_model').value
       };
 
       fetch('/api/config/ai/config/update', {

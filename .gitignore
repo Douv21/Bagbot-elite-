@@ -14,3 +14,7 @@ database.sqlite
 # GIF +18 convertis (cache local)
 data/gif-cache/
 data/gif-ban.json
+
+# Sauvegardes de la base (clés et données privées)
+backups/
+*.avant-restauration-*

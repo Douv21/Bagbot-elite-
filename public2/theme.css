@@ -453,3 +453,21 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .access-note { color: #ffb454; margin-bottom: 18px; }
 @media (max-width: 640px) { .access-search input { font-size: 16px; } }
 .access-search input:focus, .access-search input:focus-visible { outline: 0 !important; border: 0 !important; }
+
+/* Fonctions d'animation (features.js) */
+.form-group.feature-switch { display: flex; flex-direction: row; text-align: left; flex-wrap: wrap; align-items: center; gap: 10px; }
+.feature-switch input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.form-group.feature-switch label { text-align: left; margin: 0; flex: 1; }
+.feature-switch .description-text { flex-basis: 100%; margin: 0; }
+.feature-label { display: block; margin-bottom: 8px; font-weight: 600; }
+.feature-checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; padding: 8px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; }
+.feature-checklist label { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; font-weight: 400; }
+.feature-checklist input { width: 18px; height: 18px; flex: none; }
+.feature-checklist span { overflow-wrap: anywhere; }
+.feature-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.feature-row > div:first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.feature-row small { display: block; opacity: .75; }
+.feature-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.feature-button { width: auto; }
+.card > .feature-actions, .card > .feature-button { margin-top: 12px; }
+.feature-warning { color: #ffb454; }
