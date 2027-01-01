@@ -1,7 +1,8 @@
 /** Délais entre deux actions : global ou par action, réduits ou supprimés selon le niveau ou un rôle. */
 const fs = require('fs');
 const path = require('path');
-const { db, getLeveling } = require('../../database/db');
+const { PermissionsBitField } = require('discord.js');
+const { db, getLeveling, getPermissionsConfig } = require('../../database/db');
 const { getFeature } = require('./config');
 
 db.prepare(`CREATE TABLE IF NOT EXISTS action_cooldowns (
@@ -23,6 +24,16 @@ function member(guildId, userId, roleIds) {
   const config = getFeature(guildId, 'cooldowns');
   const level = config.reductions.some(r => r.type === 'level') ? getLeveling(guildId, userId).level : 0;
   return { config, level, reduction: reductionOf(config, level, roleIds) };
+}
+
+const STAFF_RIGHTS = ['Administrator', 'ManageGuild', 'BanMembers', 'KickMembers', 'ModerateMembers'];
+/** Le propriétaire n'attend jamais ; le staff non plus, sauf réglage contraire. Staff : droits de modération ou rôle admin/modérateur du bot. */
+function isExempt(interaction) {
+  if (interaction.user.id === interaction.guild?.ownerId) return true;
+  if (!getFeature(interaction.guildId, 'cooldowns').staff_exempt) return false;
+  if (interaction.memberPermissions?.any(STAFF_RIGHTS.map(right => PermissionsBitField.Flags[right]))) return true;
+  const config = getPermissionsConfig(interaction.guildId), roles = interaction.member?.roles;
+  return [config.admin_role_id, config.modo_role_id].some(id => id && id !== interaction.guildId && (roles?.cache?.has(id) || (Array.isArray(roles) && roles.includes(id))));
 }
 
 /**
@@ -62,4 +73,4 @@ const purge = () => db.prepare('DELETE FROM action_cooldowns WHERE used_at < ?')
 /** Remet tous les membres à zéro. */
 const reset = guildId => db.prepare('DELETE FROM action_cooldowns WHERE guild_id = ?').run(guildId).changes;
 
-module.exports = { take, waitMessage, purge, reset, actionNames, reductionOf, secondsFor };
+module.exports = { take, isExempt, waitMessage, purge, reset, actionNames, reductionOf, secondsFor };

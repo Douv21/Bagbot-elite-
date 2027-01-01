@@ -70,6 +70,7 @@ const FEATURES = {
       { key: 'seconds', type: 'int', label: 'Actions normales : délai en secondes', min: 0, max: 86400, default: 0, help: '60 = 1 minute, 3600 = 1 heure. 0 : pas d\'attente.' },
       { key: 'nsfw_seconds', type: 'int', label: 'Actions 18+ : délai en secondes', min: 0, max: 86400, default: 180, help: `180 = 3 minutes. Actions concernées : ${require('../../data/nsfwActions').map(a => '/' + a).join(', ')}.` },
       { key: 'shared', type: 'bool', label: 'Une seule attente pour toutes les actions', default: false, help: 'Oui : après une action, il faut attendre avant d\'en faire n\'importe quelle autre. Non : chaque action a sa propre attente.' },
+      { key: 'staff_exempt', type: 'bool', label: 'Le staff n\'attend jamais', default: true, help: 'Membres qui peuvent exclure, expulser ou bannir, et rôles administrateur et modérateur du bot. Le propriétaire du serveur n\'attend jamais, quel que soit ce choix.' },
       { type: 'heading', label: '🎚️ Réglage par action', help: 'Case vide : l\'action suit le délai ci-dessus. 0 : jamais d\'attente pour cette action.' },
       { key: 'per_action', type: 'delays', label: 'Délai de chaque action, en secondes', max: 86400, unit: 'secondes', default: {} },
       { type: 'heading', label: '✨ Réductions', help: 'Un niveau ou un rôle peut réduire l\'attente. 100 % la supprime. Si un membre a droit à plusieurs réductions, la plus forte compte : elles ne s\'additionnent pas.' },
@@ -79,7 +80,7 @@ const FEATURES = {
   failures: {
     label: 'Échecs des actions',
     fields: [
-      { type: 'heading', label: '💥 Échecs', help: 'Une action peut rater : le bot publie une phrase drôle et un GIF d\'échec, sans pièces ni karma. Rien ne change en message privé.' },
+      { type: 'heading', label: '💥 Échecs', help: 'Une action peut rater : le bot publie une phrase drôle et un GIF d\'échec, sans pièces ni karma. Les actions du propriétaire du serveur ne ratent jamais. Rien ne change en message privé.' },
       { key: 'enabled', type: 'bool', label: 'Activer les échecs', default: false },
       { key: 'rate', type: 'int', label: 'Chance de rater, en %', min: 0, max: 100, default: 15, help: '15 : environ une action sur sept échoue.' },
       { key: 'wait_after', type: 'bool', label: 'Attendre aussi après un échec', default: true, help: 'Si les délais sont actifs. Non : après un échec, le membre peut réessayer tout de suite.' },

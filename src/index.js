@@ -1756,8 +1756,8 @@ client.on('interactionCreate', async interaction => {
   // Délai entre deux actions ; rendu au membre si l'action échoue
   let cooldown = null;
   if (guildId && command.category === 'actions') {
-    const { take, waitMessage } = require('./utils/features/cooldowns');
-    try { cooldown = take(guildId, userId, interaction.commandName, [...(interaction.member?.roles?.cache?.keys?.() || interaction.member?.roles || [])]); } catch (error) { console.error('[Délais]', error.message); }
+    const { take, isExempt, waitMessage } = require('./utils/features/cooldowns');
+    try { if (!isExempt(interaction)) cooldown = take(guildId, userId, interaction.commandName, [...(interaction.member?.roles?.cache?.keys?.() || interaction.member?.roles || [])]); } catch (error) { console.error('[Délais]', error.message); }
     if (cooldown?.until) return interaction.reply({ content: waitMessage(interaction.commandName, cooldown), ephemeral: true, allowedMentions: { parse: [] } });
   }
   const oldKarma = guildId ? (require('./database/db').getEconomy(guildId, userId)?.karma || 0) : 0;

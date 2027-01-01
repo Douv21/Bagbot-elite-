@@ -46,7 +46,8 @@ async function addGif(embed, files, guildId, action, client) {
 
 /** Tire au sort et publie l'échec. Renvoie null si l'action réussit, sinon { retry } : vrai si le membre peut réessayer sans attendre. */
 async function attempt(interaction, random = Math.random) {
-  if (!interaction.guild) return null;
+  // Les actions du propriétaire du serveur ne ratent jamais
+  if (!interaction.guild || interaction.user.id === interaction.guild.ownerId) return null;
   const action = interaction.commandName, config = getFeature(interaction.guildId, 'failures');
   if (random() * 100 >= rateOf(config, action)) return null;
   await interaction.deferReply();
