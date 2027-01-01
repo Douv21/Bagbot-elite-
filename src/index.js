@@ -2083,7 +2083,7 @@ apiApp.post('/bot/shop/refresh', async (req, res) => {
 
 async function checkTimerEventDrops(client) {
   try {
-    const { getEventDropConfig } = require('./database/db');
+    const { getEventDropConfig, getActiveTicket } = require('./database/db');
     const nowSec = Math.floor(Date.now() / 1000);
 
     for (const [guildId, guild] of client.guilds.cache.entries()) {
@@ -2119,6 +2119,7 @@ async function checkTimerEventDrops(client) {
               c.permissionsFor(botMember)?.has(PermissionFlagsBits.SendMessages) &&
               !c.name.toLowerCase().includes('log') &&
               !c.name.toLowerCase().includes('ticket') &&
+              !getActiveTicket(c.id) &&
               !c.name.toLowerCase().includes('admin') &&
               !c.name.toLowerCase().includes('staff') &&
               !c.name.toLowerCase().includes('regle') &&
@@ -2128,7 +2129,7 @@ async function checkTimerEventDrops(client) {
               const candArr = Array.from(candidates.values());
               targetChannel = candArr[Math.floor(Math.random() * candArr.length)];
             } else {
-              targetChannel = guild.channels.cache.find(c => c.isTextBased() && c.permissionsFor(botMember)?.has(PermissionFlagsBits.SendMessages));
+              targetChannel = guild.channels.cache.find(c => c.isTextBased() && !getActiveTicket(c.id) && c.permissionsFor(botMember)?.has(PermissionFlagsBits.SendMessages));
             }
           }
 

@@ -1,6 +1,18 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, StringSelectMenuBuilder, escapeMarkdown } = require('discord.js');
 const { db, getActiveTicket, addActiveTicket, deleteActiveTicket } = require('../database/db');
 
+// Mots sans intérêt dans un nom de salon
+const SMALL_WORDS = new Set(['a', 'à', 'au', 'aux', 'd', 'de', 'des', 'du', 'et', 'l', 'la', 'le', 'les', 'un', 'une', 'sur', 'pour', 'avec', 'ticket']);
+
+/** Nom du salon : émoji et nom de la catégorie, puis le pseudo. Exemple : 💡・suggestion-lylou */
+function ticketChannelName(option, username) {
+  // Un nom de salon n'affiche pas les émojis personnalisés
+  const emoji = option.emoji && !/[<:\w]/.test(option.emoji) ? option.emoji.trim() : '🎫';
+  const words = String(option.label || option.value || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !SMALL_WORDS.has(w));
+  const user = String(username || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'membre';
+  return `${emoji}・${words.join('-').slice(0, 50) || 'ticket'}-${user}`.slice(0, 95);
+}
+
 async function handleTicketInteraction(interaction, client) {
   const guildId = interaction.guildId;
   if (!guildId) return;
@@ -217,33 +229,7 @@ async function handleTicketInteraction(interaction, client) {
       }
     }
 
-    // Déterminer l'émoji et le slug du ticket selon la catégorie / option
-    let emoji = '🎫';
-    let catSlug = 'ticket';
-
-    if (/recrutement|staff|mod/i.test(option.value) || /recrutement|staff|mod/i.test(option.label)) {
-      emoji = '🛡️';
-      catSlug = 'staff';
-    } else if (/plainte|report|signalement/i.test(option.value) || /plainte|report|signalement/i.test(option.label)) {
-      emoji = '⚠️';
-      catSlug = 'plainte';
-    } else if (/partenariat|collab/i.test(option.value) || /partenariat|collab/i.test(option.label)) {
-      emoji = '🤝';
-      catSlug = 'partenariat';
-    } else if (/boutique|achat|shop/i.test(option.value) || /boutique|achat|shop/i.test(option.label)) {
-      emoji = '💎';
-      catSlug = 'boutique';
-    } else if (/vip|premium/i.test(option.value) || /vip|premium/i.test(option.label)) {
-      emoji = '👑';
-      catSlug = 'vip';
-    }
-
-    // L'émoji choisi pour la catégorie passe avant celui déduit du nom (un nom de salon n'affiche pas les émojis personnalisés)
-    if (option.emoji && !/[<:\w]/.test(option.emoji)) emoji = option.emoji.trim();
-
-    const cleanUser = interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const cleanOpt = option.value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const channelName = `${emoji}・${catSlug}-${cleanOpt}-${cleanUser}`.substring(0, 95);
+    const channelName = ticketChannelName(option, interaction.user.username);
     const ticketChannel = await interaction.guild.channels.create({
       name: channelName,
       type: ChannelType.GuildText,
@@ -831,4 +817,4 @@ async function checkIsTicketStaff(interaction) {
   return member.roles.cache.some(role => allStaffRoles.has(role.id));
 }
 
-module.exports = { handleTicketInteraction, askTicketClose };
+module.exports = { ticketChannelName, handleTicketInteraction, askTicketClose };
