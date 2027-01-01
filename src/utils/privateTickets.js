@@ -16,17 +16,18 @@ function isPrivateTicket(channelId, channel = null) {
   return channel?.topic === TOPIC || Boolean(db.prepare('SELECT 1 FROM private_tickets WHERE channel_id = ?').get(String(channelId || '')));
 }
 
-/** Membre à la majorité vérifiée : il a un rôle donné par le bouton « Certifié » des tickets. */
-function isCertified(member) {
+/** Majorité vérifiée : vérification d'âge réussie auprès du bot, ou rôle donné par le bouton « Certifié » des tickets. */
+function isAgeVerified(member) {
   const { certifiedRoles } = require('./roleCleanup');
-  return certifiedRoles(member.guild).some(id => member.roles.cache.has(id));
+  return certifiedRoles(member.guild).some(id => member.roles.cache.has(id))
+    || Boolean(db.prepare("SELECT 1 FROM age_verifications WHERE guild_id = ? AND user_id = ? AND status = 'verified' AND min_age >= 18 AND estimated_age >= 18").get(member.guild.id, member.id));
 }
 
 const ACCESS = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions'].map(name => PermissionFlagsBits[name]);
 
 /** Crée le salon et son message d'accueil. Renvoie le salon. */
 async function openPrivateTicket(interaction, option) {
-  const { guild, member, user } = interaction, certified = isCertified(member);
+  const { guild, member, user } = interaction, certified = isAgeVerified(member);
   const people = [...new Set([user.id, guild.ownerId])];
   const parent = guild.channels.cache.get(option.category_id);
   const channel = await guild.channels.create({
