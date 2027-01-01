@@ -437,7 +437,7 @@ module.exports = {
       embed.setFooter({ text: '💬 Exécuté en message privé (sans gain de pièces ou de karma)' });
     }
 
-    const mention = target && target.id !== userId ? \`<@\${target.id}>\` : null;
+    const mention = await require('../../utils/actionPing').actionMention(interaction, target);
 
     if (mention && interaction.channel) {
       await interaction.deleteReply().catch(() => null);

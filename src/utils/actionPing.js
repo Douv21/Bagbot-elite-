@@ -1,4 +1,4 @@
-/** Rôle « pas de ping dans les actions » : le pseudo reste affiché, mais Discord n'envoie aucune notification. */
+/** Rôle « pas de ping dans les actions » : jamais tiré au hasard, et jamais mentionné si quelqu'un le choisit (son pseudo reste dans le texte). */
 const { MessageFlags } = require('discord.js');
 const { db } = require('../database/db');
 
@@ -32,6 +32,11 @@ async function refusesActionPing(interaction, target) {
   return false;
 }
 
+/** Mention de la cible au-dessus de l'action, ou null. Une mention sans notification s'affiche souvent « utilisateur inconnu » : on n'en met pas. */
+async function actionMention(interaction, target) {
+  return target && target.id !== interaction.user.id && !await refusesActionPing(interaction, target) ? `<@${target.id}>` : null;
+}
+
 /** À passer dans allowedMentions du message d'une action. */
 async function actionMentions(interaction, target) {
   return { parse: [], users: target && !await refusesActionPing(interaction, target) ? [target.id] : [] };
@@ -42,4 +47,4 @@ async function actionDmFlags(interaction, target) {
   return await refusesActionPing(interaction, target) ? { flags: [MessageFlags.SuppressNotifications] } : {};
 }
 
-module.exports = { getNoPingRole, setNoPingRole, refusesActionPing, actionMentions, actionDmFlags };
+module.exports = { getNoPingRole, setNoPingRole, refusesActionPing, actionMention, actionMentions, actionDmFlags };

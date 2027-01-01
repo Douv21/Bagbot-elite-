@@ -146,7 +146,7 @@ module.exports = {
       embed.setFooter({ text: `Action de ${(interaction.member?.displayName || interaction.user.globalName || interaction.user.username)} · 💬 en message privé (sans gain de pièces ni de karma)`, iconURL: interaction.user.displayAvatarURL({ size: 64 }) });
     }
 
-    const mention = target && target.id !== userId ? `<@${target.id}>` : null;
+    const mention = await require('../../utils/actionPing').actionMention(interaction, target);
 
     // Message public seulement sur un serveur où le bot est présent ; en MP entre membres, on répond à l'interaction
     let sentInChannel = false;

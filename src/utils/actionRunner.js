@@ -23,7 +23,9 @@ async function resolveTarget(interaction) {
         const fetched = await interaction.guild.members.fetch({ limit: 100 }).catch(() => null);
         if (fetched && fetched.size > 0) members = fetched;
       }
-      const candidates = members.filter(m => m.id !== userId && !m.user.bot);
+      // Ceux qui ne veulent pas être notifiés par les actions ne sont jamais tirés au hasard
+      const noPing = require('./actionPing').getNoPingRole(interaction.guild.id);
+      const candidates = members.filter(m => m.id !== userId && !m.user.bot && !(noPing && m.roles.cache.has(noPing)));
       if (candidates.size > 0) {
         // Toujours le genre opposé à celui de l'auteur (rôles Homme / Femme) ; les phrases s'accordent au genre de la cible
         const authorGender = getMemberGender(interaction.member);

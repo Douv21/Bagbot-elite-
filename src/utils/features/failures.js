@@ -60,10 +60,10 @@ async function attempt(interaction, random = Math.random) {
     .setFooter({ text: `/${action} · Échec : aucun gain cette fois` }).setTimestamp();
   const files = [];
   await addGif(embed, files, interaction.guildId, action, interaction.client);
-  const other = target.id !== interaction.user.id;
-  const message = { ...(other ? { content: `<@${target.id}>` } : {}), embeds: [embed], files, allowedMentions: other ? await require('../actionPing').actionMentions(interaction, target) : { parse: [] } };
+  const mention = await require('../actionPing').actionMention(interaction, target);
+  const message = { ...(mention ? { content: mention } : {}), embeds: [embed], files, allowedMentions: mention ? await require('../actionPing').actionMentions(interaction, target) : { parse: [] } };
   // Comme une action réussie : message dans le salon pour que la cible soit prévenue, sinon réponse directe
-  const sent = other && interaction.channel ? await interaction.channel.send(message).catch(() => null) : null;
+  const sent = mention && interaction.channel ? await interaction.channel.send(message).catch(() => null) : null;
   if (sent) await interaction.deleteReply().catch(() => null);
   else await interaction.editReply(message);
   return { retry: !config.wait_after };
