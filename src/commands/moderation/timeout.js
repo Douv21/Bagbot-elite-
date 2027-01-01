@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { sendLog } = require('../../utils/helpers');
+const moderation = require('../../utils/features/moderation');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -7,7 +8,7 @@ module.exports = {
     .setDescription('Exclure temporairement (timeout) un membre')
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addUserOption(option => option.setName('cible').setDescription('Le membre à exclure temporairement').setRequired(true))
-    .addIntegerOption(option => option.setName('duree').setDescription('Durée en minutes').setRequired(true))
+    .addIntegerOption(option => option.setName('duree').setDescription('Durée en minutes (28 jours maximum)').setRequired(true).setMinValue(1).setMaxValue(40320))
     .addStringOption(option => option.setName('raison').setDescription('Raison du timeout').setRequired(false)),
   async execute(interaction) {
     const target = interaction.options.getMember('cible');
@@ -23,7 +24,14 @@ module.exports = {
     }
 
     // timeout() prend des millisecondes. duration * 60 * 1000
-    await target.timeout(duration * 60 * 1000, reason);
+    const problem = moderation.targetProblem(interaction.guild, interaction.member, target, target.id);
+    if (problem) return interaction.reply({ content: `❌ ${problem}`, ephemeral: true });
+    await interaction.deferReply();
+    try {
+      await moderation.sanction(interaction.guild, target.user, { type: 'timeout', reason, moderatorId: interaction.user.id, minutes: duration }, () => target.timeout(duration * 60 * 1000, reason));
+    } catch (error) {
+      return interaction.editReply({ content: `❌ Discord a refusé : ${error.message}` });
+    }
 
     const embed = new EmbedBuilder()
       .setTitle('⏱️ Exclusion Temporaire (Timeout)')
@@ -31,7 +39,7 @@ module.exports = {
       .setColor('#FFA500')
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.editReply({ embeds: [embed] });
 
     // Envoyer aux logs
     sendLog(interaction.guild, 'moderation', embed);

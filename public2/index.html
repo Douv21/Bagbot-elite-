@@ -12,7 +12,7 @@
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.5.0">
+  <link rel="stylesheet" href="theme.css?v=1.6.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -117,6 +117,7 @@
             <div class="nav-group-items" id="nav-moderation"><div>
               <button type="button" class="tab-btn" data-tab="tab-automod" data-desc="Anti-spam, liens et mots interdits" data-keywords="spam badwords"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>Auto-modération</span></button>
               <button type="button" class="tab-btn" data-tab="tab-quarantine" data-desc="Isoler les nouveaux comptes suspects" data-keywords="raid"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Quarantaine</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-moderation" data-desc="Dossiers, signalements, sanctions graduées, anti-raid" data-keywords="controle sanction warn ban kick dossier signaler raid conflit calme contestation"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>Contrôle et sérénité</span></button>
               <button type="button" class="tab-btn" data-tab="tab-tickets" data-desc="Support, options et contrôle +18" data-keywords="support age majorité"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span>Tickets et vérification d&#x27;âge</span></button>
               <button type="button" class="tab-btn" data-tab="tab-access" data-desc="Ouvrir le dashboard à des rôles ou des membres" data-keywords="accès acces dashboard permissions membres rôles staff modérateur autoriser"><i class="fa-solid fa-user-lock" aria-hidden="true"></i><span>Accès au dashboard</span></button>
               <button type="button" class="tab-btn" data-tab="tab-cmd-permissions" data-desc="Qui peut utiliser quelle commande" data-keywords="permissions rôles dashboard"><i class="fa-solid fa-key" aria-hidden="true"></i><span>Commandes et accès</span></button>
@@ -226,6 +227,7 @@
               <ul>
                 <li><button type="button" data-open-tab="tab-automod"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span><b>Auto-modération</b><small>Anti-spam, liens et mots interdits</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-quarantine"><i class="fa-solid fa-lock" aria-hidden="true"></i><span><b>Quarantaine</b><small>Isoler les nouveaux comptes suspects</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-moderation"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span><b>Contrôle et sérénité</b><small>Dossiers, signalements, sanctions graduées, anti-raid</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-tickets"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span><b>Tickets et vérification d&#x27;âge</b><small>Support, options et contrôle +18</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-access"><i class="fa-solid fa-user-lock" aria-hidden="true"></i><span><b>Accès au dashboard</b><small>Ouvrir le dashboard à des rôles ou des membres</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-cmd-permissions"><i class="fa-solid fa-key" aria-hidden="true"></i><span><b>Commandes et accès</b><small>Qui peut utiliser quelle commande</small></span></button></li>
@@ -3929,6 +3931,12 @@
             <div id="feature-giveaways"></div>
           </div>
 
+          <!-- Tab: Contrôle et sérénité -->
+          <div id="tab-moderation" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-scale-balanced"></i> Contrôle et sérénité</h2>
+            <div id="feature-moderation"></div>
+          </div>
+
           <!-- Tab: Rappel de Bumps -->
           <div id="tab-bump" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-bell"></i> Rappel de Bumps Multi-Bot</h2>
@@ -4633,7 +4641,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   <script src="access.js?v=1.0.0"></script>
   <script src="birthdays.js?v=1.0.0.1"></script>
   <script src="action-ping.js?v=1.0.0"></script>
-  <script src="features.js?v=1.2.0"></script>
+  <script src="features.js?v=1.3.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

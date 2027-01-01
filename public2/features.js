@@ -48,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /** Renvoie { node, read } pour un champ du schéma. */
   function control(prefix, f, value) {
+    if (f.type === 'heading') return { node: el('div', { className: 'feature-heading' }, el('h4', { textContent: f.label }), f.help ? el('p', { className: 'description-text', textContent: f.help }) : null), read: () => undefined };
     const id = `${prefix}-${f.key}`;
     let input, read;
     if (f.type === 'bool') { input = el('input', { type: 'checkbox', id, checked: Boolean(value) }); read = () => input.checked; }
@@ -125,6 +126,15 @@ document.addEventListener('DOMContentLoaded', () => {
         button('Créer le salon', 'fa-plus', async () => { await api('features/voice/action', { action: 'voice-create', data: form.read() }).then(r => toast(r.message)); lists.guild = null; await show('voice'); })),
       card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut taper /vocal : des boutons permettent de le renommer, choisir les places, le verrouiller ou l\'ouvrir.' }))];
     },
+    moderation({ details }) {
+      const help = [['/dossier', 'Le staff voit les sanctions d\'un membre. Chaque membre peut voir les siennes, sans le nom du modérateur.'], ['/calme', 'Met le salon en mode lent avec un rappel au respect, puis le remet comme avant.'], ['Signaler ce message, Signaler ce membre', 'Clic droit ou appui long, puis Applications. Le staff reçoit une fiche avec des boutons pour agir.'], ['/warn, /timeout, /kick, /ban, /quarantaine', 'S\'inscrivent tout seuls dans le dossier, comme les sanctions faites à la main dans Discord.']];
+      const rule = 'Modération : les sanctions reçues sur ce serveur (avertissement, exclusion, expulsion, bannissement) sont notées avec leur motif, visibles par le staff seulement, puis effacées après le délai prévu. Tu peux voir les tiennes avec /dossier et contester une décision.';
+      return [card('À suivre', el('p', { textContent: `${details.reports} signalement(s) et ${details.appeals} contestation(s) à traiter, dans le salon du staff.` })),
+        card('Dernières sanctions', ...(details.cases.length ? details.cases.map(c => row(`${c.type}${c.status === 'active' ? '' : ' · levée'}`, `${details.names?.[c.user_id] || `Membre ${c.user_id}`} · ${date(c.at)} · ${c.reason || 'Sans motif'}`,
+          button('Retirer', 'fa-trash', async () => { toast((await api('features/moderation/remove', { ref: c.ref })).message); await show('moderation'); }, { kind: 'btn-danger', ask: 'Retirer cette ligne du dossier ? La sanction elle-même ne change pas sur Discord.' }))) : [el('p', { textContent: 'Aucune sanction enregistrée.' })])),
+        card('Comment s\'en servir', ...help.map(([name, text]) => row(name, text))),
+        card('Texte conseillé pour le règlement', el('p', { className: 'description-text', textContent: 'Prévenir les membres est plus clair pour tout le monde :' }), el('p', { textContent: rule }), button('Copier', 'fa-copy', async () => { await navigator.clipboard.writeText(rule); toast('Texte copié.'); }, { kind: 'btn-secondary' }))];
+    },
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;
       return [card('Sauvegardes', el('p', { className: 'description-text', textContent: details.last_ok ? `Dernière sauvegarde réussie : ${date(details.last_ok)}` : 'Aucune sauvegarde pour le moment.' }),
@@ -147,13 +157,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const form = el('form', { className: 'glass-form' }, el('div', { className: 'card glass' }, el('h3', { textContent: 'Réglages' }), ...made.map(([, c]) => c.node), el('button', { type: 'submit', className: 'btn btn-save' }, icon('fa-floppy-disk'), ' Enregistrer')));
       form.addEventListener('submit', async event => {
         event.preventDefault();
-        try { await api(base, { config: Object.fromEntries(made.map(([k, c]) => [k, c.read()])) }); toast('Réglages enregistrés.'); await show(feature); } catch (e) { toast(e.message, true); }
+        try { await api(base, { config: Object.fromEntries(made.filter(([k]) => k).map(([k, c]) => [k, c.read()])) }); toast('Réglages enregistrés.'); await show(feature); } catch (e) { toast(e.message, true); }
       });
       box.replaceChildren(form, ...(extras[feature]?.(data) || []));
     } catch (error) { toast(error.message, true); }
   }
 
-  ['starboard', 'qotd', 'giveaways', 'polls', 'voice'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
-  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
+  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
+  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
   ['.tab-btn[data-tab="tab-owner-admin"]', '#btn-open-owner-admin'].forEach(s => document.querySelector(s)?.addEventListener('click', () => show('backup')));
 });

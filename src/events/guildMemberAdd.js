@@ -158,6 +158,9 @@ module.exports = {
       console.error('Erreur restitution rôle d\'âge:', err);
     }
 
+    // --- FICHE D'ARRIVÉE ET ANTI-RAID ---
+    require('../utils/features/moderation').onJoin(member, inviteData || {}).catch(err => console.error('[Contrôle] Arrivée :', err.message));
+
     // --- LOG D'ARRIVÉE ---
     const logEmbed = new EmbedBuilder()
       .setTitle('📥 Nouveau Membre')

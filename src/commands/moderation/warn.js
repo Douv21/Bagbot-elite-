@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { db } = require('../../database/db');
 const { sendLog } = require('../../utils/helpers');
+const moderation = require('../../utils/features/moderation');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -33,18 +34,18 @@ module.exports = {
 
     if (subcommand === 'add') {
       const reason = interaction.options.getString('raison');
-      const timestamp = Math.floor(Date.now() / 1000);
-
-      db.prepare('INSERT INTO warnings (guild_id, user_id, reason, moderator_id, timestamp) VALUES (?, ?, ?, ?, ?)')
-        .run(guildId, target.id, reason, interaction.user.id, timestamp);
+      const problem = moderation.targetProblem(interaction.guild, interaction.member, interaction.options.getMember('cible'), target.id);
+      if (problem) return interaction.reply({ content: `❌ ${problem}`, ephemeral: true });
+      await interaction.deferReply();
+      const { escalation } = await moderation.warn(interaction.guild, target, reason, interaction.user.id, interaction.client.user.id);
 
       const embed = new EmbedBuilder()
         .setTitle('⚠️ Avertissement donné')
-        .setDescription(`**Cible :** <@${target.id}> (${target.tag})\n**Modérateur :** <@${interaction.user.id}>\n**Raison :** ${reason}`)
+        .setDescription(`**Cible :** <@${target.id}> (${target.tag})\n**Modérateur :** <@${interaction.user.id}>\n**Raison :** ${reason}${escalation ? `\n⚖️ ${escalation}` : ''}`)
         .setColor('#FFA500')
         .setTimestamp();
 
-      await interaction.reply({ embeds: [embed] });
+      await interaction.editReply({ embeds: [embed] });
       sendLog(interaction.guild, 'moderation', embed);
     } 
     

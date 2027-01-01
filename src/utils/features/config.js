@@ -61,6 +61,43 @@ const FEATURES = {
       { key: 'user_limit', type: 'int', label: 'Nombre de places (0 : illimité)', min: 0, max: 99, default: 0 },
       { key: 'max_channels', type: 'int', label: 'Nombre maximum de vocaux ouverts en même temps', min: 1, max: 30, default: 10 }
     ]
+  },
+  moderation: {
+    label: 'Contrôle et sérénité',
+    fields: [
+      { type: 'heading', label: 'Général', help: 'Tout reste sur ce serveur : le bot ne connaît pas et ne partage pas les sanctions d\'autres serveurs.' },
+      { key: 'enabled', type: 'bool', label: 'Activer le contrôle du serveur', default: false, help: 'Active la fiche d\'arrivée, l\'historique des sanctions, les signalements, les contestations et l\'anti-raid.' },
+      { key: 'staff_channel', type: 'channel', label: 'Salon du staff', help: 'Reçoit les fiches, signalements, contestations et alertes. Choisissez un salon que seul le staff peut voir.' },
+      { key: 'staff_role', type: 'role', label: 'Rôle à prévenir (facultatif)', help: 'Mentionné seulement pour une alerte, un signalement ou une contestation, jamais pour une arrivée normale.' },
+      { key: 'keep_months', type: 'int', label: 'Durée de conservation des dossiers, en mois', min: 1, max: 36, default: 12, help: 'Passé ce délai, sanctions et signalements sont effacés. Un ban toujours en cours reste noté.' },
+      { type: 'heading', label: '🔍 Fiche d\'arrivée', help: 'À chaque arrivée : âge du compte, avatar, signalement « spammeur » de Discord, personne qui a invité, retour éventuel et sanctions déjà reçues ici.' },
+      { key: 'arrivals', type: 'bool', label: 'Envoyer une fiche à chaque arrivée', default: true },
+      { key: 'min_age_days', type: 'int', label: 'Alerte si le compte a moins de… jours', min: 0, max: 365, default: 7, help: '0 : pas d\'alerte sur l\'âge du compte.' },
+      { key: 'young_action', type: 'select', label: 'Pour un compte trop récent', default: 'alert', options: [['alert', 'Prévenir le staff'], ['quarantine', 'Prévenir et mettre en quarantaine']] },
+      { type: 'heading', label: '⚖️ Sanctions graduées', help: 'À force d\'avertissements, le bot exclut temporairement le membre. Il ne bannit et n\'expulse jamais tout seul.' },
+      { key: 'escalate', type: 'bool', label: 'Activer les sanctions graduées', default: false },
+      { key: 'warn_days', type: 'int', label: 'Un avertissement compte pendant… jours', min: 1, max: 365, default: 60 },
+      { key: 'auto_warns', type: 'bool', label: 'Compter aussi les avertissements de l\'automodération', default: true },
+      { key: 'step1_warns', type: 'int', label: 'Palier 1 : nombre d\'avertissements', min: 0, max: 50, default: 3, help: '0 : palier désactivé.' },
+      { key: 'step1_minutes', type: 'int', label: 'Palier 1 : exclusion, en minutes', min: 1, max: 40320, default: 60 },
+      { key: 'step2_warns', type: 'int', label: 'Palier 2 : nombre d\'avertissements', min: 0, max: 50, default: 5 },
+      { key: 'step2_minutes', type: 'int', label: 'Palier 2 : exclusion, en minutes', min: 1, max: 40320, default: 1440, help: '1440 minutes : 1 jour.' },
+      { key: 'step3_warns', type: 'int', label: 'Palier 3 : alerter le staff à… avertissements', min: 0, max: 50, default: 7, help: 'Le staff décide alors de la suite.' },
+      { type: 'heading', label: '🙋 Information et contestation' },
+      { key: 'notify', type: 'bool', label: 'Prévenir le membre sanctionné en message privé', default: true, help: 'Il reçoit le motif et la durée, sans le nom du modérateur.' },
+      { key: 'appeals', type: 'bool', label: 'Permettre de contester une sanction', default: true, help: 'Un bouton dans ce message privé, utilisable une fois par sanction pendant 30 jours.' },
+      { type: 'heading', label: '🚨 Signalements', help: 'Clic droit (ou appui long) sur un message ou un membre, puis Applications : le staff est prévenu, la personne signalée ne voit rien.' },
+      { key: 'reports', type: 'bool', label: 'Permettre aux membres de signaler', default: true },
+      { type: 'heading', label: '🌊 Anti-raid', help: 'Repère beaucoup d\'arrivées en peu de temps.' },
+      { key: 'raid', type: 'bool', label: 'Activer l\'anti-raid', default: true },
+      { key: 'raid_count', type: 'int', label: 'Nombre d\'arrivées', min: 3, max: 100, default: 8 },
+      { key: 'raid_minutes', type: 'int', label: 'En… minutes', min: 1, max: 60, default: 5 },
+      { key: 'raid_action', type: 'select', label: 'Pendant un raid', default: 'alert', options: [['alert', 'Prévenir le staff'], ['quarantine', 'Prévenir et mettre les arrivants en quarantaine']] },
+      { type: 'heading', label: '🧊 Calmer un salon', help: 'Valeurs utilisées par /calme quand rien n\'est précisé. Cette commande marche même si le contrôle est éteint.' },
+      { key: 'calm_minutes', type: 'int', label: 'Durée, en minutes', min: 1, max: 1440, default: 15 },
+      { key: 'calm_slowmode', type: 'int', label: 'Attente entre deux messages, en secondes', min: 5, max: 21600, default: 30 },
+      { key: 'calm_message', type: 'text', label: 'Message affiché', max: 500, default: 'On souffle un peu. Chacun peut donner son avis, sans attaque personnelle. Si quelque chose ne va pas, parlez-en au staff.' }
+    ]
   }
 };
 // Réglage commun à tout le bot, réservé à son propriétaire
@@ -119,16 +156,21 @@ function getFeature(guildId, feature) {
   const row = db.prepare('SELECT data_json FROM feature_config WHERE guild_id = ? AND feature = ?').get(feature === 'backup' ? GLOBAL : guildId, feature);
   let saved = {};
   try { saved = JSON.parse(row?.data_json || '{}'); } catch (_) { /* réglage illisible : valeurs par défaut */ }
-  return Object.fromEntries(schema.fields.map(f => [f.key, saved[f.key] !== undefined ? saved[f.key] : emptyOf(f)]));
+  return Object.fromEntries(schema.fields.filter(f => f.key).map(f => [f.key, saved[f.key] !== undefined ? saved[f.key] : emptyOf(f)]));
 }
 
 /** Réglage complet après modification, sans l'enregistrer. */
 function mergeFeature(guildId, feature, changes) {
   const schema = schemaOf(feature), next = getFeature(guildId, feature);
   for (const key of Object.keys(changes || {})) if (!schema.fields.some(f => f.key === key)) throw new Error(`Réglage inconnu : ${key}.`);
-  for (const f of schema.fields) if (changes?.[f.key] !== undefined) next[f.key] = clean(f, changes[f.key]);
+  for (const f of schema.fields) if (f.key && changes?.[f.key] !== undefined) next[f.key] = clean(f, changes[f.key]);
   if (next.enabled && ['starboard', 'qotd'].includes(feature) && !next.channel_id) throw new Error('Choisissez d\'abord un salon.');
   if (next.enabled && feature === 'voice' && !next.hub_ids.length) throw new Error('Choisissez au moins un salon vocal.');
+  if (feature === 'moderation') {
+    if (next.enabled && !next.staff_channel) throw new Error('Choisissez d\'abord le salon du staff.');
+    const steps = [next.step1_warns, next.step2_warns, next.step3_warns].filter(Boolean);
+    if (steps.some((n, i) => i && n <= steps[i - 1])) throw new Error('Chaque palier doit demander plus d\'avertissements que le précédent.');
+  }
   return next;
 }
 

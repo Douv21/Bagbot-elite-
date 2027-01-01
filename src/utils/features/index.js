@@ -5,6 +5,7 @@ const giveaways = require('./giveaways');
 const polls = require('./polls');
 const voice = require('./voice');
 const backup = require('./backup');
+const moderation = require('./moderation');
 
 const safe = (label, task) => Promise.resolve().then(task).catch(error => console.error(`[${label}]`, error.message));
 
@@ -14,7 +15,9 @@ function startFeatures(client) {
   client.on('messageDelete', message => safe('Pépites', () => starboard.onDelete(message)));
   client.on('messageDeleteBulk', messages => messages.forEach(message => safe('Pépites', () => starboard.onDelete(message))));
   client.on('voiceStateUpdate', (before, after) => safe('Vocal', () => voice.onVoice(before, after)));
-  setInterval(() => { safe('Concours', () => giveaways.tick(client)); safe('Sondages', () => polls.tick(client)); }, 15000);
+  setInterval(() => { safe('Concours', () => giveaways.tick(client)); safe('Sondages', () => polls.tick(client)); safe('Calme', () => moderation.tick(client)); }, 15000);
+  setInterval(() => safe('Dossiers', () => moderation.purge()), 6 * 3600000);
+  safe('Dossiers', () => moderation.purge());
   let busy = false;
   const slow = async () => { if (busy) return; busy = true; await safe('Question du jour', () => qotd.tick(client)); await safe('Sauvegarde', () => backup.tick()); busy = false; };
   setInterval(slow, 60000);
@@ -24,6 +27,14 @@ function startFeatures(client) {
 
 /** Boutons « fx_… ». Renvoie true si l'interaction a été prise en charge. */
 async function onComponent(interaction) {
+  if (interaction.customId.startsWith('fx_mod:')) {
+    try { await moderation.onComponent(interaction); } catch (error) {
+      console.error('[Contrôle] Bouton :', error.message);
+      const text = { content: '❌ Action impossible pour le moment.', ephemeral: true };
+      await (interaction.replied || interaction.deferred ? interaction.followUp(text) : interaction.reply(text)).catch(() => null);
+    }
+    return true;
+  }
   const isVoice = interaction.customId.startsWith('fx_voc:') && (interaction.isButton() || interaction.isModalSubmit());
   const handler = isVoice ? null : interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
   if (!isVoice && (!handler || !interaction.isButton())) return false;
@@ -46,6 +57,10 @@ async function runAction(guild, action, data = {}, userId = null) {
     case 'poll-create': return `Sondage publié dans #${(await polls.create(guild, { ...data, authorId: userId })).channel.name}.`;
     case 'poll-end': await polls.finish(guild, data.id); return 'Sondage terminé.';
     case 'voice-create': return `Salon « ${(await voice.createHub(guild, data)).name} » créé et activé. Rejoignez-le pour essayer.`;
+    case 'member-names': {
+      const ids = [...new Set((data.ids || []).filter(id => /^\d{17,20}$/.test(id)))].slice(0, 60);
+      return Object.fromEntries(await Promise.all(ids.map(async id => [id, (guild.client.users.cache.get(id) || await guild.client.users.fetch(id).catch(() => null))?.username || null])));
+    }
     default: throw new Error('Action inconnue.');
   }
 }

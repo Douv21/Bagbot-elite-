@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { sendLog } = require('../../utils/helpers');
+const moderation = require('../../utils/features/moderation');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -20,7 +21,14 @@ module.exports = {
       return interaction.reply({ content: 'Je ne peux pas bannir ce membre (rôle supérieur ou permissions manquantes).', ephemeral: true });
     }
 
-    await target.ban({ reason });
+    const problem = moderation.targetProblem(interaction.guild, interaction.member, target, target.id);
+    if (problem) return interaction.reply({ content: `❌ ${problem}`, ephemeral: true });
+    await interaction.deferReply();
+    try {
+      await moderation.sanction(interaction.guild, target.user, { type: 'ban', reason, moderatorId: interaction.user.id }, () => target.ban({ reason }));
+    } catch (error) {
+      return interaction.editReply({ content: `❌ Discord a refusé : ${error.message}` });
+    }
 
     const embed = new EmbedBuilder()
       .setTitle('🔨 Bannissement')
@@ -28,7 +36,7 @@ module.exports = {
       .setColor('#FF0000')
       .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.editReply({ embeds: [embed] });
 
     // Envoyer aux logs
     sendLog(interaction.guild, 'moderation', embed);

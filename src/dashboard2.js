@@ -4334,15 +4334,21 @@ const featureDetails = (guildId, feature) => {
   if (feature === 'qotd') return require('./utils/features/qotd').list(guildId);
   if (feature === 'giveaways') return require('./utils/features/giveaways').list(guildId);
   if (feature === 'polls') return require('./utils/features/polls').list(guildId);
+  if (feature === 'moderation') return require('./utils/features/moderation').list(guildId);
   return null;
 };
 const guildFeature = name => {
   if (!Object.hasOwn(require('./utils/features/config').FEATURES, name)) throw new Error('Fonction inconnue.');
   return name;
 };
-app.get('/api/features/:feature', featureRoute((guildId, _, req) => {
+app.get('/api/features/:feature', featureRoute(async (guildId, _, req) => {
   const { FEATURES, getFeature } = require('./utils/features/config'), feature = guildFeature(req.params.feature);
-  return { schema: FEATURES[feature], config: getFeature(guildId, feature), details: featureDetails(guildId, feature) };
+  const details = featureDetails(guildId, feature);
+  if (feature === 'moderation' && details.cases.length) {
+    // Pseudos demandés au bot ; sans réponse, la page affiche les identifiants
+    details.names = await askBot('/bot/features/action', { guildId, action: 'member-names', data: { ids: details.cases.map(c => c.user_id) } }, 8000).then(r => r.message, () => ({}));
+  }
+  return { schema: FEATURES[feature], config: getFeature(guildId, feature), details };
 }));
 app.post('/api/features/qotd/add', featureRoute((guildId, body) => {
   const { add } = require('./utils/features/qotd');
@@ -4351,6 +4357,7 @@ app.post('/api/features/qotd/add', featureRoute((guildId, body) => {
   lines.forEach(line => add(guildId, line));
   return { message: `${lines.length} question(s) ajoutée(s).` };
 }));
+app.post('/api/features/moderation/remove', featureRoute((guildId, body) => { require('./utils/features/moderation').removeCase(guildId, String(body.ref || '')); return { message: 'Ligne retirée du dossier.' }; }));
 app.post('/api/features/qotd/remove', featureRoute((guildId, body) => ({ success: require('./utils/features/qotd').remove(guildId, body.id) })));
 app.post('/api/features/:feature/action', featureRoute((guildId, body, req) => askBot('/bot/features/action', { guildId, action: body.action, data: body.data, userId: req.session.user.id })));
 app.post('/api/features/:feature', featureRoute((guildId, body, req) => ({ config: require('./utils/features/config').saveFeature(guildId, guildFeature(req.params.feature), body.config) })));

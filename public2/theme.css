@@ -471,3 +471,6 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .feature-button { width: auto; }
 .card > .feature-actions, .card > .feature-button { margin-top: 12px; }
 .feature-warning { color: #ffb454; }
+.feature-heading { margin: 26px 0 12px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.feature-heading:first-of-type { margin-top: 0; }
+.feature-heading h4 { margin: 0 0 6px; font-size: 1.05rem; }

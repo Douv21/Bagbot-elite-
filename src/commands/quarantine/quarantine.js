@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
 const { db } = require('../../database/db');
 const { sendLog } = require('../../utils/helpers');
+const { isolate } = require('../../utils/quarantine');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -41,60 +42,13 @@ module.exports = {
 
     if (subcommand === 'add') {
       const reason = interaction.options.getString('raison') || 'Aucune raison fournie';
-      const botMember = interaction.guild.members.me;
 
       if (target.roles.cache.has(qRole.id)) {
         return interaction.reply({ content: '❌ Ce membre est déjà en quarantaine.', ephemeral: true });
       }
 
-      // 1. Récupérer tous les rôles actuels du membre (hors @everyone)
-      const currentRoles = target.roles.cache.filter(r => r.id !== interaction.guild.id);
-
-      // 2. Séparer les rôles retirables des rôles inamovibles (gérés / supérieurs au rôle du bot)
-      const removableRoles = currentRoles.filter(r => 
-        r.id !== qRole.id && 
-        !r.managed && 
-        r.position < botMember.roles.highest.position
-      );
-
-      const unremovableRoles = currentRoles.filter(r => 
-        r.id !== qRole.id && 
-        (r.managed || r.position >= botMember.roles.highest.position)
-      );
-
-      // 3. Sauvegarder les anciens rôles si pas déjà en base
-      const existingRecord = db.prepare('SELECT old_roles FROM quarantined_users WHERE guild_id = ? AND user_id = ?').get(guildId, target.id);
-      let savedRoleIds = [];
-      if (existingRecord && existingRecord.old_roles) {
-        try {
-          savedRoleIds = JSON.parse(existingRecord.old_roles) || [];
-        } catch (_) {}
-      }
-
-      if (savedRoleIds.length === 0) {
-        savedRoleIds = removableRoles.map(r => r.id);
-        db.prepare('INSERT OR REPLACE INTO quarantined_users (guild_id, user_id, old_roles) VALUES (?, ?, ?)')
-          .run(guildId, target.id, JSON.stringify(savedRoleIds));
-      }
-
-      // 4. Conserver le rôle Quarantaine + les rôles inamovibles (managed / au-dessus du bot)
-      const targetRoleIds = Array.from(new Set([qRole.id, ...unremovableRoles.map(r => r.id)]));
-
-      try {
-        await target.roles.set(targetRoleIds);
-      } catch (err) {
-        // En cas d'échec du set global, retirer les rôles un par un
-        for (const [rId, r] of removableRoles) {
-          await target.roles.remove(r).catch(() => null);
-        }
-        await target.roles.add(qRole.id).catch(console.error);
-      }
-
-      let warningMsg = '';
-      if (unremovableRoles.size > 0) {
-        const list = unremovableRoles.map(r => `\`${r.name}\``).join(', ');
-        warningMsg = `\n⚠️ **Note :** Les rôles suivants n'ont pas pu être retirés (gérés par Discord ou au-dessus de mon rôle) : ${list}`;
-      }
+      const { kept } = await isolate(target, reason);
+      const warningMsg = kept.length ? `\n⚠️ **Note :** Les rôles suivants n'ont pas pu être retirés (gérés par Discord ou au-dessus de mon rôle) : ${kept.map(n => `\`${n}\``).join(', ')}` : '';
 
       const embed = new EmbedBuilder()
         .setTitle('☣️ Quarantaine Activée')
@@ -105,15 +59,7 @@ module.exports = {
       await interaction.reply({ embeds: [embed] });
       sendLog(interaction.guild, 'moderation', embed);
 
-      // Envoyer un message dans le salon de quarantaine pour le confiner
-      if (config.channel_id) {
-        const qChannel = interaction.guild.channels.cache.get(config.channel_id);
-        if (qChannel) {
-          qChannel.send({
-            content: `☣️ <@${target.id}>, vous avez été mis en quarantaine pour la raison suivante : **${reason}**. Veuillez patienter ici qu'un modérateur examine votre situation.`
-          }).catch(console.error);
-        }
-      }
+      require('../../utils/features/moderation').record(interaction.guild, { userId: target.id, type: 'quarantine', reason, moderatorId: interaction.user.id });
     } 
     
     else if (subcommand === 'remove') {

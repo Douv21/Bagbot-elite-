@@ -542,8 +542,8 @@ module.exports = {
 
         // Enregistrer l'avertissement dans la base de données
         try {
-          db.prepare('INSERT INTO warnings (guild_id, user_id, reason, moderator_id, timestamp) VALUES (?, ?, ?, ?, ?)')
-            .run(guildId, userId, `Auto-moderation: ${reason}`, client.user.id, Math.floor(Date.now() / 1000));
+          // Déjà prévenu dans le salon : pas de message privé en plus, sauf si un palier est atteint
+          await require('../utils/features/moderation').warn(message.guild, message.author, `Auto-moderation: ${reason}`, client.user.id, client.user.id, { silent: true });
         } catch (e) {
           console.error('Erreur enregistrement warn automod:', e);
         }

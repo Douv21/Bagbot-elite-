@@ -58,7 +58,7 @@ async function validate(guild, p) {
       if (!Object.hasOwn(FEATURES, name)) throw new Error('Fonction inconnue : ' + name);
       const next = mergeFeature(guild.id, name, changes);
       for (const f of FEATURES[name].fields) {
-        if (!has(changes, f.key)) continue;
+        if (!f.key || !has(changes, f.key)) continue;
         const value = next[f.key];
         if (f.type === 'channel' && value) textChannel(guild, value);
         if (f.type === 'voices') for (const id of value) if (guild.channels.cache.get(id)?.type !== ChannelType.GuildVoice) throw new Error('Salon vocal introuvable : ' + id);
@@ -93,7 +93,7 @@ async function summarizeBotSettings(guild, p) {
   if (u.birthdays) lines.push(`• Anniversaires : annoncés dans #${u.birthdays.channel.name} à ${u.birthdays.config.hour} h${u.birthdays.config.ping ? ', avec le ping de la personne' : ', sans ping'}`, `• Titre : ${u.birthdays.config.title}`, `• Message : ${u.birthdays.config.message}`);
   const n = u.birthdays?.notify;
   if (n) lines.push(`• Créer le rôle « ${n.name} », sans permission, sous « ${n.anchor.name} » : il sera mentionné à chaque anniversaire`, `• Ajouter le choix « ${p.birthdays.notify.menu.label} » au menu « ${p.birthdays.notify.menu.placeholder} » dans #${n.menu.channel.name} et dans /roles`);
-  for (const f of u.features || []) lines.push(`• ${FEATURES[f.name].label}`, ...FEATURES[f.name].fields.filter(x => has(f.changes, x.key)).map(x => `   – ${x.label} : ${shown(guild, x, f.next[x.key])}`));
+  for (const f of u.features || []) lines.push(`• ${FEATURES[f.name].label}`, ...FEATURES[f.name].fields.filter(x => x.key && has(f.changes, x.key)).map(x => `   – ${x.label} : ${shown(guild, x, f.next[x.key])}`));
   if (u.images) {
     lines.push('• Salons images et fils automatiques (remplace la liste actuelle) :');
     for (const c of u.images) lines.push(`   – #${guild.channels.cache.get(c.channel_id).name} : ${c.image_only ? (c.allow_video ? 'images et vidéos seulement' : 'images seulement') : 'tous les messages'}, ${c.create_thread ? 'avec un fil' : 'sans fil'}`);
