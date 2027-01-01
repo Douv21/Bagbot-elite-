@@ -1,6 +1,6 @@
 /** Réglages du bot modifiables par le pont MCP : rappel de bump et annonces d'anniversaire. */
 const { PermissionFlagsBits, ChannelType } = require('discord.js');
-const { getBumpConfig, updateBumpConfig, isModuleEnabled, getAutoThreadChannels, updateAutoThreadChannels } = require('../database/db');
+const { getBumpConfig, updateBumpConfig, isModuleEnabled, getAutoThreadChannels, updateAutoThreadChannels, getLevelingConfig, updateLevelingConfig } = require('../database/db');
 const birthdays = require('./birthdays');
 const { readMenu } = require('./actionPingSetup');
 const { validateRoleMenuUpdate, updateRoleMenuMessage } = require('./roleMenuPublisher');
@@ -10,6 +10,17 @@ const { FEATURES, getFeature, mergeFeature, saveFeature } = require('./features/
 const { cleanChannels } = require('./features/images');
 
 const has = (o, k) => o[k] !== undefined;
+const ignoredXp = guildId => String(getLevelingConfig(guildId).xp_ignored_channels || '').split(',').map(id => id.trim()).filter(Boolean);
+
+/** Salons ou catégories sans gain : on ajoute ou on retire, sans toucher aux autres déjà réglés. */
+function validateLeveling(guild, l) {
+  const current = ignoredXp(guild.id), add = l.ignoreAdd || [], remove = l.ignoreRemove || [];
+  for (const ids of [add, remove]) if (!Array.isArray(ids) || ids.length > 80 || ids.some(id => !/^\d{17,20}$/.test(id))) throw new Error('Liste de salons invalide.');
+  for (const id of add) if (!guild.channels.cache.has(id)) throw new Error('Salon introuvable : ' + id);
+  const added = [...new Set(add)].filter(id => !current.includes(id)), removed = [...new Set(remove)].filter(id => current.includes(id) && !add.includes(id));
+  if (!added.length && !removed.length) throw new Error('Ces salons sont déjà réglés ainsi.');
+  return { added, removed, next: [...current.filter(id => !removed.includes(id)), ...added] };
+}
 
 function textChannel(guild, id) {
   const c = guild.channels.cache.get(String(id));
@@ -36,7 +47,7 @@ async function validateNotify(guild, n) {
 }
 
 async function validate(guild, p) {
-  if (!p.bump && !p.birthdays && !p.features && !p.imageChannels) throw new Error('Aucun réglage demandé.');
+  if (!p.bump && !p.birthdays && !p.features && !p.imageChannels && !p.leveling) throw new Error('Aucun réglage demandé.');
   const out = {};
   if (p.bump) {
     const channel = textChannel(guild, p.bump.channelId), role = guild.roles.cache.get(String(p.bump.roleId));
@@ -68,6 +79,7 @@ async function validate(guild, p) {
       return { name, changes, next };
     });
   }
+  if (p.leveling) out.leveling = validateLeveling(guild, p.leveling);
   if (p.imageChannels) {
     out.images = cleanChannels(p.imageChannels);
     out.images.forEach(c => textChannel(guild, c.channel_id));
@@ -96,6 +108,11 @@ async function summarizeBotSettings(guild, p) {
   const n = u.birthdays?.notify;
   if (n) lines.push(`• Créer le rôle « ${n.name} », sans permission, sous « ${n.anchor.name} » : il sera mentionné à chaque anniversaire`, `• Ajouter le choix « ${p.birthdays.notify.menu.label} » au menu « ${p.birthdays.notify.menu.placeholder} » dans #${n.menu.channel.name} et dans /roles`);
   for (const f of u.features || []) lines.push(`• ${FEATURES[f.name].label}`, ...FEATURES[f.name].fields.filter(x => x.key && has(f.changes, x.key)).map(x => `   – ${x.label} : ${shown(guild, x, f.next[x.key])}`));
+  if (u.leveling) {
+    const names = ids => ids.map(id => { const c = guild.channels.cache.get(id); return !c ? id : c.type === ChannelType.GuildCategory ? `toute la catégorie « ${c.name} »` : `#${c.name}`; }).join(', ');
+    if (u.leveling.added.length) lines.push(`• Plus de gains (XP, pièces et karma des messages) dans : ${names(u.leveling.added)}`);
+    if (u.leveling.removed.length) lines.push(`• Gains rétablis dans : ${names(u.leveling.removed)}`);
+  }
   if (u.images) {
     lines.push('• Salons images et fils automatiques (remplace la liste actuelle) :');
     for (const c of u.images) lines.push(`   – #${guild.channels.cache.get(c.channel_id).name} : ${c.image_only ? (c.allow_video ? 'images et vidéos seulement' : 'images seulement') : 'tous les messages'}, ${c.create_thread ? 'avec un fil' : 'sans fil'}`);
@@ -121,8 +138,9 @@ async function applyBotSettings(guild, p, reason) {
   if (u.bump) updateBumpConfig(guild.id, u.bump.channel.id, u.bump.role.id);
   if (u.birthdays) birthdays.saveConfig(guild.id, u.birthdays.config);
   for (const f of u.features || []) saveFeature(guild.id, f.name, f.changes);
+  if (u.leveling) updateLevelingConfig(guild.id, { xp_ignored_channels: u.leveling.next.join(',') });
   if (u.images) updateAutoThreadChannels(guild.id, u.images);
-  return { id: guild.id, name: 'Réglé : ' + [u.bump && 'rappel de bump', u.birthdays && 'anniversaires', ...(u.features || []).map(f => FEATURES[f.name].label), u.images && 'salons images'].filter(Boolean).join(', ') };
+  return { id: guild.id, name: 'Réglé : ' + [u.bump && 'rappel de bump', u.birthdays && 'anniversaires', ...(u.features || []).map(f => FEATURES[f.name].label), u.leveling && 'salons sans gains', u.images && 'salons images'].filter(Boolean).join(', ') };
 }
 
 /** Réglages actuels, visibles dans bagbot_get_server. */
@@ -132,6 +150,7 @@ function readBotSettings(guild) {
     logs: require('./logSetup').readLogs(guild.id),
     features: Object.fromEntries(Object.keys(FEATURES).map(name => [name, getFeature(guild.id, name)])),
     imageChannels: getAutoThreadChannels(guild.id),
+    leveling: { ignoredChannelIds: ignoredXp(guild.id) },
     bump: { channelId: bump.reminder_channel, roleId: bump.reminder_role },
     birthdays: { enabled: isModuleEnabled(guild.id, 'birthdays'), channelId: b.channel_id, roleId: b.role_id, notifyRoleId: b.notify_role_id, hour: b.hour, ping: Boolean(b.ping), title: b.title, message: b.message, saved: birthdays.getBirthdays(guild.id).length }
   };
