@@ -25,7 +25,7 @@ const FEATURES = {
       { key: 'channel_id', type: 'channel', label: 'Salon' },
       { key: 'hour', type: 'int', label: 'Heure de publication (heure de Paris)', min: 0, max: 23, default: 10 },
       { key: 'source', type: 'select', label: 'D\'où viennent les questions', default: 'queue_ai', options: [['queue_ai', 'Mes questions d\'abord, puis l\'IA'], ['ai', 'Toujours l\'IA'], ['queue', 'Seulement mes questions']] },
-      { key: 'provider', type: 'select', label: 'IA utilisée', default: 'auto', options: [['auto', 'Automatique (Gemini, Groq, puis NVIDIA)'], ['groq', 'Groq'], ['gemini', 'Gemini'], ['nvidia-super', 'NVIDIA Nemotron Super'], ['nvidia-ultra', 'NVIDIA Nemotron Ultra']], help: 'Si l\'IA choisie ne répond pas, une autre prend le relais.' },
+      { key: 'provider', type: 'select', label: 'IA utilisée', default: 'auto', options: [['auto', 'Choix de l\'administration (tous les serveurs)'], ['groq', 'Groq'], ['gemini', 'Gemini'], ['nvidia-super', 'NVIDIA Nemotron Super'], ['nvidia-ultra', 'NVIDIA Nemotron Ultra']], help: 'Le choix commun se règle dans Administration propriétaire. Si l\'IA choisie ne répond pas, une autre prend le relais.' },
       { key: 'theme', type: 'text', label: 'Thèmes souhaités (facultatif)', max: 300, default: '', placeholder: 'souvenirs, voyages, cuisine, vie de couple…' },
       { key: 'title', type: 'text', label: 'Titre du message', max: 100, default: '❓ Question du jour' },
       { key: 'role_id', type: 'role', label: 'Rôle à prévenir (facultatif)' },

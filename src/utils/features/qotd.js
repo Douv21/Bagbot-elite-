@@ -45,7 +45,9 @@ const SYSTEM = `Tu écris la question du jour d'un serveur Discord francophone d
 
 async function writeWithAi(guildId, config) {
   const { askProvider } = require('../aiManager');
-  const known = past(guildId), order = [...new Set([...(config.provider === 'auto' ? [] : [config.provider]), 'gemini', 'groq', 'nvidia-super', 'nvidia-ultra'])];
+  // Choix du serveur, sinon celui de l'administration (tous les serveurs), puis les autres en relais
+  const chosen = [config.provider, require('../../database/db').getAiConfig().qotd_provider].filter(p => p && p !== 'auto');
+  const known = past(guildId), order = [...new Set([...chosen, 'gemini', 'groq', 'nvidia-super', 'nvidia-ultra'])];
   const prompt = `${config.theme ? `Thèmes souhaités par le staff, à varier : ${config.theme}\n` : ''}${known.length ? `Questions déjà posées, à ne pas répéter ni reformuler :\n${known.slice(0, 40).map(q => `- ${q}`).join('\n')}\n` : ''}Écris la question d'aujourd'hui.`;
   let reason = 'aucune clé active';
   for (const provider of order) {

@@ -6596,6 +6596,9 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
         safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
         safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
+        safeSetVal('ai_qotd_provider', config.qotd_provider || 'auto');
+        const nvidia = document.getElementById('ai-nvidia-status');
+        if (nvidia) nvidia.textContent = data.hasNvidiaKey ? '🟢 Clé NVIDIA active.' : '🔴 Aucune clé NVIDIA active : ajoutez-la plus bas, dans « Ajouter une Clé d\'API », fournisseur NVIDIA Nemotron.';
       })
       .catch(err => showToast(err.message, true));
     fetch('/api/config/ai/keys', { cache: 'no-store' })
@@ -6807,7 +6810,8 @@ document.addEventListener('DOMContentLoaded', () => {
         groq_text_model: document.getElementById('ai_groq_text_model').value,
         groq_vision_model: document.getElementById('ai_groq_vision_model').value,
         groq_server_model: document.getElementById('ai_groq_server_model').value,
-        gemini_model: document.getElementById('ai_gemini_model').value
+        gemini_model: document.getElementById('ai_gemini_model').value,
+        qotd_provider: document.getElementById('ai_qotd_provider').value
       };
 
       fetch('/api/config/ai/config/update', {

@@ -4273,6 +4273,20 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                   </div>
                 </div>
 
+                <div class="form-group">
+                  <label for="ai_qotd_provider">❓ IA de la question du jour (tous les serveurs) :</label>
+                  <select id="ai_qotd_provider" class="custom-select">
+                    <option value="auto">🔄 Auto (Gemini ➔ Groq ➔ NVIDIA)</option>
+                    <option value="nvidia-super">🟢 NVIDIA Nemotron 3.5 Super</option>
+                    <option value="nvidia-ultra">🟢 NVIDIA Nemotron 3 Ultra</option>
+                    <option value="gemini">✨ Gemini</option>
+                    <option value="groq">⚡ Groq</option>
+                  </select>
+                  <small class="form-help">Un serveur peut choisir une autre IA dans son onglet « Question du jour ». Si l'IA choisie ne répond pas, une autre prend le relais.</small>
+                  <small class="form-help" id="ai-nvidia-status" role="status"></small>
+                  <small class="form-help">NVIDIA sert seulement ici : son accès gratuit interdit le contenu adulte et les données personnelles, présents dans les phrases d'action et le chat.</small>
+                </div>
+
                 <div class="actions-bar" style="margin-top: 15px;">
                   <button type="submit" class="btn btn-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les Modèles & Préférences</button>
                 </div>
@@ -4654,7 +4668,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.8.0"></script>
+  <script src="script.js?v=10.9.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>

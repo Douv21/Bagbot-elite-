@@ -3695,7 +3695,7 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
 app.get('/api/config/ai', (req, res) => {
   try {
     const { currentModels } = require('./utils/aiModels');
-    res.json({ config: currentModels(getAiConfig()) });
+    res.json({ config: currentModels(getAiConfig()), hasNvidiaKey: getAiKeys().some(k => k.provider === 'nvidia' && k.is_active === 1) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
@@ -3868,13 +3868,15 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
 
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
+    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model, qotd_provider } = req.body || {};
+    if (qotd_provider !== undefined && !['auto', 'gemini', 'groq', 'nvidia-super', 'nvidia-ultra'].includes(qotd_provider)) return res.status(400).json({ error: 'IA de la question du jour inconnue' });
     updateAiConfig(null, {
       preferred_provider: preferred_provider || 'auto',
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
-      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite',
+      ...(qotd_provider !== undefined ? { qotd_provider } : {})
     });
     res.json({ success: true });
   } catch (error) {
