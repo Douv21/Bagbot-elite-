@@ -122,6 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const row = (title, detail, ...actions) => el('div', { className: 'feature-row' }, el('div', {}, el('b', { textContent: title }), el('small', { textContent: detail })), el('div', { className: 'feature-actions' }, ...actions));
   const fields = (prefix, list) => { const made = list.map(f => [f.key, control(prefix, f, f.default)]); return { nodes: made.map(([, c]) => c.node), read: () => Object.fromEntries(made.map(([k, c]) => [k, c.read()])) }; };
 
+  let failureAction = 'echec'; // action affichée, gardée après un enregistrement
   const extras = {
     qotd({ details }) {
       const text = el('textarea', { id: 'qotd-new', rows: 4, placeholder: 'Une question par ligne' });
@@ -176,8 +177,52 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     cooldowns: () => [card('Attentes en cours', el('p', { className: 'description-text', textContent: 'Un changement de délai, de niveau ou de rôle compte tout de suite. Ce bouton permet à tout le monde de rejouer immédiatement.' }),
       button('Effacer les attentes en cours', 'fa-rotate-left', async () => toast((await api('features/cooldowns/reset', {})).message), { kind: 'btn-secondary', ask: 'Effacer les attentes de tous les membres ?' }))],
-    failures: () => [card('GIFs et phrases d\'échec', el('p', { className: 'description-text', textContent: 'Chaque action a déjà son GIF et trois phrases d\'échec. Pour mettre les vôtres : onglet « Actions et GIFs », puis choisissez l\'action dans le groupe « Échecs ». Vos GIFs et phrases remplacent alors ceux du bot. « Toutes les actions » sert quand une action n\'a rien à elle.' }),
-      button('Ouvrir Actions et GIFs', 'fa-heart', async () => document.querySelector('.tab-btn[data-tab="tab-gifs"]')?.click(), { kind: 'btn-secondary' }))],
+    failures({ details }) {
+      const ALL = 'echec', choice = select('failure-gif-action', [{ id: ALL, name: 'Toutes les actions' }, ...details.actions.map(a => ({ id: `${ALL}-${a}`, name: `/${a}` }))], failureAction);
+      const url = el('input', { type: 'url', id: 'failure-gif-url', placeholder: 'https://media.giphy.com/…' });
+      const files = el('input', { type: 'file', id: 'failure-gif-files', accept: 'image/gif,image/jpeg,image/png,image/webp', multiple: true });
+      const grid = el('div', { className: 'feature-gifs' }), state = el('p', { className: 'description-text' });
+      state.setAttribute('role', 'status');
+      const list = async () => {
+        const wanted = failureAction = choice.value, gifs = await api('config/action-gifs');
+        if (wanted !== choice.value) return;
+        const own = gifs.filter(g => g.action_name === wanted), common = gifs.filter(g => g.action_name === ALL).length, name = choice.selectedOptions[0].text;
+        const tile = (src, alt, ...more) => el('div', {}, el('img', { src, alt, loading: 'lazy' }), ...more);
+        grid.replaceChildren(...own.map((g, n) => tile(g.gif_url, `GIF d'échec ${n + 1}, ${name}`, button('Supprimer', 'fa-trash', async () => { await api('config/action-gifs/delete', { id: g.id }); toast('GIF supprimé.'); await list(); }, { kind: 'btn-danger', ask: 'Supprimer ce GIF ?' }))));
+        if (own.length) state.textContent = `${own.length} GIF${own.length > 1 ? 's' : ''} à vous : le bot en choisit un au hasard à chaque échec.`;
+        else if (wanted === ALL) state.textContent = 'Aucun GIF commun. S\'il y en a, ils servent pour toutes les actions qui n\'ont pas les leurs.';
+        else if (common) state.textContent = 'Aucun GIF à cette action : le bot utilise ceux de « Toutes les actions ».';
+        else { state.textContent = 'Aucun GIF à vous pour cette action : le bot utilise celui-ci.'; grid.append(tile(`/echecs/${wanted.slice(ALL.length + 1)}.gif`, `GIF d'échec fourni, ${name}`)); }
+      };
+      const refresh = () => list().catch(e => toast(e.message, true));
+      choice.addEventListener('change', refresh);
+      files.addEventListener('change', async () => {
+        const target = choice.value, chosen = [...files.files];
+        if (!chosen.length) return;
+        files.disabled = choice.disabled = true;
+        let done = 0;
+        for (const file of chosen) {
+          state.textContent = `Envoi de ${file.name}…`;
+          try {
+            const body = new FormData(); body.append('file', file);
+            const res = await fetch('/api/upload', { method: 'POST', body }), data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.url) throw new Error(data.error || 'envoi impossible');
+            await api('config/action-gifs/add', { action_name: target, gif_url: data.url }); done++;
+          } catch (e) { toast(`${file.name} : ${e.message}`, true); }
+        }
+        files.value = ''; files.disabled = choice.disabled = false;
+        if (done) toast(`${done} GIF ajouté${done > 1 ? 's' : ''}.`);
+        refresh();
+      });
+      refresh();
+      return [card('Vos GIFs d\'échec', el('p', { className: 'description-text', textContent: 'Ajoutez autant de GIFs que vous voulez à chaque action. Ils remplacent celui du bot.' }),
+        el('div', { className: 'form-group' }, el('label', { htmlFor: choice.id, textContent: 'Action :' }), choice), state, grid,
+        el('div', { className: 'form-group' }, el('label', { htmlFor: files.id, textContent: 'Depuis votre appareil (plusieurs à la fois possibles) :' }), files),
+        el('div', { className: 'form-group' }, el('label', { htmlFor: url.id, textContent: 'Ou par un lien Tenor, Giphy ou direct :' }), url),
+        button('Ajouter ce lien', 'fa-plus', async () => { if (!url.value.trim()) throw new Error('Collez d\'abord un lien.'); await api('config/action-gifs/add', { action_name: choice.value, gif_url: url.value.trim() }); url.value = ''; toast('GIF ajouté.'); await list(); })),
+      card('Vos phrases d\'échec', el('p', { className: 'description-text', textContent: 'Chaque action a déjà trois phrases. Pour mettre les vôtres : « Actions et GIFs », puis une action du groupe « Échecs ».' }),
+        button('Ouvrir Actions et GIFs', 'fa-heart', async () => document.querySelector('.tab-btn[data-tab="tab-gifs"]')?.click(), { kind: 'btn-secondary' }))];
+    },
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;
       return [card('Sauvegardes', el('p', { className: 'description-text', textContent: details.last_ok ? `Dernière sauvegarde réussie : ${date(details.last_ok)}` : 'Aucune sauvegarde pour le moment.' }),

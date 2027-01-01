@@ -483,3 +483,6 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .feature-reduction input[type="number"] { flex: 0 1 90px; }
 .feature-reduction [hidden] { display: none; }
 .feature-reduction + .feature-reduction { margin-top: 2px; }
+.feature-gifs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+.feature-gifs img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+.feature-gifs .feature-button { width: 100%; margin-top: 8px; }

@@ -276,6 +276,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/echecs', express.static(path.join(__dirname, 'assets/echecs'))); // GIFs d'échec fournis, pour l'aperçu
 app.use('/uploads', express.static(path.join(__dirname, '../public/uploads'), {
   setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff')
 }));
