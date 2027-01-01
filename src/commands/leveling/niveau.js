@@ -17,10 +17,10 @@ async function aiPhrase(member, level, pct) {
   const res = await askChain({
     usage: 'annonces', temperature: 1, maxTokens: 120, totalMs: 4000,
     systemPrompt: 'Tu écris en français pour un serveur Discord convivial entre adultes. Ton complice, charmeur et drôle, mais tout public : rien de sexuel ni de vulgaire, aucune moquerie. Réponds uniquement avec la phrase demandée, sans guillemets, hashtag ni titre.',
-    userPrompt: `Écris UNE seule phrase originale, de 8 à 25 mots, sur la progression de MEMBRE. Écris le mot MEMBRE tel quel, une seule fois, à la place du prénom, et parle à la troisième personne. MEMBRE est ${female ? 'une femme : accords au féminin' : 'un homme : accords au masculin'}. Niveau actuel : ${level}. Avancée vers le niveau ${level + 1} : ${pct} %. Inspire-toi de cette image : ${oneOf(PHRASES.ANGLES)}. N'écris aucun autre chiffre que le niveau.`,
+    userPrompt: `Écris UNE seule phrase originale, de 8 à 25 mots, sur la progression de MEMBRE. Écris le mot MEMBRE tel quel, une seule fois, à la place du prénom, et parle à la troisième personne. MEMBRE est ${female ? 'une femme : accords au féminin' : 'un homme : accords au masculin'}. Son prochain objectif est le niveau ${level + 1}, pas encore atteint, avec ${pct} % du chemin parcouru. Inspire-toi de cette image : ${oneOf(PHRASES.ANGLES)}. Le seul chiffre autorisé est ${level + 1}, toujours présenté comme le prochain niveau.`,
     accept: raw => {
       const text = raw.replace(/[*_`"«»]/g, '').replace(/\s+/g, ' ').trim();
-      const numbers = (text.match(/\d+/g) || []).every(n => Number(n) === level || Number(n) === level + 1);
+      const numbers = (text.match(/\d+/g) || []).every(n => Number(n) === level + 1);
       const good = text.length >= 25 && text.length <= 240 && text.split('MEMBRE').length === 2 && numbers && !/[{}<>@#|]|https?:/.test(text);
       return good ? text.replace('MEMBRE', '{A}') : null;
     }
