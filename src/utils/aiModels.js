@@ -24,8 +24,7 @@ const currentModels = config => config && ({
   groq_text_model: groqTextModel(config.groq_text_model),
   groq_vision_model: groqVisionModel(config.groq_vision_model),
   groq_server_model: groqTextModel(config.groq_server_model),
-  gemini_model: geminiModel(config.gemini_model),
-  nvidia_model: nvidiaModel(config.nvidia_model)
+  gemini_model: geminiModel(config.gemini_model)
 });
 
 module.exports = { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiModel, nvidiaModel, NVIDIA_SUPER, NVIDIA_ULTRA, currentModels };

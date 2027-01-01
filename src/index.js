@@ -55,6 +55,16 @@ for (const folder of commandFolders) {
   }
 }
 
+// Discord refuse TOUTE la liste au-delà de 100 commandes slash : on garde alors les 100 premières plutôt que de n'en avoir aucune
+const MAX_SLASH = 100;
+const slashCount = commandsJSON.filter(c => (c.type || 1) === 1).length;
+if (slashCount > MAX_SLASH) {
+  let kept = 0;
+  const dropped = commandsJSON.filter(c => (c.type || 1) === 1 && ++kept > MAX_SLASH);
+  for (const command of dropped) commandsJSON.splice(commandsJSON.indexOf(command), 1);
+  console.error(`[SLASH COMMANDS] ${slashCount} commandes pour ${MAX_SLASH} autorisées. Non enregistrées : ${dropped.map(c => c.name).join(', ')}`);
+}
+
 // Fonctions d'assistance globales pour les Tags et Membres
 async function getOfficialGuildTag(g) {
   if (!g) return '';

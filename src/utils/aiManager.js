@@ -4,8 +4,7 @@ const { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiMod
 // Index de rotation pour répartition équitable des clés
 const keyRotationIndex = {
   groq: 0,
-  gemini: 0,
-  nvidia: 0
+  gemini: 0
 };
 
 function isRefusalResponse(text) {
@@ -219,7 +218,8 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
 }
 
 /**
- * Appelle l'API NVIDIA (Nemotron, compatible OpenAI). Si Ultra n'est pas ouvert à ce compte ou ne répond pas, Super prend le relais.
+ * Appelle l'API NVIDIA (Nemotron, compatible OpenAI), pour la question du jour uniquement : les conditions de l'accès gratuit
+ * interdisent le contenu pornographique et l'envoi de données personnelles (pseudos, messages des membres). Si Ultra n'est pas ouvert à ce compte ou ne répond pas, Super prend le relais.
  */
 async function callNvidiaApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 15000, reasoningEffort = 'none' } = {}) {
   const messages = [
@@ -479,7 +479,6 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
   const ollamaKeys = activeKeys.filter(k => k.provider === 'ollama');
   const groqKeys = activeKeys.filter(k => k.provider === 'groq');
   const geminiKeys = activeKeys.filter(k => k.provider === 'gemini');
-  const nvidiaKeys = activeKeys.filter(k => k.provider === 'nvidia');
 
   // Déterminer les modèles à utiliser selon la catégorie
   let groqModel = config.groq_text_model;
@@ -553,20 +552,6 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     return null;
   };
 
-  const tryNvidiaPool = async timeoutMs => {
-    for (let i = 0; i < nvidiaKeys.length; i++) {
-      const keyObj = nvidiaKeys[(keyRotationIndex.nvidia + i) % nvidiaKeys.length];
-      try {
-        const result = await callNvidiaApi(keyObj.api_key, config.nvidia_model, systemPrompt, userPrompt, temperature, maxTokens, messagesHistory, { timeoutMs });
-        keyRotationIndex.nvidia = (keyRotationIndex.nvidia + i + 1) % nvidiaKeys.length;
-        if (!isRefusalResponse(result)) return result;
-      } catch (err) {
-        console.warn(`[AI Manager] Clé NVIDIA ID ${keyObj.id} (${keyObj.label}) échouée : ${err.message}`);
-      }
-    }
-    return null;
-  };
-
   // Pour la catégorie vision : Gemini → Groq → Ollama local (moondream/llava)
   if (category === 'vision') {
     const resGemini = await tryGeminiPool();
@@ -590,13 +575,9 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
   }
 
   // Chaîne de fallback :
-  // SFW  : Groq (rapide) → Gemini → NVIDIA → Ollama → Pollinations (NVIDIA d'abord s'il est choisi comme prioritaire)
+  // SFW  : Groq (rapide) → Gemini → Ollama → Pollinations
   // NSFW : Gemini (permissif) → Groq (fallback si Gemini indispo) → Ollama → Pollinations
   if (!skipGroqForNsfw) {
-    if (config.preferred_provider === 'nvidia') {
-      const resFirst = await tryNvidiaPool(cloudOnly ? 5000 : 12000);
-      if (resFirst) return resFirst;
-    }
     // SFW : Groq en priorité
     const resGroq = await tryGroqPool();
     if (resGroq) return resGroq;
@@ -613,14 +594,8 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     if (resGroqFallback) return resGroqFallback;
   }
 
-  // NVIDIA n'est jamais utilisé pour le contenu adulte
-  if (!skipGroqForNsfw && config.preferred_provider !== 'nvidia') {
-    const resNvidia = await tryNvidiaPool(cloudOnly ? 5000 : 15000);
-    if (resNvidia) return resNvidia;
-  }
-
   // Réponse rapide demandée : ne pas enchaîner sur les secours lents
-  if (cloudOnly) throw new Error('Groq, Gemini et NVIDIA indisponibles.');
+  if (cloudOnly) throw new Error('Groq et Gemini indisponibles.');
 
   // Ollama Freebox (Qwen 0.5b RAM-safe)
   const resOllama = await tryOllamaPool();
@@ -635,12 +610,12 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
 
 /**
  * Demande une réponse JSON longue à Groq ou Gemini (sans les secours lents ni les services sans clé).
- * provider : 'auto', 'groq', 'gemini' ou 'nvidia'. Renvoie { data, provider } ; lève une erreur lisible sinon.
+ * provider : 'auto', 'groq' ou 'gemini'. Renvoie { data, provider } ; lève une erreur lisible sinon.
  */
 async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPrompt, maxTokens = 4000, timeoutMs = 60000, deep = false }) {
   const config = currentModels(getAiConfig() || {});
   const keys = getAiKeys(null, 'server').filter(k => k.is_active === 1);
-  const order = provider === 'auto' ? ['gemini', 'groq', 'nvidia'] : [provider];
+  const order = provider === 'auto' ? ['gemini', 'groq'] : [provider];
   const usable = keys.filter(k => order.includes(k.provider)).sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
   if (!usable.length) throw new Error('Aucune clé active pour ce fournisseur. Ajoutez-en une dans « Clés et modèles IA ».');
 
@@ -648,12 +623,10 @@ async function generateAiJson({ guildId, provider = 'auto', systemPrompt, userPr
   const geminiModels = [...new Set([deep ? 'gemini-3.8-flash' : null, config.gemini_model].filter(Boolean))];
   let lastError = null;
   for (const key of usable) {
-    for (const model of key.provider === 'gemini' ? geminiModels : [key.provider === 'nvidia' ? config.nvidia_model : config.groq_server_model]) {
+    for (const model of key.provider === 'gemini' ? geminiModels : [config.groq_server_model]) {
       try {
         const options = { timeoutMs, json: true, reasoningEffort: deep ? 'high' : 'low' };
-        const text = key.provider === 'nvidia'
-          ? await callNvidiaApi(key.api_key, model, `${systemPrompt}\nRéponds uniquement avec un objet JSON valide.`, userPrompt, 0.3, maxTokens, null, { timeoutMs, reasoningEffort: deep ? 'high' : 'none' })
-          : key.provider === 'groq'
+        const text = key.provider === 'groq'
           ? await callGroqApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens, null, options)
           : await callGeminiApi(key.api_key, model, systemPrompt, userPrompt, 0.3, maxTokens * 3, null, null, options);
         const match = text.match(/\{[\s\S]*\}/);

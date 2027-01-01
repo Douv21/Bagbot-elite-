@@ -488,7 +488,7 @@ async function buildPlan(guild, userId, { instructions = '', provider = 'auto', 
   const analysis = { info, protection: new Map(structure.channels.map(c => [c.id, protectionOf(c, features, info.get(c.id) || {})])) };
   const prompt = buildPrompt(guild, structure, refs, String(instructions).slice(0, 1500), withPermissions, analysis);
   const { data, provider: used } = await generateAiJson({
-    guildId: guild.id, provider: ['groq', 'gemini', 'nvidia'].includes(provider) ? provider : 'auto',
+    guildId: guild.id, provider: ['groq', 'gemini'].includes(provider) ? provider : 'auto',
     systemPrompt: prompt.system, userPrompt: prompt.user, maxTokens: 9000, timeoutMs: 180000, deep: true
   });
   const answer = data || {};

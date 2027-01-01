@@ -1134,7 +1134,6 @@ function initDatabase() {
     FROM ai_config ORDER BY rowid LIMIT 1
   `).run();
   db.prepare('INSERT OR IGNORE INTO ai_config_global (id) VALUES (1)').run();
-  try { db.prepare("ALTER TABLE ai_config_global ADD COLUMN nvidia_model TEXT DEFAULT 'nvidia/nemotron-3.5-super-vl-120b-a12b'").run(); } catch (_) { /* déjà présente */ }
 
   // 30. Système Star de la Semaine
   db.prepare(`
@@ -1670,7 +1669,7 @@ const getAiConfig = (_guildId = null) => {
 
 const updateAiConfig = (_guildId, updates) => {
   const fields = Object.keys(updates).filter(k => [
-    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model', 'nvidia_model'
+    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model'
   ].includes(k));
   if (!fields.length) return { changes: 0 };
   const values = fields.map(k => updates[k]);

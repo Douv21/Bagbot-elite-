@@ -3717,7 +3717,7 @@ app.post('/api/config/ai/keys/add', (req, res) => {
       return res.status(400).json({ error: 'Fournisseur et Clé API requis' });
     }
 
-    addAiKey(provider, category || 'all', api_key, label);
+    addAiKey(provider, provider === 'nvidia' ? 'text' : category || 'all', api_key, label);
     res.json({ success: true });
   } catch (error) {
     console.error(error);
@@ -3867,14 +3867,13 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
 
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model, nvidia_model } = req.body || {};
+    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
     updateAiConfig(null, {
       preferred_provider: preferred_provider || 'auto',
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
-      gemini_model: gemini_model || 'gemini-3.5-flash-lite',
-      nvidia_model: require('./utils/aiModels').nvidiaModel(nvidia_model)
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
     });
     res.json({ success: true });
   } catch (error) {

@@ -6569,7 +6569,6 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
         safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
         safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
-        safeSetVal('ai_nvidia_model', config.nvidia_model || 'nvidia/nemotron-3.5-super-vl-120b-a12b');
       })
       .catch(err => showToast(err.message, true));
     fetch('/api/config/ai/keys', { cache: 'no-store' })
@@ -6781,8 +6780,7 @@ document.addEventListener('DOMContentLoaded', () => {
         groq_text_model: document.getElementById('ai_groq_text_model').value,
         groq_vision_model: document.getElementById('ai_groq_vision_model').value,
         groq_server_model: document.getElementById('ai_groq_server_model').value,
-        gemini_model: document.getElementById('ai_gemini_model').value,
-        nvidia_model: document.getElementById('ai_nvidia_model').value
+        gemini_model: document.getElementById('ai_gemini_model').value
       };
 
       fetch('/api/config/ai/config/update', {
