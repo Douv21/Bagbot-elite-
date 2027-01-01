@@ -76,19 +76,28 @@ async function main() {
     next();
   });
 
-  const mcpServer = createAssistantMcpServer();
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  await mcpServer.connect(transport);
-
-  app.post('/mcp', (req, res) => {
+  // Sans session, la bibliothèque MCP récente refuse de réutiliser un transport : un serveur et un transport par demande
+  app.post('/mcp', async (req, res) => {
     console.error('[Bagbot MCP]', req.bagbotClient || 'unknown', 'POST');
-    return runWithClient(req.bagbotClient, () => transport.handleRequest(req, res, req.body));
+    const mcpServer = createAssistantMcpServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on('close', () => { transport.close().catch(() => null); mcpServer.close().catch(() => null); });
+    try {
+      await mcpServer.connect(transport);
+      await runWithClient(req.bagbotClient, () => transport.handleRequest(req, res, req.body));
+    } catch (error) {
+      console.error('[Bagbot MCP] Demande impossible :', error.message);
+      if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null });
+    }
   });
-  app.get('/mcp', (req, res) => transport.handleRequest(req, res));
-  app.delete('/mcp', (req, res) => transport.handleRequest(req, res));
-  app.all('/mcp', (req, res) => res.status(405).set('Allow', 'GET, POST, DELETE').end());
+  app.all('/mcp', (req, res) => res.status(405).set('Allow', 'POST').end());
 
   const server = https.createServer({ ...readTlsMaterial(), minVersion: 'TLSv1.2' }, app);
+  server.on('error', error => {
+    const why = { EADDRNOTAVAIL: `l'adresse ${HOST} n'est plus celle de cette machine (voir BAGBOT_MCP_HTTP_HOST dans .env)`, EADDRINUSE: `le port ${PORT} est déjà pris par un autre programme`, EACCES: `le port ${PORT} est interdit à cet utilisateur` }[error.code];
+    console.error('[Bagbot MCP HTTP] Écoute impossible :', why || error.message);
+    process.exit(1);
+  });
   server.listen(PORT, HOST, () => console.error('[Bagbot MCP HTTP] HTTPS listener ready on ' + HOST + ':' + PORT + '/mcp'));
 
   // Let's Encrypt IP certificates are short-lived. Reload TLS context when renewed.
@@ -113,7 +122,6 @@ async function main() {
 
   function shutdown() {
     clearInterval(tlsReloadTimer);
-    transport.close().catch(() => null);
     server.close(() => process.exit(0));
   }
   process.on('SIGINT', shutdown);
