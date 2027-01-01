@@ -6610,6 +6610,21 @@ document.addEventListener('DOMContentLoaded', () => {
         if (keys) keys.textContent = 'Clés actives : ' + [['gemini', 'Gemini'], ['groq', 'Groq'], ['nvidia', 'NVIDIA']].map(([key, label]) => `${(data.activeKeys || []).includes(key) ? '🟢' : '🔴'} ${label}`).join('  ') + '. Une IA sans clé est passée. Pour en ajouter une : « Ajouter une Clé d\'API », plus bas.';
       })
       .catch(err => showToast(err.message, true));
+    fetch('/api/config/ai/nsfw', { cache: 'no-store' }).then(async res => {
+      const data = await res.json(), box = document.getElementById('ai-nsfw-models');
+      if (!res.ok || !box) return;
+      const all = [...new Set([...(data.available || []), ...data.chosen])];
+      box.replaceChildren(...['Premier choix', 'Deuxième choix', 'Troisième choix'].map((text, i) => {
+        const group = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
+        group.className = 'form-group'; select.id = `ai_nsfw_${i}`; label.htmlFor = select.id; label.textContent = `${text} :`;
+        if (i) select.add(new Option('Aucun', ''));
+        all.forEach(m => select.add(new Option(data.available.length && !data.available.includes(m) ? `${m} (plus disponible)` : m, m)));
+        select.value = data.chosen[i] || '';
+        group.append(label, select);
+        return group;
+      }));
+      document.getElementById('ai-nsfw-result').textContent = data.error ? `⚠️ Liste des modèles indisponible : ${data.error}` : '';
+    }).catch(() => {});
     fetch('/api/config/ai/keys', { cache: 'no-store' })
       .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
       .then(data => renderAiKeys(data.keys || []))
@@ -6809,6 +6824,27 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnCancelAiKeyEdit) {
     btnCancelAiKeyEdit.addEventListener('click', resetAiKeyForm);
   }
+
+  // Actions 18+ : ordre des modèles Groq, et essai de chacun
+  const nsfwChoice = () => [...new Set([...document.querySelectorAll('#ai-nsfw-models select')].map(s => s.value).filter(Boolean))];
+  const postJson = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async res => { const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.error || 'Action impossible'); return data; });
+  document.getElementById('form-ai-nsfw')?.addEventListener('submit', e => {
+    e.preventDefault();
+    postJson('/api/config/ai/nsfw', { models: nsfwChoice() }).then(() => showToast('Modèles des actions 18+ enregistrés !'), err => showToast(err.message, true));
+  });
+  document.getElementById('btn-ai-nsfw-test')?.addEventListener('click', async e => {
+    const button = e.currentTarget, out = document.getElementById('ai-nsfw-result');
+    button.disabled = true;
+    out.replaceChildren();
+    for (const model of nsfwChoice()) {
+      const line = document.createElement('p');
+      line.className = 'description-text'; line.textContent = `⏳ ${model}…`;
+      out.append(line);
+      await postJson('/api/config/ai/nsfw/test', { model }).then(r => { line.textContent = `✅ ${model}, ${(r.ms / 1000).toFixed(1)} s : « ${r.text} »`; }, err => { line.textContent = `❌ ${model} : ${err.message}`; });
+    }
+    button.disabled = false;
+  });
 
   // Question du jour : IA commune à tous les serveurs, et essai sans publication
   const sendQotdAi = path => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qotd_provider: document.getElementById('ai_qotd_provider').value }) })

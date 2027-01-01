@@ -488,3 +488,4 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .feature-gifs .feature-button { width: 100%; margin-top: 8px; }
 #ai-qotd-keys, #ai-qotd-result { overflow-wrap: anywhere; margin: 14px 0; }
 #ai-qotd-result:empty { display: none; }
+#ai-nsfw-result p { overflow-wrap: anywhere; margin: 12px 0 0; }

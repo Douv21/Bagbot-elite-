@@ -3866,6 +3866,25 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
   }
 });
 
+// Modèles Groq des actions 18+, pour tous les serveurs
+const GROQ_MODEL = /^[\w.-]+(?:\/[\w.-]+)?$/;
+app.get('/api/config/ai/nsfw', async (req, res) => {
+  const { nsfwModels, listGroqModels } = require('./utils/aiManager');
+  const available = await listGroqModels().then(list => ({ list }), error => ({ list: [], error: error.message }));
+  res.json({ chosen: nsfwModels(), available: available.list, error: available.error });
+});
+app.post('/api/config/ai/nsfw', (req, res) => {
+  const models = [...new Set((Array.isArray(req.body?.models) ? req.body.models : []).filter(Boolean))];
+  if (!models.length || models.length > 4 || models.some(m => typeof m !== 'string' || m.length > 80 || !GROQ_MODEL.test(m))) return res.status(400).json({ error: 'Choisissez au moins un modèle.' });
+  updateAiConfig(null, { nsfw_models: JSON.stringify(models) });
+  res.json({ success: true });
+});
+app.post('/api/config/ai/nsfw/test', async (req, res) => {
+  const model = String(req.body?.model || '');
+  if (!GROQ_MODEL.test(model)) return res.status(400).json({ error: 'Modèle inconnu.' });
+  try { res.json(await require('./utils/aiManager').testNsfwModel(model)); } catch (error) { res.status(502).json({ error: error.message }); }
+});
+
 // IA de la question du jour, pour tous les serveurs
 app.post('/api/config/ai/qotd', (req, res) => {
   const mode = String(req.body?.qotd_provider || '');

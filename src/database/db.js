@@ -1138,6 +1138,7 @@ function initDatabase() {
   try { db.prepare("ALTER TABLE ai_config_global ADD COLUMN qotd_provider TEXT DEFAULT 'auto'").run(); } catch (e) { /* déjà présente */ }
   // Ordre des IA par usage (JSON, voir src/data/aiRoutes.js)
   try { db.prepare("ALTER TABLE ai_config_global ADD COLUMN routes TEXT DEFAULT '{}'").run(); } catch (e) { /* déjà présente */ }
+  try { db.prepare("ALTER TABLE ai_config_global ADD COLUMN nsfw_models TEXT DEFAULT '[]'").run(); } catch (e) { /* déjà présente */ }
 
   // 30. Système Star de la Semaine
   db.prepare(`
@@ -1673,7 +1674,7 @@ const getAiConfig = (_guildId = null) => {
 
 const updateAiConfig = (_guildId, updates) => {
   const fields = Object.keys(updates).filter(k => [
-    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model', 'qotd_provider', 'routes'
+    'preferred_provider', 'groq_text_model', 'groq_vision_model', 'groq_server_model', 'gemini_model', 'qotd_provider', 'routes', 'nsfw_models'
   ].includes(k));
   if (!fields.length) return { changes: 0 };
   const values = fields.map(k => updates[k]);

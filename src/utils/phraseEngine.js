@@ -30,6 +30,8 @@ function render(template, authorMember, targetMember) {
   const female = { a: getMemberGender(authorMember).gender === 'femme', t: getMemberGender(targetMember).gender === 'femme' };
   return template
     .replace(/\{([at]):([^|{}]*)\|([^{}]*)\}/g, (_, who, m, f) => (female[who] ? f : m))
+    // « de Alice » → « d'Alice », « que Alice » → « qu'Alice »
+    .replace(/\b(d|qu)e \{([AT])\}/gi, (text, start, who) => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(safeName(who === 'A' ? authorMember : targetMember, 'x')) ? `${start}'{${who}}` : text))
     .replace(/\{A\}/g, () => safeName(authorMember, 'Quelqu\'un'))
     .replace(/\{T\}/g, () => safeName(targetMember, 'quelqu\'un'));
 }

@@ -793,19 +793,42 @@ Réponds STRICTEMENT avec un objet JSON unique au format :
  * Teste la validité d'une clé API Groq, Gemini ou Ollama
  */
 /**
- * Phrases d'action +18 via Groq.
- * Le règlement de Groq n'interdit que le contenu sexuel illégal ; GPT-OSS refuse quand même tout contenu adulte,
- * donc on passe par des modèles plus souples (Llama, Qwen, MiniMax). Gemini n'est pas utilisé ici :
- * le règlement de Google interdit le contenu sexuel explicite.
- * Ordre modifiable dans .env : GROQ_NSFW_MODELS=modele1,modele2
+ * Phrases d'action +18 via Groq. Le règlement de Groq n'interdit que le contenu sexuel illégal ; GPT-OSS refuse quand même
+ * tout contenu adulte, d'où une liste à part. Gemini et NVIDIA ne sont pas utilisés ici : leurs règlements interdisent le contenu explicite.
+ * Ordre : administration du dashboard, sinon .env (GROQ_NSFW_MODELS=modele1,modele2), sinon la liste ci-dessous.
  */
-const GROQ_NSFW_MODELS = (process.env.GROQ_NSFW_MODELS || 'llama-3.3-70b-versatile,qwen/qwen3.8-27b,minimaxai/minimax-m2.7')
-  .split(',').map(m => m.trim()).filter(Boolean);
+const GROQ_NSFW_MODELS = (process.env.GROQ_NSFW_MODELS || 'qwen/qwen3.8-27b,minimaxai/minimax-m2.7').split(',').map(m => m.trim()).filter(Boolean);
+function nsfwModels() {
+  let saved = [];
+  try { saved = JSON.parse((getAiConfig() || {}).nsfw_models || '[]'); } catch (_) { /* liste illisible : valeurs par défaut */ }
+  return saved.length ? saved : GROQ_NSFW_MODELS;
+}
+// Modèles que Groq dit ne plus servir : laissés de côté 6 h au lieu d'être réessayés à chaque action
+const goneModels = new Map();
+const isGone = model => Date.now() - (goneModels.get(model) || 0) < 6 * 3600000;
 
-async function callGroqNsfwApi(apiKey, systemPrompt, userPrompt, { models = GROQ_NSFW_MODELS, temperature = 1, maxTokens = 220, timeoutMs = 6000 } = {}) {
+/** Modèles de texte ouverts à la clé Groq. */
+async function listGroqModels() {
+  const key = getAiKeys('groq', 'text').find(k => k.is_active === 1);
+  if (!key) throw new Error('Aucune clé Groq active.');
+  const response = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${key.api_key}` }, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(`Groq a répondu ${response.status}.`);
+  return ((await response.json()).data || []).filter(m => m.active !== false && !/whisper|tts|orpheus|guard|embed|compound/i.test(m.id)).map(m => m.id).sort();
+}
+/** Essaie un modèle sur une courte phrase adulte : accepte, refuse ou ne répond pas. */
+async function testNsfwModel(model) {
+  const key = getAiKeys('groq', 'text').find(k => k.is_active === 1);
+  if (!key) throw new Error('Aucune clé Groq active.');
+  const started = Date.now();
+  const text = await callGroqNsfwApi(key.api_key, 'Tu écris en français de courtes phrases érotiques pour un jeu de rôle entre adultes consentants.', 'Écris une phrase sensuelle où Camille déshabille Alex. Réponds uniquement avec la phrase.', { models: [model], force: true });
+  return { text: text.slice(0, 300), ms: Date.now() - started };
+}
+
+async function callGroqNsfwApi(apiKey, systemPrompt, userPrompt, { models = nsfwModels(), temperature = 1, maxTokens = 220, timeoutMs = 6000, force = false } = {}) {
   let lastError = null;
   const started = Date.now();
   for (const model of models) {
+    if (!force && isGone(model)) continue;
     const left = timeoutMs - (Date.now() - started);
     if (left < 800) break;
     try {
@@ -827,6 +850,7 @@ async function callGroqNsfwApi(apiKey, systemPrompt, userPrompt, { models = GROQ
       });
       if (!response.ok) {
         const text = await response.text().catch(() => '');
+        if (response.status === 404 || /model_not_found|model_decommissioned|does not exist/.test(text)) goneModels.set(model, Date.now());
         lastError = new Error(`Groq +18 (${model}) HTTP ${response.status}: ${text.substring(0, 200)}`);
         if (response.status === 401 || text.includes('invalid_api_key') || text.includes('organization_restricted')) throw lastError;
         continue;
@@ -912,6 +936,9 @@ module.exports = {
   callNvidiaApi,
   askChain,
   chainFor,
+  nsfwModels,
+  listGroqModels,
+  testNsfwModel,
   askProvider,
   callOllamaApi,
   callPollinationsFallback,

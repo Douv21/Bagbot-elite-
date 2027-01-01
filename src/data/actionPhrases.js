@@ -472,4 +472,6 @@ const SOLO = {
   vin: ['{A} se sert un verre et trinque à sa propre santé. 🍷', '{A} savoure un grand cru, {a:seul|seule} et sans partager. 🍷']
 };
 
+for (const [name, more] of Object.entries(require('./actionPhrasesPlus'))) ACTIONS[name].base.push(...more);
+
 module.exports = { AMBIANCES, REACTIONS, ACTIONS, SOLO, PUBLIC_ONLY };
