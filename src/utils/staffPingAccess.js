@@ -21,6 +21,9 @@ async function grantStaffAccessOnPing(message) {
   const { getPrivateSuiteByChannel, getActiveTicket, getPermissionsConfig } = require('../database/db');
   if (!getPrivateSuiteByChannel(message.channel.id) && !getActiveTicket(message.channel.id)) return [];
 
+  // Échange privé avec le fondateur : une mention n'y ouvre jamais l'accès au staff
+  if (require('./privateTickets').isPrivateTicket(message.channel.id)) return [];
+
   const config = getPermissionsConfig(message.guild.id);
   const staffRoles = [...new Set([config.admin_role_id, config.modo_role_id])]
     .filter(id => id && id !== message.guild.id && message.guild.roles.cache.has(id));

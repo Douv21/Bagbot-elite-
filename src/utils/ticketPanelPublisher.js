@@ -15,7 +15,7 @@ function listTickets(guild) {
   const { getTicketOptions, db } = require('../database/db');
   return {
     options: getTicketOptions(guild.id).map(o => ({
-      id: o.id, value: o.value, label: o.label, emoji: o.emoji,
+      id: o.id, value: o.value, label: o.label, emoji: o.emoji, private: o.private === 1,
       category: guild.channels.cache.get(o.category_id)?.name || null,
       requiredRole: SNOWFLAKE.test(o.required_role_id || '') ? roleRef(guild, o.required_role_id) : null,
       supportRoles: parse(o.support_roles).map(id => roleRef(guild, id)),

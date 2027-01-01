@@ -59,6 +59,8 @@ function sendLog(guild, eventType, embed, options = {}) {
   let category = categoryOf(eventType);
   if (!category) return console.error('[Logs] Type inconnu :', eventType);
   const source = options.channelId;
+  // Échange privé avec le fondateur : rien dans les logs, pas même sa création
+  if (source && require('./privateTickets').isPrivateTicket(source, options.channel || guild.channels?.cache?.get(source))) return;
 
   // Les suites privées restent privées : ni contenu, ni fil, ni commande recopiés dans les logs
   if (source && PRIVATE_CATEGORIES.has(category) && db.prepare('SELECT 1 FROM private_suites WHERE text_channel_id = ? OR voice_channel_id = ?').get(source, source)) return;

@@ -145,6 +145,16 @@ async function handleTicketInteraction(interaction, client) {
 
     await interaction.deferReply({ ephemeral: true });
 
+    if (option.private === 1) {
+      try {
+        const channel = await require('./privateTickets').openPrivateTicket(interaction, option);
+        return interaction.followUp({ content: `✅ Votre échange privé est ouvert : <#${channel.id}>.`, ephemeral: true });
+      } catch (error) {
+        console.error('[Ticket privé]', error.message);
+        return interaction.followUp({ content: '❌ Impossible de créer le salon du ticket. Vérifiez mes permissions.', ephemeral: true });
+      }
+    }
+
     // Configurer les permissions initiales
     const permissionOverwrites = [
       {
@@ -436,11 +446,12 @@ async function handleTicketInteraction(interaction, client) {
     closingTickets.add(interaction.channelId);
     const reason = interaction.message?.embeds?.[0]?.fields?.find(field => field.name === REASON_FIELD)?.value;
 
-    await interaction.reply({ content: '📁 **Génération du transcript et fermeture du ticket dans 5 secondes...**' }).catch(() => null);
+    const isPrivate = require('./privateTickets').isPrivateTicket(interaction.channelId);
+    await interaction.reply({ content: isPrivate ? '🔒 **Fermeture dans 5 secondes, sans aucune copie...**' : '📁 **Génération du transcript et fermeture du ticket dans 5 secondes...**' }).catch(() => null);
 
     // Générer et envoyer le transcript détaillé dans les logs
     const { generateAndSendTicketTranscript } = require('./transcriptGenerator');
-    await generateAndSendTicketTranscript(interaction.channel, interaction.member, reason).catch(err => {
+    if (!isPrivate) await generateAndSendTicketTranscript(interaction.channel, interaction.member, reason).catch(err => {
       console.error('Erreur lors de la création du transcript :', err);
     });
 
@@ -786,6 +797,9 @@ async function checkIsTicketStaff(interaction) {
   const guild = interaction.guild;
   const member = interaction.member;
   if (!guild || !member) return false;
+
+  // Échange privé : le propriétaire du serveur seulement
+  if (require('./privateTickets').isPrivateTicket(interaction.channelId)) return member.id === guild.ownerId;
 
   // Propriétaire du serveur et administrateurs (toujours autorisés, même sur leur propre ticket)
   if (member.id === guild.ownerId || member.permissions.has(PermissionFlagsBits.Administrator)) {

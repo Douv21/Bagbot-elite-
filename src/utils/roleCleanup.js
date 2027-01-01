@@ -152,4 +152,4 @@ async function restoreRoles(guild, p, reason) {
   return { id: String(row.id), name: `${roles.length} rôle(s) recréé(s)${problems.length ? `, à vérifier : ${problems.slice(0, 5).join(', ')}` : ''}` };
 }
 
-module.exports = { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles };
+module.exports = { certifiedRoles, roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles };

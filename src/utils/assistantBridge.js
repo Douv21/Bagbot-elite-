@@ -20,6 +20,7 @@ const { logAssistantChange } = require('./configLog');
 const { summarizeStyle, applyStyle, listStyleBackups, summarizeStyleRestore, restoreStyle } = require('./roleStyle');
 const { summarizeTopics, applyTopics } = require('./channelTopics');
 const { summarizeAutoRoles, applyAutoRoles } = require('./autoRoleRules');
+const { summarizePrivateTicket, createPrivateTicket } = require('./privateTickets');
 const { summarizeReminder, publishReminder } = require('./rolesReminder');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
@@ -344,6 +345,8 @@ function createAssistantBridge(client) {
         result = await setupGatedAccess(guild, p, 'Accès conditionnel demandé via Bagbot MCP (' + req.assistantClient + ')');
       } else if (change.action === 'publish_ticket_panel') {
         result = await publishTicketPanel(guild, client, p);
+      } else if (change.action === 'add_private_ticket') {
+        result = createPrivateTicket(guild, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
       } else if (change.action === 'limit_role_rights') {
@@ -492,6 +495,8 @@ function createAssistantBridge(client) {
         summary = summarizeGatedAccess(guild, await validateGatedAccess(guild, p));
       } else if (action === 'publish_ticket_panel') {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
+      } else if (action === 'add_private_ticket') {
+        summary = summarizePrivateTicket(guild, p);
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
       } else if (action === 'limit_role_rights') {

@@ -96,7 +96,7 @@ function describeEntry(entry, guild, botId) {
   const lines = made.lines.filter(Boolean);
   if (!handler.noAuthor) lines.push(`**Par :** ${entry.executorId ? `<@${entry.executorId}>` : 'Inconnu'}`);
   if (entry.reason) lines.push(`**Raison :** ${String(entry.reason).slice(0, 300)}`);
-  return { category: handler.category, channelId: handler.channelId?.(entry), embed: new EmbedBuilder().setTitle(made.title).setDescription(lines.join('\n').slice(0, 4000)).setColor(made.color).setTimestamp() };
+  return { category: handler.category, channelId: handler.channelId?.(entry) || ([A.ChannelOverwriteCreate, A.ChannelOverwriteUpdate, A.ChannelOverwriteDelete].includes(entry.action) ? entry.targetId : undefined), embed: new EmbedBuilder().setTitle(made.title).setDescription(lines.join('\n').slice(0, 4000)).setColor(made.color).setTimestamp() };
 }
 
 module.exports = { describeEntry, permissionDiff, list };

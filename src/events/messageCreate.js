@@ -555,7 +555,7 @@ module.exports = {
           .setColor('#FF8C00')
           .setTimestamp();
         
-        sendLog(message.guild, 'automod', logEmbed);
+        sendLog(message.guild, 'automod', logEmbed, { channelId: message.channel.id });
         return; // Ne pas donner d'XP si automod s'applique
       }
     }
