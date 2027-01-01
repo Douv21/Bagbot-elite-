@@ -15,7 +15,7 @@ function listTickets(guild) {
   const { getTicketOptions, db } = require('../database/db');
   return {
     options: getTicketOptions(guild.id).map(o => ({
-      id: o.id, value: o.value, label: o.label, emoji: o.emoji, private: o.private === 1,
+      id: o.id, value: o.value, label: o.label, emoji: o.emoji, menuDescription: o.menu_description || null, private: o.private === 1,
       category: guild.channels.cache.get(o.category_id)?.name || null,
       requiredRole: SNOWFLAKE.test(o.required_role_id || '') ? roleRef(guild, o.required_role_id) : null,
       supportRoles: parse(o.support_roles).map(id => roleRef(guild, id)),
@@ -125,7 +125,7 @@ function applyTicketRoles(guild, payload) {
   return { id: String(u.option.id), name: u.option.label };
 }
 
-/** Émojis (et noms) des catégories : les panneaux publiés sont modifiés sur place, sans être renvoyés. */
+/** Émojis, noms et textes de menu des catégories : les panneaux publiés sont modifiés sur place, sans être renvoyés. */
 function validateTicketLook(guild, p) {
   if (!Array.isArray(p.items) || !p.items.length || p.items.length > 25) throw new Error('Entre 1 et 25 catégories de tickets.');
   const seen = new Set();
@@ -133,7 +133,7 @@ function validateTicketLook(guild, p) {
     const option = findOption(guild, i?.optionId);
     if (seen.has(option.id)) throw new Error('Catégorie citée deux fois.');
     seen.add(option.id);
-    const next = { emoji: option.emoji || null, label: option.label };
+    const next = { emoji: option.emoji || null, label: option.label, menu: option.menu_description || null };
     if (i.emoji !== undefined) {
       next.emoji = String(i.emoji).trim();
       // Un seul émoji : Discord refuse tout le panneau si l'un d'eux est invalide
@@ -143,22 +143,26 @@ function validateTicketLook(guild, p) {
       next.label = String(i.label).trim();
       if (!next.label || next.label.length > 80) throw new Error('Nom invalide (80 caractères maximum).');
     }
+    if (i.menuDescription !== undefined) {
+      next.menu = String(i.menuDescription).trim();
+      if (!next.menu || next.menu.length > 100) throw new Error('Texte du menu invalide (100 caractères maximum).');
+    }
     return { option, next };
-  }).filter(({ option, next }) => next.emoji !== (option.emoji || null) || next.label !== option.label);
+  }).filter(({ option, next }) => next.emoji !== (option.emoji || null) || next.label !== option.label || next.menu !== (option.menu_description || null));
   if (!items.length) throw new Error('Ces émojis et ces noms sont déjà en place.');
   return items;
 }
 function summarizeTicketLook(guild, p) {
   return [`Serveur : ${guild.name}`, '• Présentation des tickets :',
-    ...validateTicketLook(guild, p).map(({ option, next }) => `– ${option.emoji || '(sans émoji)'} ${option.label} → ${next.emoji || '(sans émoji)'} ${next.label}`),
+    ...validateTicketLook(guild, p).map(({ option, next }) => `– ${option.emoji || '(sans émoji)'} ${option.label} → ${next.emoji || '(sans émoji)'} ${next.label}${next.menu !== (option.menu_description || null) ? ` : ${next.menu}` : ''}`),
     '• Les panneaux publiés sont mis à jour sur place, les tickets ouverts ne changent pas'].join('\n').slice(0, 1700);
 }
 async function applyTicketLook(guild, client, p) {
   const items = validateTicketLook(guild, p);
   const { db } = require('../database/db');
   const { sendOrUpdateTicketPanel } = require('./tickets');
-  const save = db.prepare('UPDATE ticket_options SET emoji = ?, label = ? WHERE guild_id = ? AND id = ?');
-  db.transaction(() => { for (const { option, next } of items) save.run(next.emoji, next.label, guild.id, option.id); })();
+  const save = db.prepare('UPDATE ticket_options SET emoji = ?, label = ?, menu_description = ? WHERE guild_id = ? AND id = ?');
+  db.transaction(() => { for (const { option, next } of items) save.run(next.emoji, next.label, next.menu, guild.id, option.id); })();
   const failed = [];
   // Un panneau dont le salon n'existe plus est laissé de côté
   for (const panel of db.prepare('SELECT id, title, channel_id FROM ticket_panels WHERE guild_id = ?').all(guild.id)) {
