@@ -65,6 +65,9 @@ async function roleUsage(guild) {
   }));
 }
 
+/** Séparateur sans aucun droit, qui ne sert qu'à sa propre règle automatique : la règle peut partir avec lui. */
+const isLooseSeparator = (role, usage) => /▂|━|═|───|——/.test(role.name) && role.permissions.bitfield === 0n && !usage.opens.length && usage.usedBy.every(use => use === LABELS.autoroles_on_role);
+
 async function validateRoleDeletion(guild, p) {
   const me = guild.members.me;
   if (!me?.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('Permission manquante pour le bot : Gérer les rôles');
@@ -77,7 +80,7 @@ async function validateRoleDeletion(guild, p) {
     if (role.managed) throw new Error(`« ${role.name} » appartient à un bot ou à Discord : il ne peut pas être supprimé ici.`);
     if (role.position >= me.roles.highest.position) throw new Error(`« ${role.name} » est au-dessus du rôle du bot.`);
     const u = usage.get(id);
-    if (u.usedBy.length) throw new Error(`« ${role.name} » sert encore dans le bot (${u.usedBy.join(', ')}) : retirez-le d'abord de ce réglage.`);
+    if (u.usedBy.length && !isLooseSeparator(role, u)) throw new Error(`« ${role.name} » sert encore dans le bot (${u.usedBy.join(', ')}) : retirez-le d'abord de ce réglage.`);
     return { role, ...u };
   });
 }
@@ -98,12 +101,13 @@ async function deleteRoles(guild, p, reason) {
     id: role.id, name: role.name, color: role.color, hoist: role.hoist, mentionable: role.mentionable, permissions: String(role.permissions.bitfield), position: role.position,
     members: members.filter(m => m.roles.cache.has(role.id)).map(m => m.id),
     gives: db.prepare('SELECT target_role_id FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ?').all(guild.id, role.id).map(r => r.target_role_id),
+    givenBy: db.prepare('SELECT trigger_role_id FROM autoroles_on_role WHERE guild_id = ? AND target_role_id = ?').all(guild.id, role.id).map(r => r.trigger_role_id),
     channels: [...guild.channels.cache.values()].flatMap(c => { const o = c.permissionOverwrites?.cache.get(role.id); return o ? [{ id: c.id, allow: String(o.allow.bitfield), deny: String(o.deny.bitfield) }] : []; })
   }));
   const backupId = Number(db.prepare('INSERT INTO role_backups (guild_id, created_at, roles_json) VALUES (?, ?, ?)').run(guild.id, Date.now(), JSON.stringify(saved)).lastInsertRowid);
   let done = 0;
   for (const { role } of list) {
-    try { await role.delete(reason); done++; db.prepare('DELETE FROM gated_access WHERE guild_id = ? AND access_role_id = ?').run(guild.id, role.id); db.prepare('DELETE FROM autoroles_on_role WHERE guild_id = ? AND trigger_role_id = ?').run(guild.id, role.id); } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
+    try { await role.delete(reason); done++; db.prepare('DELETE FROM gated_access WHERE guild_id = ? AND access_role_id = ?').run(guild.id, role.id); db.prepare('DELETE FROM autoroles_on_role WHERE guild_id = ? AND (trigger_role_id = ? OR target_role_id = ?)').run(guild.id, role.id, role.id); } catch (error) { throw new Error(`${done} rôle(s) supprimé(s) sur ${list.length}, puis échec sur « ${role.name} » : ${error.message} (sauvegarde n° ${backupId})`); }
   }
   return { id: String(backupId), name: `${done} rôle(s) supprimé(s), sauvegarde n° ${backupId}` };
 }
@@ -137,6 +141,7 @@ async function restoreRoles(guild, p, reason) {
       if (channel) await channel.permissionOverwrites.edit(role.id, { ...Object.fromEntries(names(o.allow).map(n => [n, true])), ...Object.fromEntries(names(o.deny).map(n => [n, false])) }, { reason }).catch(() => problems.push(`accès de ${saved.name}`));
     }
     for (const id of saved.gives || []) if (guild.roles.cache.has(id)) db.prepare('INSERT OR IGNORE INTO autoroles_on_role (guild_id, trigger_role_id, target_role_id) VALUES (?, ?, ?)').run(guild.id, role.id, id);
+    for (const id of saved.givenBy || []) if (guild.roles.cache.has(id)) db.prepare('INSERT OR IGNORE INTO autoroles_on_role (guild_id, trigger_role_id, target_role_id) VALUES (?, ?, ?)').run(guild.id, id, role.id);
     for (const id of saved.members) {
       const member = guild.members.cache.get(id);
       if (member) await member.roles.add(role.id, reason).catch(() => problems.push(`${saved.name} pour ${id}`));
