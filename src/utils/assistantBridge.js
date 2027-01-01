@@ -9,7 +9,7 @@ const { ChannelType, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, Butto
 
 const { validateRoleMenuChannel, summarizeRoleMenuChannel, publishRoleMenuChannel, validateRoleMenuUpdate, summarizeRoleMenuUpdate, updateRoleMenuMessage, validateRoleMenuPublication, summarizeRoleMenuPublication, publishRoleMenus, summarizeRoleMenuUpdates, updateRoleMenus, listRoleMenus, listOwnTexts, listAllRoleMenus, validateRoleMenuDeletion, summarizeRoleMenuDeletion, deleteRoleMenus } = require('./roleMenuPublisher');
 const { validateGatedAccess, summarizeGatedAccess, setupGatedAccess } = require('./gatedAccess');
-const { listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
+const { summarizeTicketLook, applyTicketLook, listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles } = require('./ticketPanelPublisher');
 const { summarizeNoPingSetup, setupNoPing } = require('./actionPingSetup');
 const { roleUsage, listRoleBackups, summarizeRoleDeletion, deleteRoles, summarizeRoleRestore, restoreRoles } = require('./roleCleanup');
 const { summarizeLeaveChannel, setupLeaveChannel } = require('./leaveChannel');
@@ -347,6 +347,9 @@ function createAssistantBridge(client) {
         result = await publishTicketPanel(guild, client, p);
       } else if (change.action === 'add_private_ticket') {
         result = createPrivateTicket(guild, p);
+      } else if (change.action === 'set_ticket_look') {
+        await guild.channels.fetch();
+        result = await applyTicketLook(guild, client, p);
       } else if (change.action === 'set_ticket_roles') {
         result = applyTicketRoles(guild, p);
       } else if (change.action === 'limit_role_rights') {
@@ -497,6 +500,8 @@ function createAssistantBridge(client) {
         summary = summarizeTicketPanel(guild, validateTicketPanel(guild, p));
       } else if (action === 'add_private_ticket') {
         summary = summarizePrivateTicket(guild, p);
+      } else if (action === 'set_ticket_look') {
+        summary = summarizeTicketLook(guild, p);
       } else if (action === 'set_ticket_roles') {
         summary = summarizeTicketRoles(guild, validateTicketRoles(guild, p));
       } else if (action === 'limit_role_rights') {

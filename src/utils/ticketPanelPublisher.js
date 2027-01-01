@@ -125,4 +125,48 @@ function applyTicketRoles(guild, payload) {
   return { id: String(u.option.id), name: u.option.label };
 }
 
-module.exports = { HARMLESS, listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles };
+/** Émojis (et noms) des catégories : les panneaux publiés sont modifiés sur place, sans être renvoyés. */
+function validateTicketLook(guild, p) {
+  if (!Array.isArray(p.items) || !p.items.length || p.items.length > 25) throw new Error('Entre 1 et 25 catégories de tickets.');
+  const seen = new Set();
+  const items = p.items.map(i => {
+    const option = findOption(guild, i?.optionId);
+    if (seen.has(option.id)) throw new Error('Catégorie citée deux fois.');
+    seen.add(option.id);
+    const next = { emoji: option.emoji || null, label: option.label };
+    if (i.emoji !== undefined) {
+      next.emoji = String(i.emoji).trim();
+      // Un seul émoji : Discord refuse tout le panneau si l'un d'eux est invalide
+      if (!/^(?:\p{RI}\p{RI}|\p{Extended_Pictographic}[\uFE0F\p{EMod}]*(?:\u200D\p{Extended_Pictographic}[\uFE0F\p{EMod}]*)*)$/u.test(next.emoji)) throw new Error(`Émoji invalide pour « ${option.label} ».`);
+    }
+    if (i.label !== undefined) {
+      next.label = String(i.label).trim();
+      if (!next.label || next.label.length > 80) throw new Error('Nom invalide (80 caractères maximum).');
+    }
+    return { option, next };
+  }).filter(({ option, next }) => next.emoji !== (option.emoji || null) || next.label !== option.label);
+  if (!items.length) throw new Error('Ces émojis et ces noms sont déjà en place.');
+  return items;
+}
+function summarizeTicketLook(guild, p) {
+  return [`Serveur : ${guild.name}`, '• Présentation des tickets :',
+    ...validateTicketLook(guild, p).map(({ option, next }) => `– ${option.emoji || '(sans émoji)'} ${option.label} → ${next.emoji || '(sans émoji)'} ${next.label}`),
+    '• Les panneaux publiés sont mis à jour sur place, les tickets ouverts ne changent pas'].join('\n').slice(0, 1700);
+}
+async function applyTicketLook(guild, client, p) {
+  const items = validateTicketLook(guild, p);
+  const { db } = require('../database/db');
+  const { sendOrUpdateTicketPanel } = require('./tickets');
+  const save = db.prepare('UPDATE ticket_options SET emoji = ?, label = ? WHERE guild_id = ? AND id = ?');
+  db.transaction(() => { for (const { option, next } of items) save.run(next.emoji, next.label, guild.id, option.id); })();
+  const failed = [];
+  // Un panneau dont le salon n'existe plus est laissé de côté
+  for (const panel of db.prepare('SELECT id, title, channel_id FROM ticket_panels WHERE guild_id = ?').all(guild.id)) {
+    if (!guild.channels.cache.has(panel.channel_id)) continue;
+    const result = await sendOrUpdateTicketPanel(panel.id, client, false).catch(error => ({ success: false, error: error.message }));
+    if (!result?.success) failed.push(panel.title);
+  }
+  return { id: guild.id, name: `${items.length} catégorie(s) de tickets mises à jour${failed.length ? `, panneau non actualisé : ${failed.join(', ')}` : ''}` };
+}
+
+module.exports = { validateTicketLook, summarizeTicketLook, applyTicketLook, HARMLESS, listTickets, validateTicketPanel, summarizeTicketPanel, publishTicketPanel, validateTicketRoles, summarizeTicketRoles, applyTicketRoles };

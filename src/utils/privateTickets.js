@@ -32,7 +32,7 @@ async function openPrivateTicket(interaction, option) {
   const parent = guild.channels.cache.get(option.category_id);
   const channel = await guild.channels.create({
     // Sans pseudo : les noms de salons restent lisibles dans le journal d'audit de Discord
-    name: `👑・fondateur-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`,
+    name: `${option.emoji && !/[<:\w]/.test(option.emoji) ? option.emoji.trim() : '👑'}・fondateur-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`,
     type: ChannelType.GuildText,
     parent: parent?.type === ChannelType.GuildCategory ? parent.id : null,
     topic: TOPIC,

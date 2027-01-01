@@ -238,6 +238,9 @@ async function handleTicketInteraction(interaction, client) {
       catSlug = 'vip';
     }
 
+    // L'émoji choisi pour la catégorie passe avant celui déduit du nom (un nom de salon n'affiche pas les émojis personnalisés)
+    if (option.emoji && !/[<:\w]/.test(option.emoji)) emoji = option.emoji.trim();
+
     const cleanUser = interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '');
     const cleanOpt = option.value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const channelName = `${emoji}・${catSlug}-${cleanOpt}-${cleanUser}`.substring(0, 95);
