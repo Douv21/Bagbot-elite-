@@ -1,6 +1,16 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { getLeveling, getEconomy, getLevelingConfig, db } = require('../../database/db');
 const genCard = require('../../carte/holographique');
+const { render } = require('../../utils/phraseEngine');
+const PHRASES = require('../../data/levelPhrases');
+
+/** Phrase au-dessus de la carte, avec l'XP restante et la prochaine récompense. */
+function phraseFor(member, level, pct, xpLeft, next) {
+  const list = PHRASES[pct < 30 ? 'start' : pct < 75 ? 'middle' : 'near'];
+  const text = render(list[Math.floor(Math.random() * list.length)].replace(/\{N\}/g, level + 1), member, member);
+  const reward = next ? ` · 🎁 Prochaine récompense au niveau **${next.level}** : <@&${next.role_id}>` : '';
+  return `✨ ${text}\n-# ⚡ Encore **${xpLeft.toLocaleString('fr-FR')} XP** avant le niveau **${level + 1}**${reward}`;
+}
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -51,6 +61,11 @@ module.exports = {
       ? (interaction.guild.members.cache.get(targetUser.id) || await interaction.guild.members.fetch(targetUser.id).catch(() => null))
       : { user: targetUser };
 
+    const nextReward = interaction.guild
+      ? db.prepare('SELECT level, role_id FROM level_rewards WHERE guild_id = ? AND level > ? ORDER BY level').all(guildId, leveling.level).find(r => interaction.guild.roles.cache.has(r.role_id))
+      : null;
+    const phrase = phraseFor((interaction.guild && member) || targetUser, leveling.level, pct, xpLeft, nextReward);
+
     const { getMemberCardTheme } = require('../../utils/themeHelper');
     const theme = getMemberCardTheme(interaction.guild, member);
 
@@ -59,7 +74,7 @@ module.exports = {
       if (card) {
         const mention = targetUser.id !== interaction.user.id ? `<@${targetUser.id}>` : null;
         return interaction.editReply({
-          content: mention,
+          content: mention ? `${mention}\n${phrase}` : phrase,
           files: [card],
           allowedMentions: mention ? { users: [targetUser.id] } : { parse: [] }
         });
@@ -85,6 +100,6 @@ module.exports = {
       embed.setFooter({ text: '💬 Message Privé (Niveau local en MP)' });
     }
 
-    await interaction.editReply({ embeds: [embed] });
+    await interaction.editReply({ content: phrase, embeds: [embed], allowedMentions: { parse: [] } });
   }
 };
