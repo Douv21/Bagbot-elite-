@@ -4,30 +4,29 @@ const { db } = require('../../database/db');
 const { getFeature } = require('./config');
 const { sendableChannel, rolePing } = require('./common');
 const { parisNow } = require('../birthdays');
+const { PROVIDERS, TOPICS, BACKUP_QUESTIONS, TEMPLATES } = require('../../data/qotd');
 
 db.prepare(`CREATE TABLE IF NOT EXISTS qotd_questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'staff', status TEXT NOT NULL DEFAULT 'waiting', used_on TEXT, created_at INTEGER NOT NULL)`).run();
 db.prepare('CREATE TABLE IF NOT EXISTS qotd_state (guild_id TEXT PRIMARY KEY, last_day TEXT, last_error TEXT)').run();
 
-// Dernier recours si aucune IA ne répond : la question du jour ne manque jamais
-const BACKUP_QUESTIONS = [
-  'Quel petit plaisir du quotidien te met toujours de bonne humeur ?', 'Si tu pouvais dîner avec une personne, vivante ou disparue, qui choisirais-tu ?', 'Quelle odeur te ramène directement en enfance ?', 'Quel talent aimerais-tu avoir du jour au lendemain ?',
-  'Quel est le meilleur conseil qu\'on t\'ait donné ?', 'Plutôt lever de soleil ou coucher de soleil, et pourquoi ?', 'Quel film peux-tu revoir sans jamais te lasser ?', 'Quelle est la chose la plus drôle qui te soit arrivée au travail ?', 'Si tu partais demain, quelle serait ta destination ?',
-  'Quel plat pourrais-tu manger toute ta vie ?', 'Quelle chanson te donne envie de danser à coup sûr ?', 'Qu\'as-tu appris sur toi cette année ?', 'Quel objet inutile refuses-tu de jeter ?', 'Quel métier rêvais-tu de faire enfant ?', 'Quelle est ta plus grande fierté ?',
-  'Quel défaut trouves-tu attachant chez les autres ?', 'Quelle époque aurais-tu aimé vivre ?', 'Quel est ton meilleur souvenir de vacances ?', 'Plutôt soirée canapé ou soirée dehors ?', 'Quel mot ou quelle expression utilises-tu beaucoup trop ?', 'Qu\'est-ce qui te fait rire à tous les coups ?',
-  'Quelle habitude aimerais-tu prendre ?', 'Quel cadeau t\'a le plus touché ?', 'Si tu avais une journée de plus par semaine, qu\'en ferais-tu ?', 'Quel est le plat que tu réussis le mieux ?', 'Quelle est la première chose que tu remarques chez quelqu\'un ?', 'Quel livre, film ou jeu conseillerais-tu à tout le monde ?',
-  'Quelle peur as-tu réussi à dépasser ?', 'Quel serait le titre du film de ta vie ?', 'Qu\'est-ce qui te manque le plus de tes 20 ans ?'
-];
-
-const words = text => new Set(String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{3,}/g) || []);
+const plain = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Mots vides : « Quel est ton film préféré ? » et « Quel est ton plat préféré ? » ne sont pas la même question
+const EMPTY = new Set('les des une est que qui quoi quel quelle quels quelles ton tes toi pour par avec dans sur plus pas tout tous toute toutes donc ait ont elle ils lui leur ses son mes mon cette ces etait serait'.split(' '));
+const words = text => { const all = plain(text).split(' ').filter(w => w.length > 2), useful = all.filter(w => !EMPTY.has(w)); return new Set(useful.length ? useful : all); };
+/** Même question, ou presque la même avec d'autres petits mots ? */
 function tooClose(text, others) {
-  const a = words(text);
+  const a = words(text), exact = plain(text);
   return others.some(other => {
+    if (plain(other) === exact) return true;
     const b = words(other), common = [...a].filter(w => b.has(w)).length;
-    return common / Math.max(1, a.size + b.size - common) > 0.6;
+    return common / Math.max(1, a.size + b.size - common) >= 0.6;
   });
 }
-const past = (guildId, limit = 200) => db.prepare('SELECT text FROM qotd_questions WHERE guild_id = ? ORDER BY id DESC LIMIT ?').all(guildId, limit).map(r => r.text);
+/** Toutes les questions du serveur, posées ou en attente : aucune n'est jamais oubliée. */
+const past = guildId => db.prepare('SELECT text FROM qotd_questions WHERE guild_id = ? ORDER BY id DESC').all(guildId).map(r => r.text);
+const asked = guildId => new Set(db.prepare("SELECT text FROM qotd_questions WHERE guild_id = ? AND status = 'used'").all(guildId).map(r => plain(r.text)));
+const any = list => list[Math.floor(Math.random() * list.length)];
 
 /** Une seule question propre, ou null. */
 function readQuestion(raw) {
@@ -43,32 +42,48 @@ const SYSTEM = `Tu écris la question du jour d'un serveur Discord francophone d
 - jamais de sujet sexuel, politique, religieux, médical ou douloureux, ni de question sur l'âge, l'adresse, l'argent ou l'identité de quelqu'un
 - aucune introduction, aucun guillemet, aucune explication : seulement la question`;
 
+/** Ordre des IA : choix du serveur s'il en a un, sinon celui de l'administration (tous les serveurs). */
+const orderFor = config => PROVIDERS[config.provider] || PROVIDERS[require('../../database/db').getAiConfig().qotd_provider] || PROVIDERS['auto-gemini'];
+
 async function writeWithAi(guildId, config) {
   const { askProvider } = require('../aiManager');
-  // Choix du serveur, sinon celui de l'administration (tous les serveurs), puis les autres en relais
-  const chosen = [config.provider, require('../../database/db').getAiConfig().qotd_provider].filter(p => p && p !== 'auto');
-  const known = past(guildId), order = [...new Set([...chosen, 'gemini', 'groq', 'nvidia-super', 'nvidia-ultra'])];
-  const prompt = `${config.theme ? `Thèmes souhaités par le staff, à varier : ${config.theme}\n` : ''}${known.length ? `Questions déjà posées, à ne pas répéter ni reformuler :\n${known.slice(0, 40).map(q => `- ${q}`).join('\n')}\n` : ''}Écris la question d'aujourd'hui.`;
+  const known = past(guildId), refused = [];
   let reason = 'aucune clé active';
-  for (const provider of order) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+  for (const provider of orderFor(config)) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // Un sujet tiré au sort à chaque essai : l'IA ne retombe pas toujours sur les mêmes idées
+      const prompt = `${config.theme ? `Thèmes souhaités par le staff, à varier : ${config.theme}\n` : `Sujet du jour : ${any(TOPICS)}\n`}${known.length || refused.length ? `Questions déjà posées, à ne jamais répéter ni reformuler :\n${[...refused, ...known.slice(0, 60)].map(q => `- ${q}`).join('\n')}\n` : ''}Écris la question d'aujourd'hui.`;
       let raw;
       try { raw = await askProvider(provider, { systemPrompt: SYSTEM, userPrompt: prompt, temperature: 0.95, maxTokens: 200, timeoutMs: 25000 }); } catch (error) { reason = `${provider} : ${error.message}`; break; }
       if (raw === null) break; // pas de clé pour cette IA
       const text = readQuestion(raw);
       if (text && !tooClose(text, known)) return { text, provider };
+      if (text) refused.push(text);
       reason = `${provider} : réponse inutilisable ou déjà posée`;
     }
   }
   throw new Error(`L'IA n'a pas donné de question (${reason.slice(0, 200)}).`);
 }
 
+/** Question de secours jamais posée ici, ou null quand tout a servi. */
+function backupQuestion(guildId) {
+  const known = new Set(past(guildId).map(plain)), fresh = list => list.filter(q => !known.has(plain(q)));
+  return any(fresh(BACKUP_QUESTIONS)) || any(fresh(TEMPLATES.flatMap(t => TOPICS.map(x => t.replace('{x}', x))))) || null;
+}
+
 const waiting = guildId => db.prepare("SELECT * FROM qotd_questions WHERE guild_id = ? AND status = 'waiting' ORDER BY id").all(guildId);
 function add(guildId, text, source = 'staff') {
   text = String(text || '').trim();
   if (text.length < 5 || text.length > 300) throw new Error('Une question fait entre 5 et 300 caractères.');
+  if (past(guildId).some(q => plain(q) === plain(text))) throw new Error('Cette question est déjà en attente ou a déjà été posée.');
   if (waiting(guildId).length >= 200) throw new Error('200 questions attendent déjà.');
   return Number(db.prepare('INSERT INTO qotd_questions (guild_id, text, source, created_at) VALUES (?, ?, ?, ?)').run(guildId, text, source, Date.now()).lastInsertRowid);
+}
+/** Ajoute plusieurs questions ; celles déjà connues sont laissées de côté. */
+function addMany(guildId, lines) {
+  let added = 0, known = 0;
+  for (const line of lines) { try { add(guildId, line); added++; } catch (error) { if (!/déjà été posée/.test(error.message)) throw error; known++; } }
+  return { added, known };
 }
 const remove = (guildId, id) => db.prepare("DELETE FROM qotd_questions WHERE id = ? AND guild_id = ? AND status = 'waiting'").run(Number(id), guildId).changes > 0;
 /** Ajoute à la file une question écrite par l'IA : le staff peut la relire avant qu'elle parte. */
@@ -79,6 +94,9 @@ async function generate(guildId) {
 
 /** Question à publier : { id?, text, source } ou null si la file est vide et l'IA non souhaitée. */
 async function pickQuestion(guildId, config) {
+  // Une question en attente déjà posée (ajoutée avant ce contrôle) est retirée de la file
+  const done = asked(guildId);
+  for (const q of waiting(guildId)) if (done.has(plain(q.text))) remove(guildId, q.id);
   const next = waiting(guildId)[0];
   if (config.source !== 'ai' && next) return { id: next.id, text: next.text, source: next.source };
   if (config.source === 'queue') return null;
@@ -89,8 +107,8 @@ async function pickQuestion(guildId, config) {
     console.error('[Question du jour]', error.message);
     setError(guildId, error.message);
     if (next) return { id: next.id, text: next.text, source: next.source };
-    const known = past(guildId, 1000), fresh = BACKUP_QUESTIONS.filter(q => !known.includes(q)), pool = fresh.length ? fresh : BACKUP_QUESTIONS;
-    return { text: pool[Math.floor(Math.random() * pool.length)], source: 'secours' };
+const text = backupQuestion(guildId);
+    return text && { text, source: 'secours' };
   }
 }
 const setError = (guildId, message) => db.prepare('INSERT INTO qotd_state (guild_id, last_error) VALUES (?, ?) ON CONFLICT(guild_id) DO UPDATE SET last_error = excluded.last_error').run(guildId, message);
@@ -132,4 +150,4 @@ async function tick(client, now = parisNow()) {
 
 const list = guildId => ({ waiting: waiting(guildId).map(q => ({ id: q.id, text: q.text, source: q.source })), used: db.prepare("SELECT text, source, used_on FROM qotd_questions WHERE guild_id = ? AND status = 'used' ORDER BY id DESC LIMIT 10").all(guildId), state: state(guildId) });
 
-module.exports = { add, remove, generate, publish, tick, list, onSaved, readQuestion, tooClose, BACKUP_QUESTIONS };
+module.exports = { add, addMany, writeWithAi, orderFor, backupQuestion, remove, generate, publish, tick, list, onSaved, readQuestion, tooClose, BACKUP_QUESTIONS };

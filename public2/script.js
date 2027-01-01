@@ -6596,9 +6596,10 @@ document.addEventListener('DOMContentLoaded', () => {
         safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
         safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
         safeSetVal('ai_gemini_model', config.gemini_model || 'gemini-3.5-flash-lite');
-        safeSetVal('ai_qotd_provider', config.qotd_provider || 'auto');
-        const nvidia = document.getElementById('ai-nvidia-status');
-        if (nvidia) nvidia.textContent = data.hasNvidiaKey ? '🟢 Clé NVIDIA active.' : '🔴 Aucune clé NVIDIA active : ajoutez-la plus bas, dans « Ajouter une Clé d\'API », fournisseur NVIDIA Nemotron.';
+        const modes = document.getElementById('ai_qotd_provider');
+        if (modes) { modes.replaceChildren(...(data.qotdModes || []).map(([key, label]) => new Option(label, key))); safeSetVal('ai_qotd_provider', (data.qotdModes || []).some(([key]) => key === config.qotd_provider) ? config.qotd_provider : 'auto-gemini'); }
+        const keys = document.getElementById('ai-qotd-keys');
+        if (keys) keys.textContent = 'Clés actives : ' + [['gemini', 'Gemini'], ['groq', 'Groq'], ['nvidia', 'NVIDIA']].map(([key, label]) => `${(data.activeKeys || []).includes(key) ? '🟢' : '🔴'} ${label}`).join('  ') + '. Une IA sans clé est passée. Pour en ajouter une : « Ajouter une Clé d\'API », plus bas.';
       })
       .catch(err => showToast(err.message, true));
     fetch('/api/config/ai/keys', { cache: 'no-store' })
@@ -6801,6 +6802,22 @@ document.addEventListener('DOMContentLoaded', () => {
     btnCancelAiKeyEdit.addEventListener('click', resetAiKeyForm);
   }
 
+  // Question du jour : IA commune à tous les serveurs, et essai sans publication
+  const sendQotdAi = path => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qotd_provider: document.getElementById('ai_qotd_provider').value }) })
+    .then(async res => { const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.error || 'Action impossible'); return data; });
+  document.getElementById('form-ai-qotd')?.addEventListener('submit', e => {
+    e.preventDefault();
+    sendQotdAi('/api/config/ai/qotd').then(() => showToast('IA de la question du jour enregistrée !'), err => showToast(err.message, true));
+  });
+  document.getElementById('btn-ai-qotd-test')?.addEventListener('click', async e => {
+    const button = e.currentTarget, out = document.getElementById('ai-qotd-result');
+    button.disabled = true;
+    out.textContent = 'L\'IA écrit une question…';
+    const names = { gemini: 'Gemini', groq: 'Groq', 'nvidia-super': 'NVIDIA Nemotron Super', 'nvidia-ultra': 'NVIDIA Nemotron Ultra' };
+    await sendQotdAi('/api/config/ai/qotd/test').then(r => { out.textContent = `✅ ${names[r.provider] || r.provider} : « ${r.text} » (essai, non publié)`; }, err => { out.textContent = `❌ ${err.message}`; });
+    button.disabled = false;
+  });
+
   const formAiConfig = document.getElementById('form-ai-config');
   if (formAiConfig) {
     formAiConfig.addEventListener('submit', (e) => {
@@ -6810,8 +6827,7 @@ document.addEventListener('DOMContentLoaded', () => {
         groq_text_model: document.getElementById('ai_groq_text_model').value,
         groq_vision_model: document.getElementById('ai_groq_vision_model').value,
         groq_server_model: document.getElementById('ai_groq_server_model').value,
-        gemini_model: document.getElementById('ai_gemini_model').value,
-        qotd_provider: document.getElementById('ai_qotd_provider').value
+        gemini_model: document.getElementById('ai_gemini_model').value
       };
 
       fetch('/api/config/ai/config/update', {

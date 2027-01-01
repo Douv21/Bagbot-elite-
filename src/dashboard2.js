@@ -3695,7 +3695,7 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
 app.get('/api/config/ai', (req, res) => {
   try {
     const { currentModels } = require('./utils/aiModels');
-    res.json({ config: currentModels(getAiConfig()), hasNvidiaKey: getAiKeys().some(k => k.provider === 'nvidia' && k.is_active === 1) });
+    res.json({ config: currentModels(getAiConfig()), qotdModes: require('./data/qotd').LABELS, activeKeys: [...new Set(getAiKeys().filter(k => k.is_active === 1 && k.category !== 'vision' && k.category !== 'server').map(k => k.provider))] });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
@@ -3866,17 +3866,31 @@ app.post('/api/config/ai/keys/test', async (req, res) => {
   }
 });
 
+// IA de la question du jour, pour tous les serveurs
+app.post('/api/config/ai/qotd', (req, res) => {
+  const mode = String(req.body?.qotd_provider || '');
+  if (!require('./data/qotd').LABELS.some(([key]) => key === mode)) return res.status(400).json({ error: 'IA de la question du jour inconnue' });
+  updateAiConfig(null, { qotd_provider: mode });
+  res.json({ success: true });
+});
+// Essai : écrit une question sans la publier ni l'enregistrer
+app.post('/api/config/ai/qotd/test', async (req, res) => {
+  try {
+    const mode = String(req.body?.qotd_provider || '');
+    if (!Object.hasOwn(require('./data/qotd').PROVIDERS, mode)) return res.status(400).json({ error: 'IA inconnue' });
+    res.json(await require('./utils/features/qotd').writeWithAi(getReqGuildId(req) || '0', { provider: mode, theme: '' }));
+  } catch (error) { res.status(502).json({ error: error.message }); }
+});
+
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model, qotd_provider } = req.body || {};
-    if (qotd_provider !== undefined && !['auto', 'gemini', 'groq', 'nvidia-super', 'nvidia-ultra'].includes(qotd_provider)) return res.status(400).json({ error: 'IA de la question du jour inconnue' });
+    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
     updateAiConfig(null, {
       preferred_provider: preferred_provider || 'auto',
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
-      gemini_model: gemini_model || 'gemini-3.5-flash-lite',
-      ...(qotd_provider !== undefined ? { qotd_provider } : {})
+      gemini_model: gemini_model || 'gemini-3.5-flash-lite'
     });
     res.json({ success: true });
   } catch (error) {
@@ -4355,11 +4369,11 @@ app.get('/api/features/:feature', featureRoute(async (guildId, _, req) => {
   return { schema: FEATURES[feature], config: getFeature(guildId, feature), details };
 }));
 app.post('/api/features/qotd/add', featureRoute((guildId, body) => {
-  const { add } = require('./utils/features/qotd');
+  const { addMany } = require('./utils/features/qotd');
   const lines = String(body.text || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 100);
   if (!lines.length) throw new Error('Écrivez au moins une question.');
-  lines.forEach(line => add(guildId, line));
-  return { message: `${lines.length} question(s) ajoutée(s).` };
+  const { added, known } = addMany(guildId, lines);
+  return { message: `${added} question(s) ajoutée(s).${known ? ` ${known} déjà connue(s), laissée(s) de côté.` : ''}` };
 }));
 app.post('/api/features/moderation/remove', featureRoute((guildId, body) => { require('./utils/features/moderation').removeCase(guildId, String(body.ref || '')); return { message: 'Ligne retirée du dossier.' }; }));
 app.post('/api/features/cooldowns/reset', featureRoute(guildId => { require('./utils/features/cooldowns').reset(guildId); return { message: 'Toutes les attentes en cours sont effacées.' }; }));

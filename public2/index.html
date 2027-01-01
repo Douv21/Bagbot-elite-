@@ -12,7 +12,7 @@
   <!-- FontAwesome for icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="style.css?v=76.0.0">
-  <link rel="stylesheet" href="theme.css?v=1.8.0">
+  <link rel="stylesheet" href="theme.css?v=1.9.0">
   <script>
     window.onerror = function(message, source, lineno, colno, error) {
       fetch('/api/log-error', {
@@ -4273,20 +4273,6 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                   </div>
                 </div>
 
-                <div class="form-group">
-                  <label for="ai_qotd_provider">❓ IA de la question du jour (tous les serveurs) :</label>
-                  <select id="ai_qotd_provider" class="custom-select">
-                    <option value="auto">🔄 Auto (Gemini ➔ Groq ➔ NVIDIA)</option>
-                    <option value="nvidia-super">🟢 NVIDIA Nemotron 3.5 Super</option>
-                    <option value="nvidia-ultra">🟢 NVIDIA Nemotron 3 Ultra</option>
-                    <option value="gemini">✨ Gemini</option>
-                    <option value="groq">⚡ Groq</option>
-                  </select>
-                  <small class="form-help">Un serveur peut choisir une autre IA dans son onglet « Question du jour ». Si l'IA choisie ne répond pas, une autre prend le relais.</small>
-                  <small class="form-help" id="ai-nvidia-status" role="status"></small>
-                  <small class="form-help">NVIDIA sert seulement ici : son accès gratuit interdit le contenu adulte et les données personnelles, présents dans les phrases d'action et le chat.</small>
-                </div>
-
                 <div class="actions-bar" style="margin-top: 15px;">
                   <button type="submit" class="btn btn-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les Modèles & Préférences</button>
                 </div>
@@ -4320,6 +4306,23 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
               <button type="button" id="btn-set-global-logo" class="btn btn-warning"><i class="fa-solid fa-globe" aria-hidden="true"></i> Appliquer comme logo global</button>
             </div>
           </div>
+            <div class="card glass mb-4" id="card-ai-qotd">
+              <h3>❓ Question du jour (tous les serveurs)</h3>
+              <form id="form-ai-qotd" class="inner-form">
+                <div class="form-group">
+                  <label for="ai_qotd_provider">IA et ordre d'essai :</label>
+                  <select id="ai_qotd_provider" class="custom-select"></select>
+                  <small class="form-help">Si une IA ne répond pas, la suivante prend le relais. Un serveur peut faire un autre choix dans son onglet « Question du jour ».</small>
+                </div>
+                <p id="ai-qotd-keys" class="description-text" role="status"></p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <button type="submit" class="btn btn-save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
+                  <button type="button" id="btn-ai-qotd-test" class="btn btn-secondary"><i class="fa-solid fa-vial" aria-hidden="true"></i> Essayer</button>
+                </div>
+                <p id="ai-qotd-result" class="description-text" role="status"></p>
+                <small class="form-help">NVIDIA sert seulement à la question du jour : son accès gratuit interdit le contenu adulte et les données personnelles, présents dans les phrases d'action et le chat.</small>
+              </form>
+            </div>
             <div id="feature-backup"></div>
             <!-- Card 2: Formulaire d'ajout ou modification de Clés d'API -->
             <div class="card glass mb-4">
@@ -4668,7 +4671,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.9.0"></script>
+  <script src="script.js?v=10.10.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
