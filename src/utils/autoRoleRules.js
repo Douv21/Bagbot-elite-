@@ -32,8 +32,20 @@ function readRules(guild, p) {
 
 const missing = (rule, members) => [...members.values()].filter(m => !m.user.bot && !m.roles.cache.has(rule.gives.id) && rule.triggers.some(t => m.roles.cache.has(t.id)));
 
+/** Discord limite la lecture de la liste complète : on se sert de celle du bot quand elle est à jour. */
+async function allMembers(guild) {
+  const cache = guild.members.cache;
+  if (cache?.size && cache.size >= guild.memberCount) return cache;
+  try { return await guild.members.fetch(); } catch (error) {
+    const wait = Number((/Retry after ([\d.]+)/i.exec(error.message) || [])[1]);
+    if (!wait || wait > 30) throw error;
+    await new Promise(resolve => setTimeout(resolve, wait * 1000 + 500));
+    return guild.members.fetch();
+  }
+}
+
 async function summarizeAutoRoles(guild, p) {
-  const rules = readRules(guild, p), members = await guild.members.fetch();
+  const rules = readRules(guild, p), members = await allMembers(guild);
   const text = [`Serveur : ${guild.name}`, ...rules.map(r => `• « ${r.gives.name.replace(/▂+/g, '').trim()} » se met tout seul avec : ${r.triggers.map(t => t.name).join(', ')}. À ajouter maintenant à ${missing(r, members).length} membre(s).`),
     '• Les séparateurs ne donnent aucun droit. Aucun rôle retiré, les règles existantes sont gardées.'].join('\n');
   if (text.length > 1700) throw new Error('Demande trop longue pour être affichée en entier : fais-la en plusieurs fois.');
@@ -42,9 +54,10 @@ async function summarizeAutoRoles(guild, p) {
 
 async function applyAutoRoles(guild, p, reason) {
   const rules = readRules(guild, p), known = new Set(getAutorolesOnRole(guild.id).map(r => `${r.trigger_role_id}:${r.target_role_id}`));
+  const members = await allMembers(guild); // avant d'enregistrer : un refus de Discord ne laisse rien à moitié fait
   let added = 0;
   db.transaction(() => { for (const r of rules) for (const t of r.triggers) if (!known.has(`${t.id}:${r.gives.id}`)) { addAutoroleOnRole(guild.id, t.id, r.gives.id); added++; } })();
-  const members = await guild.members.fetch(), todo = new Map();
+  const todo = new Map();
   for (const r of rules) for (const m of missing(r, members)) todo.set(m, [...(todo.get(m) || []), r.gives.id]);
   let done = 0, failed = 0, timer;
   const work = (async () => {
