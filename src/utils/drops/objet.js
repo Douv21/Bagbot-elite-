@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits } = require("discord.js");
 const { db, getEconomy, updateEconomy, ensureDefaultShopItems, getShopConfig, getPrivateSuite, updatePrivateSuiteExpiry, addPrivateSuite } = require("../../database/db");
 
 /**
@@ -49,19 +49,6 @@ async function ensurePrivateSuitePanel(channel) {
 module.exports = {
   name: "dropobjet",
 
-  data: new SlashCommandBuilder()
-    .setName("dropobjet")
-    .setDescription("Créer un drop d'un objet de la boutique pour le premier membre qui réagit (Admin uniquement)")
-    .addStringOption(option =>
-      option.setName("objet")
-        .setDescription("L'objet de la boutique à faire gagner (autocomplétion disponible)")
-        .setRequired(true)
-        .setAutocomplete(true))
-    .addStringOption(option =>
-      option.setName("message")
-        .setDescription("Message personnalisé pour le largage (optionnel)")
-        .setRequired(false))
-    .setDMPermission(false),
 
   description: "Drop d'un objet de la boutique pour le premier qui réagit (Admin uniquement)",
 

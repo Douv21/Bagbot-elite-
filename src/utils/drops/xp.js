@@ -1,22 +1,9 @@
-const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { addXP } = require("../../utils/helpers");
 
 module.exports = {
   name: "dropxp",
-  
-  data: new SlashCommandBuilder()
-    .setName("dropxp")
-    .setDescription("Créer un drop d'XP pour le premier membre qui réagit (Admin uniquement)")
-    .addIntegerOption(option =>
-      option.setName("quantite")
-        .setDescription("Quantité d'XP à gagner")
-        .setRequired(true)
-        .setMinValue(1))
-    .addStringOption(option =>
-      option.setName("message")
-        .setDescription("Message personnalisé (optionnel)")
-        .setRequired(false))
-    .setDMPermission(false),
+
   
   description: "Drop d'XP pour le premier qui réagit (Admin uniquement)",
   

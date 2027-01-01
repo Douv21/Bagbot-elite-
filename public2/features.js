@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]);
       return [card('Créer un salon qui ouvre des vocaux', el('p', { className: 'description-text', textContent: 'Un membre rejoint ce salon : le bot lui ouvre son propre vocal et l\'y déplace. Le vocal disparaît quand il est vide.' }), ...form.nodes,
         button('Créer le salon', 'fa-plus', async () => { await api('features/voice/action', { action: 'voice-create', data: form.read() }).then(r => toast(r.message)); lists.guild = null; await show('voice'); })),
-      card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut utiliser /vocal nom, limite, verrouiller, ouvrir et reprendre.' }))];
+      card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut taper /vocal : des boutons permettent de le renommer, choisir les places, le verrouiller ou l\'ouvrir.' }))];
     },
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;

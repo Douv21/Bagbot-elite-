@@ -1,22 +1,9 @@
-const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getEconomy, updateEconomy } = require("../../database/db");
 
 module.exports = {
   name: "dropkarma",
-  
-  data: new SlashCommandBuilder()
-    .setName("dropkarma")
-    .setDescription("Créer un drop de Karma pour le premier membre qui réagit (Admin uniquement)")
-    .addIntegerOption(option =>
-      option.setName("quantite")
-        .setDescription("Quantité de Karma à gagner")
-        .setRequired(true)
-        .setMinValue(1))
-    .addStringOption(option =>
-      option.setName("message")
-        .setDescription("Message personnalisé (optionnel)")
-        .setRequired(false))
-    .setDMPermission(false),
+
   
   description: "Drop de Karma pour le premier qui réagit (Admin uniquement)",
   

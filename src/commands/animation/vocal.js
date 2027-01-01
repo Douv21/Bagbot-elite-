@@ -1,18 +1,45 @@
-const { SlashCommandBuilder } = require('discord.js');
-const { control } = require('../../utils/features/voice');
+/** /vocal : panneau de boutons pour régler son vocal à la demande. */
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { control, get } = require('../../utils/features/voice');
+
+const button = (action, label, emoji, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`fx_voc:${action}`).setLabel(label).setEmoji(emoji).setStyle(style);
+
+function panel(member, note = '') {
+  const channel = member.voice?.channel, row = get(channel?.id);
+  if (!row) return null;
+  const mine = row.owner_id === member.id;
+  return {
+    embeds: [new EmbedBuilder().setTitle('🔊 Ton vocal').setColor('#7F77DD').setDescription(`${note ? `${note}\n\n` : ''}**Salon :** ${channel}\n**Responsable :** <@${row.owner_id}>\n**Places :** ${channel.userLimit || 'illimitées'}`)],
+    components: [
+      new ActionRowBuilder().addComponents(button('nom', 'Renommer', '✏️'), button('limite', 'Places', '👥'), button('verrouiller', 'Verrouiller', '🔒', ButtonStyle.Danger), button('ouvrir', 'Ouvrir', '🔓', ButtonStyle.Success)),
+      ...(mine ? [] : [new ActionRowBuilder().addComponents(button('reprendre', 'Devenir responsable', '👑', ButtonStyle.Primary))])
+    ],
+    allowedMentions: { parse: [] }
+  };
+}
+const ASK = { nom: ['Renommer ton vocal', 'Nouveau nom', 100], limite: ['Nombre de places', 'De 0 (illimité) à 99', 2] };
 
 module.exports = {
-  data: new SlashCommandBuilder().setName('vocal').setDescription('Régler ton vocal à la demande').setDMPermission(false)
-    .addSubcommand(s => s.setName('nom').setDescription('Changer le nom').addStringOption(o => o.setName('nom').setDescription('Nouveau nom').setRequired(true).setMaxLength(100)))
-    .addSubcommand(s => s.setName('limite').setDescription('Choisir le nombre de places').addIntegerOption(o => o.setName('places').setDescription('0 pour illimité').setRequired(true).setMinValue(0).setMaxValue(99)))
-    .addSubcommand(s => s.setName('verrouiller').setDescription('Ne plus laisser entrer de nouvelles personnes'))
-    .addSubcommand(s => s.setName('ouvrir').setDescription('Laisser de nouveau entrer tout le monde'))
-    .addSubcommand(s => s.setName('reprendre').setDescription('Devenir responsable du vocal si son propriétaire est parti')),
-  async execute(interaction) {
-    await interaction.deferReply({ ephemeral: true });
+  data: new SlashCommandBuilder().setName('vocal').setDescription('Régler ton vocal : nom, places, verrouillage').setDMPermission(false),
+  execute(interaction) {
+    const view = panel(interaction.member);
+    return interaction.reply({ ...(view || { content: '❌ Rejoins d\'abord le salon qui crée les vocaux, puis relance `/vocal`.' }), ephemeral: true });
+  },
+  /** Boutons et fenêtres du panneau. */
+  async onComponent(interaction) {
+    const action = interaction.customId.split(':')[1];
+    if (interaction.isButton() && ASK[action]) {
+      const [title, label, max] = ASK[action];
+      return interaction.showModal(new ModalBuilder().setCustomId(`fx_voc:${action}`).setTitle(title).addComponents(new ActionRowBuilder().addComponents(
+        new TextInputBuilder().setCustomId('value').setLabel(label).setStyle(TextInputStyle.Short).setMaxLength(max).setRequired(true))));
+    }
+    const value = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('value').trim() : null;
+    await interaction.deferUpdate();
+    let note;
     try {
-      const text = await control(interaction.member, interaction.options.getSubcommand(), interaction.options.getString('nom') ?? interaction.options.getInteger('places'));
-      return interaction.editReply({ content: text, allowedMentions: { parse: [] } });
-    } catch (error) { return interaction.editReply(`❌ ${error.message}`); }
+      if (action === 'limite' && !/^\d{1,2}$/.test(value)) throw new Error('Écris un nombre entre 0 et 99.');
+      note = `✅ ${await control(interaction.member, action, value)}`;
+    } catch (error) { note = `❌ ${error.message}`; }
+    return interaction.editReply(panel(interaction.member, note) || { content: note, embeds: [], components: [] });
   }
 };

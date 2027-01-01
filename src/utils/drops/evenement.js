@@ -1,49 +1,10 @@
-const { SlashCommandBuilder, PermissionsBitField, ChannelType } = require('discord.js');
+const { PermissionsBitField } = require('discord.js');
 const { getEventDropConfig } = require('../../database/db');
 const { spawnEventDrop } = require('../../utils/eventDropManager');
 
 module.exports = {
   name: 'dropevenement',
 
-  data: new SlashCommandBuilder()
-    .setName('dropevenement')
-    .setDescription('Lancer un drop d\'événement (Halloween, Noël, Pâques, Custom...) dans le salon')
-    .addStringOption(option =>
-      option.setName('evenement')
-        .setDescription('Type d\'événement à fêter')
-        .setRequired(false)
-        .addChoices(
-          { name: '🍬 Bonbons (Halloween)', value: 'bonbon' },
-          { name: '🎁 Cadeaux (Noël)', value: 'cadeau' },
-          { name: '🍫 Chocolats (Pâques)', value: 'chocolat' },
-          { name: '💖 Cœurs (St-Valentin)', value: 'coeur' },
-          { name: '✨ Personnalisé (Config Dashboard ou Custom)', value: 'custom' }
-        ))
-    .addIntegerOption(option =>
-      option.setName('quantite')
-        .setDescription('Quantité d\'objets à faire gagner (Optionnel: aléatoire selon config si omis)')
-        .setRequired(false)
-        .setMinValue(1))
-    .addChannelOption(option =>
-      option.setName('salon')
-        .setDescription('Salon où lancer le drop (Optionnel: salon actuel si omis)')
-        .setRequired(false)
-        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement))
-    .addStringOption(option =>
-      option.setName('nom_custom')
-        .setDescription('Nom de l\'objet personnalisé (Si événement Personnalisé)')
-        .setRequired(false))
-    .addStringOption(option =>
-      option.setName('emoji_custom')
-        .setDescription('Émoji de l\'objet personnalisé (Si événement Personnalisé)')
-        .setRequired(false))
-    .addIntegerOption(option =>
-      option.setName('duree')
-        .setDescription('Temps limite en secondes avant expiration (Optionnel: défaut selon config/15s)')
-        .setRequired(false)
-        .setMinValue(5)
-        .setMaxValue(3600))
-    .setDMPermission(false),
 
   description: "Lancer un drop d'événement spécial (Admin/Modo)",
 

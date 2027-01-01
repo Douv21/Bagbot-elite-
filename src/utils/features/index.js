@@ -24,9 +24,10 @@ function startFeatures(client) {
 
 /** Boutons « fx_… ». Renvoie true si l'interaction a été prise en charge. */
 async function onComponent(interaction) {
-  const handler = interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
-  if (!handler || !interaction.isButton()) return false;
-  try { await handler.onButton(interaction); } catch (error) {
+  const isVoice = interaction.customId.startsWith('fx_voc:') && (interaction.isButton() || interaction.isModalSubmit());
+  const handler = isVoice ? null : interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
+  if (!isVoice && (!handler || !interaction.isButton())) return false;
+  try { await (isVoice ? require('../../commands/animation/vocal').onComponent(interaction) : handler.onButton(interaction)); } catch (error) {
     console.error('[Animation] Bouton :', error.message);
     if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Action impossible pour le moment.', ephemeral: true }).catch(() => null);
   }

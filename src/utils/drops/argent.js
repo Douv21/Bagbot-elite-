@@ -1,22 +1,9 @@
-const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getEconomy, updateEconomy } = require("../../database/db");
 
 module.exports = {
   name: "dropargent",
-  
-  data: new SlashCommandBuilder()
-    .setName("dropargent")
-    .setDescription("Créer un drop d'argent pour le premier membre qui réagit (Admin uniquement)")
-    .addIntegerOption(option =>
-      option.setName("montant")
-        .setDescription("Montant d'argent à gagner")
-        .setRequired(true)
-        .setMinValue(1))
-    .addStringOption(option =>
-      option.setName("message")
-        .setDescription("Message personnalisé (optionnel)")
-        .setRequired(false))
-    .setDMPermission(false),
+
   
   description: "Drop d'argent pour le premier qui réagit (Admin uniquement)",
   
@@ -37,7 +24,7 @@ module.exports = {
       });
     }
 
-    const montant = interaction.options.getInteger("montant", true);
+    const montant = interaction.options.getInteger("quantite", true);
     let customMessage = interaction.options.getString("message", false);
 
     if (!customMessage) {
