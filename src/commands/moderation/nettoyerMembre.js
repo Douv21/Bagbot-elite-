@@ -10,23 +10,23 @@ const {
 } = require('../../utils/memberDirectory');
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|heic|heif|avif)(\?|$)/i;
-const IMAGE_HOST_RE = /https?:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net|i\.imgur\.com|imgur\.com|media\d*\.giphy\.com|media\d*\.tenor\.com)\//i;
+const IMAGE_LINK_RE = /https?:\/\/\S+\.(?:png|jpe?g|webp|bmp|heic|heif|avif|gif)(?:[?#]\S*)?(?=\s|$)/i;
+const GIF_SITE_RE = /https?:\/\/(?:[\w-]+\.)*(?:tenor|giphy)\.com\//i;
 
+/**
+ * Photo ou image postée par le membre : fichier joint, image transférée, ou lien direct vers une image.
+ * L'aperçu d'un article, une vidéo ou un GIF de réaction (Tenor, Giphy) reste un message ordinaire.
+ */
 function isImageMessage(msg) {
-  if (!msg) return false;
-  if (msg.attachments && msg.attachments.size > 0) {
-    for (const att of msg.attachments.values()) {
-      const ct = String(att.contentType || '').toLowerCase();
-      const name = String(att.name || att.url || '').toLowerCase();
-      if (ct.startsWith('image/') || IMAGE_EXT_RE.test(name)) return true;
+  const parts = msg ? [msg, ...(msg.messageSnapshots?.values?.() || [])] : [];
+  return parts.some(part => {
+    for (const att of part.attachments?.values?.() || []) {
+      const type = String(att.contentType || '').toLowerCase();
+      if (type ? type.startsWith('image/') : IMAGE_EXT_RE.test(String(att.name || att.url || ''))) return true;
     }
-  }
-  if (msg.embeds && msg.embeds.some(e => e.image || (e.thumbnail && e.type === 'image'))) {
-    return true;
-  }
-  const content = String(msg.content || '');
-  if (IMAGE_EXT_RE.test(content) || IMAGE_HOST_RE.test(content)) return true;
-  return false;
+    const content = String(part.content || '');
+    return IMAGE_LINK_RE.test(content) && !GIF_SITE_RE.test(content);
+  });
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -34,7 +34,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('nettoyer-membre')
-    .setDescription('Supprimer les messages d\'un membre (même parti) dans les salons choisis sur le dashboard')
+    .setDescription('Supprimer les photos d\'un membre (même parti) dans les salons choisis sur le dashboard')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .setContexts([0])
     .setIntegrationTypes([0])
@@ -43,15 +43,6 @@ module.exports = {
         .setDescription('Pseudo ou ID du membre (y compris s\'il a quitté le serveur)')
         .setRequired(true)
         .setAutocomplete(true)
-    )
-    .addStringOption(option =>
-      option.setName('type')
-        .setDescription('Quels messages supprimer (défaut : tous)')
-        .setRequired(false)
-        .addChoices(
-          { name: 'Tous ses messages', value: 'tous' },
-          { name: 'Seulement ses images', value: 'images' }
-        )
     )
     .addIntegerOption(option =>
       option.setName('jours')
@@ -93,10 +84,7 @@ module.exports = {
     const rawInput = (interaction.options.getString('membre') || '').trim();
     const cleanedMentionOrId = rawInput.replace(/[<@!>]/g, '').trim();
     const days = interaction.options.getInteger('jours');
-    const onlyImages = interaction.options.getString('type') === 'images';
     const cutoffMs = days ? Date.now() - days * 24 * 60 * 60 * 1000 : 0; // 0 = tout l'historique
-    const matchesType = msg => !onlyImages || isImageMessage(msg);
-    const what = onlyImages ? 'images' : 'messages';
     const bulkCutoffMs = Date.now() - 14 * 24 * 60 * 60 * 1000 + 60000;
 
     let targetId = /^\d{17,20}$/.test(cleanedMentionOrId) ? cleanedMentionOrId : null;
@@ -156,11 +144,10 @@ module.exports = {
 
     let scannedChannels = 0;
     let deletedCount = 0;
-    let deletedThreads = 0;
     let skippedChannels = 0;
 
     await interaction.editReply({
-      content: `🧹 Suppression des ${what} de ${targetLabel} (\`${targetId}\`) dans **${rootIds.length}** salon(s) (${channels.length} salon(s)/fil(s) au total)${days ? `, ${days} derniers jours` : ', tout l\'historique'}…`
+      content: `🧹 Suppression des photos de ${targetLabel} (\`${targetId}\`) dans **${rootIds.length}** salon(s) (${channels.length} salon(s)/fil(s) au total)${days ? `, ${days} derniers jours` : ', tout l\'historique'}…`
     });
 
     for (const ch of channels) {
@@ -170,15 +157,6 @@ module.exports = {
         continue;
       }
       scannedChannels++;
-
-      // Si c'est un post de forum dont le message de départ est une image du membre
-      if (ch.isThread && ch.isThread() && ch.ownerId === targetId && perms.has(PermissionFlagsBits.ManageThreads)) {
-        const starter = await ch.fetchStarterMessage().catch(() => null);
-        if (starter && starter.createdTimestamp >= cutoffMs && matchesType(starter)) {
-          const ok = await ch.delete(`Nettoyage images ${targetId} par ${interaction.user.tag}`).then(() => true).catch(() => false);
-          if (ok) { deletedThreads++; continue; }
-        }
-      }
 
       let beforeId = undefined;
       const toBulk = [];
@@ -200,7 +178,7 @@ module.exports = {
             keepFetching = false;
             break;
           }
-          if (msg.author?.id === targetId && matchesType(msg)) {
+          if (msg.author?.id === targetId && isImageMessage(msg)) {
             if (msg.createdTimestamp > bulkCutoffMs) {
               toBulk.push(msg);
             } else {
@@ -236,13 +214,12 @@ module.exports = {
 
     const channelsList = rootIds.map(id => `<#${id}>`).join(', ');
     const embed = new EmbedBuilder()
-      .setTitle(onlyImages ? '🧹 Nettoyage des images d\'un membre' : '🧹 Nettoyage des messages d\'un membre')
+      .setTitle('🧹 Nettoyage des photos d\'un membre')
       .setDescription(
         `**Membre ciblé :** ${targetLabel} (\`${targetId}\`)\n` +
         `**Salons ciblés (Dashboard) :** ${channelsList}\n` +
         `**Période :** ${days ? `${days} derniers jours` : 'tout l\'historique'}\n` +
-        `**${onlyImages ? 'Images' : 'Messages'} supprimés :** **${deletedCount}**\n` +
-        `**Posts/Fils supprimés :** **${deletedThreads}**\n` +
+        `**Messages avec photo supprimés :** **${deletedCount}**\n` +
         `**Salons/fils analysés :** ${scannedChannels} (${skippedChannels} ignorés faute de permissions)\n` +
         `**Modérateur :** <@${interaction.user.id}>`
       )
