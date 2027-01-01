@@ -1,5 +1,7 @@
 /** Phrases de /niveau, selon l'avancée vers le prochain niveau. {A} : le membre, {a:masculin|féminin}, {N} : prochain niveau. */
+const ANGLES = ['une ascension en montagne', 'une entrée remarquée en soirée', 'un trésor presque trouvé', 'un feu qui prend doucement', 'une danse qui s\'accélère', 'un tapis rouge', 'une réputation qui grandit', 'un bon vin qui se bonifie', 'une partie de cartes bien menée', 'un voyage de nuit', 'un secret que tout le monde devine', 'un grand spectacle'];
 module.exports = {
+  ANGLES,
   start: [
     '{A} vient d\'entamer un nouveau chapitre. Le niveau {N} n\'a qu\'à bien se tenir.',
     'Nouveau palier, compteur presque à zéro : {A} repart à l\'aventure.',

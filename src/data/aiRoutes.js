@@ -11,7 +11,7 @@ const WITH_LOCAL = [...BASIC, ['ollama', 'Ollama (local), puis Groq, puis Gemini
  */
 const USAGES = {
   actions: { label: '💞 Actions normales', modes: LABELS, default: 'auto-groq', help: 'NVIDIA n\'écrit que les actions tout public (câlin, danse, rose…), sans recevoir les pseudos. Pour les actions plus sensuelles, l\'IA suivante prend le relais.' },
-  annonces: { label: '📢 Annonces du bot (bump, boosts, largages)', modes: LABELS, default: 'auto-groq', help: 'Les pseudos ne sont jamais envoyés à NVIDIA.' },
+  annonces: { label: '📢 Annonces du bot (bump, boosts, largages) et phrase de /niveau', modes: LABELS, default: 'auto-groq', help: 'Les pseudos ne sont jamais envoyés à NVIDIA.' },
   messages: { label: '💰 Messages d\'argent et cadeaux', modes: WITH_LOCAL, default: 'auto-groq', help: 'Sans NVIDIA : ces textes sont sensuels.' },
   serveur: { label: '🛡️ Assistant du serveur', modes: WITH_LOCAL, default: 'auto-groq', help: 'Sans NVIDIA : l\'assistant lit les données du serveur.' },
   vision: { label: '👁️ Images et vérification d\'âge', modes: [...BASIC].reverse(), default: 'auto-gemini', help: 'Sans NVIDIA : ce sont des photos de membres.' }
