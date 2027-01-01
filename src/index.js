@@ -1651,7 +1651,7 @@ client.on('interactionCreate', async interaction => {
       (command.category === 'actions' || 
        command.category === 'game' ||
        (command.category === 'economy' && !['drop'].includes(interaction.commandName)) ||
-       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles', 'anniversaire', 'concours', 'sondage', 'vocal', 'dossier', 'Signaler ce message', 'Signaler ce membre'].includes(interaction.commandName)) &&
+       ['casino', 'combat-coq', 'coq', 'travailler', 'daily', 'work', 'crime', 'rob', 'voler', 'pecher', 'action-verite', 'niveau', 'solde', 'karma', 'mapville', 'proche', 'boutique', 'leaderboard', 'confess', 'confesser', 'deposit', 'deposer', 'withdraw', 'retirer', 'donner', 'pay', 'lovecalc', 'mot-cache', 'tribunal', 'uno', 'star', 'gifle', 'patpat', 'quetes', 'roles', 'anniversaire', 'concours', 'sondage', 'vocal', 'dossier', 'fermer-ticket', 'Signaler ce message', 'Signaler ce membre'].includes(interaction.commandName)) &&
       !['dashboard'].includes(interaction.commandName);
       
     if (!isAllowedForEveryone) {

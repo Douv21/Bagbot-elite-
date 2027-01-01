@@ -414,33 +414,7 @@ async function handleTicketInteraction(interaction, client) {
 
   // 2. DEMANDE DE FERMETURE
   else if (customId === 'ticket_close') {
-    const active = getActiveTicket(interaction.channelId);
-    if (!active) {
-      return interaction.reply({ content: '❌ Ce salon n\'est pas un ticket actif ou a déjà été clôturé.', ephemeral: true });
-    }
-
-    const isStaff = await checkIsTicketStaff(interaction);
-    if (!isStaff) {
-      return interaction.reply({ content: '❌ Cette action est réservée au personnel d\'assistance.', ephemeral: true });
-    }
-
-    const embed = new EmbedBuilder()
-      .setTitle('🔒 Fermeture du Ticket')
-      .setDescription('Êtes-vous sûr de vouloir fermer ce ticket ? Cette action supprimera définitivement le salon.')
-      .setColor('#F04747');
-
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId('ticket_close_confirm')
-        .setLabel('Confirmer ⚠️')
-        .setStyle(ButtonStyle.Danger),
-      new ButtonBuilder()
-        .setCustomId('ticket_close_cancel')
-        .setLabel('Annuler ❌')
-        .setStyle(ButtonStyle.Secondary)
-    );
-
-    await interaction.reply({ embeds: [embed], components: [row] });
+    return askTicketClose(interaction);
   }
 
   // 3. CONFIRMATION DE FERMETURE
@@ -455,17 +429,25 @@ async function handleTicketInteraction(interaction, client) {
       return interaction.reply({ content: '❌ Cette action est réservée au personnel d\'assistance.', ephemeral: true });
     }
 
-    await interaction.reply({ content: '📁 **Génération du transcript et fermeture du ticket dans 5 secondes...**' });
+    // Deux confirmations coup sur coup ne font qu'une fermeture
+    if (closingTickets.has(interaction.channelId)) {
+      return interaction.reply({ content: '⏳ Ce ticket est déjà en cours de fermeture.', ephemeral: true });
+    }
+    closingTickets.add(interaction.channelId);
+    const reason = interaction.message?.embeds?.[0]?.fields?.find(field => field.name === REASON_FIELD)?.value;
+
+    await interaction.reply({ content: '📁 **Génération du transcript et fermeture du ticket dans 5 secondes...**' }).catch(() => null);
 
     // Générer et envoyer le transcript détaillé dans les logs
     const { generateAndSendTicketTranscript } = require('./transcriptGenerator');
-    await generateAndSendTicketTranscript(interaction.channel, interaction.member).catch(err => {
+    await generateAndSendTicketTranscript(interaction.channel, interaction.member, reason).catch(err => {
       console.error('Erreur lors de la création du transcript :', err);
     });
 
     setTimeout(async () => {
       deleteActiveTicket(interaction.channelId);
       await interaction.channel.delete().catch(() => null);
+      closingTickets.delete(interaction.channelId);
     }, 5000);
   }
 
@@ -775,6 +757,31 @@ async function handleTicketInteraction(interaction, client) {
   }
 }
 
+const REASON_FIELD = '📝 Motif';
+const closingTickets = new Set();
+
+/** Demande de fermeture, par le bouton 🔒 ou par /fermer-ticket : réservée au staff du ticket, avec confirmation. */
+async function askTicketClose(interaction, reason = null) {
+  if (!getActiveTicket(interaction.channelId)) {
+    return interaction.reply({ content: '❌ Ce salon n\'est pas un ticket actif ou a déjà été clôturé.', ephemeral: true });
+  }
+  if (!await checkIsTicketStaff(interaction)) {
+    return interaction.reply({ content: '❌ Cette action est réservée au personnel d\'assistance.', ephemeral: true });
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle('🔒 Fermeture du Ticket')
+    .setDescription('Êtes-vous sûr de vouloir fermer ce ticket ? Cette action supprimera définitivement le salon.')
+    .setColor('#F04747');
+  if (reason?.trim()) embed.addFields({ name: REASON_FIELD, value: reason.trim() });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('ticket_close_confirm').setLabel('Confirmer ⚠️').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('ticket_close_cancel').setLabel('Annuler ❌').setStyle(ButtonStyle.Secondary)
+  );
+  return interaction.reply({ embeds: [embed], components: [row] });
+}
+
 async function checkIsTicketStaff(interaction) {
   const guild = interaction.guild;
   const member = interaction.member;
@@ -807,4 +814,4 @@ async function checkIsTicketStaff(interaction) {
   return member.roles.cache.some(role => allStaffRoles.has(role.id));
 }
 
-module.exports = { handleTicketInteraction };
+module.exports = { handleTicketInteraction, askTicketClose };

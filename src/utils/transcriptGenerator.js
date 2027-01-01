@@ -10,7 +10,7 @@ const COLOR_PALETTE = [
 /**
  * Génère et envoie un transcript complet HTML & Embed lors de la fermeture d'un ticket.
  */
-async function generateAndSendTicketTranscript(channel, closedByMember) {
+async function generateAndSendTicketTranscript(channel, closedByMember, reason = null) {
   try {
     const guild = channel.guild;
 
@@ -157,6 +157,7 @@ async function generateAndSendTicketTranscript(channel, closedByMember) {
       .addFields(
         { name: '👤 Clôturé par', value: closedByMember ? `<@${closedByMember.id}> (${closedByMember.user.tag})` : 'Système', inline: true },
         { name: '💬 Total Messages', value: `${allMessages.length} messages`, inline: true },
+        ...(reason ? [{ name: '📝 Motif', value: reason.slice(0, 1024), inline: false }] : []),
         { name: '👥 Participants', value: participantsList || 'Aucun message', inline: false }
       )
       .setColor('#3498DB')
