@@ -474,3 +474,12 @@ body[data-view="home"] .hub-card:nth-child(6) { animation-delay: 0.25s; }
 .feature-heading { margin: 26px 0 12px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .12); }
 .feature-heading:first-of-type { margin-top: 0; }
 .feature-heading h4 { margin: 0 0 6px; font-size: 1.05rem; }
+.feature-delays { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.feature-delays label { display: block; margin: 0; font-weight: 400; }
+.feature-delays span { display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.feature-delays input { width: 100%; }
+.feature-reduction { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.feature-reduction select, .feature-reduction input { width: auto; flex: 1 1 130px; min-width: 0; margin: 0; }
+.feature-reduction input[type="number"] { flex: 0 1 90px; }
+.feature-reduction [hidden] { display: none; }
+.feature-reduction + .feature-reduction { margin-top: 2px; }

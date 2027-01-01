@@ -6,6 +6,7 @@ const polls = require('./polls');
 const voice = require('./voice');
 const backup = require('./backup');
 const moderation = require('./moderation');
+const cooldowns = require('./cooldowns');
 
 const safe = (label, task) => Promise.resolve().then(task).catch(error => console.error(`[${label}]`, error.message));
 
@@ -16,7 +17,7 @@ function startFeatures(client) {
   client.on('messageDeleteBulk', messages => messages.forEach(message => safe('Pépites', () => starboard.onDelete(message))));
   client.on('voiceStateUpdate', (before, after) => safe('Vocal', () => voice.onVoice(before, after)));
   setInterval(() => { safe('Concours', () => giveaways.tick(client)); safe('Sondages', () => polls.tick(client)); safe('Calme', () => moderation.tick(client)); }, 15000);
-  setInterval(() => safe('Dossiers', () => moderation.purge()), 6 * 3600000);
+  setInterval(() => { safe('Dossiers', () => moderation.purge()); safe('Délais', () => cooldowns.purge()); }, 6 * 3600000);
   safe('Dossiers', () => moderation.purge());
   let busy = false;
   const slow = async () => { if (busy) return; busy = true; await safe('Question du jour', () => qotd.tick(client)); await safe('Sauvegarde', () => backup.tick()); busy = false; };

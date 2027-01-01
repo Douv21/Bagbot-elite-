@@ -4335,6 +4335,7 @@ const featureDetails = (guildId, feature) => {
   if (feature === 'giveaways') return require('./utils/features/giveaways').list(guildId);
   if (feature === 'polls') return require('./utils/features/polls').list(guildId);
   if (feature === 'moderation') return require('./utils/features/moderation').list(guildId);
+  if (feature === 'cooldowns') return { actions: require('./utils/features/cooldowns').actionNames() };
   return null;
 };
 const guildFeature = name => {
@@ -4358,6 +4359,7 @@ app.post('/api/features/qotd/add', featureRoute((guildId, body) => {
   return { message: `${lines.length} question(s) ajoutée(s).` };
 }));
 app.post('/api/features/moderation/remove', featureRoute((guildId, body) => { require('./utils/features/moderation').removeCase(guildId, String(body.ref || '')); return { message: 'Ligne retirée du dossier.' }; }));
+app.post('/api/features/cooldowns/reset', featureRoute(guildId => { require('./utils/features/cooldowns').reset(guildId); return { message: 'Toutes les attentes en cours sont effacées.' }; }));
 app.post('/api/features/qotd/remove', featureRoute((guildId, body) => ({ success: require('./utils/features/qotd').remove(guildId, body.id) })));
 app.post('/api/features/:feature/action', featureRoute((guildId, body, req) => askBot('/bot/features/action', { guildId, action: body.action, data: body.data, userId: req.session.user.id })));
 app.post('/api/features/:feature', featureRoute((guildId, body, req) => ({ config: require('./utils/features/config').saveFeature(guildId, guildFeature(req.params.feature), body.config) })));

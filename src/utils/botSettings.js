@@ -63,7 +63,7 @@ async function validate(guild, p) {
         if (f.type === 'channel' && value) textChannel(guild, value);
         if (f.type === 'voices') for (const id of value) if (guild.channels.cache.get(id)?.type !== ChannelType.GuildVoice) throw new Error('Salon vocal introuvable : ' + id);
         if (f.type === 'channels') for (const id of value) if (!guild.channels.cache.has(id)) throw new Error('Salon introuvable : ' + id);
-        for (const id of f.type === 'role' ? [value].filter(Boolean) : f.type === 'roles' ? value : []) if (id === guild.id || !guild.roles.cache.has(id)) throw new Error('Rôle introuvable : ' + id);
+        for (const id of f.type === 'role' ? [value].filter(Boolean) : f.type === 'roles' ? value : f.type === 'reductions' ? value.filter(r => r.type === 'role').map(r => r.role_id) : []) if (id === guild.id || !guild.roles.cache.has(id)) throw new Error('Rôle introuvable : ' + id);
       }
       return { name, changes, next };
     });
@@ -84,6 +84,8 @@ function shown(guild, field, value) {
   if (field.type === 'channels' || field.type === 'voices') return value.map(channel).join(', ') || 'aucun';
   if (field.type === 'roles') return value.map(role).join(', ') || 'aucun';
   if (field.type === 'select') return field.options.find(([k]) => k === value)[1];
+  if (field.type === 'delays') return Object.entries(value).map(([name, s]) => `/${name} ${s} s`).join(', ') || 'aucun délai particulier';
+  if (field.type === 'reductions') return value.map(r => `${r.type === 'role' ? role(r.role_id) : `niveau ${r.level}`} −${r.percent} %`).join(', ') || 'aucune';
   return String(value) || 'vide';
 }
 

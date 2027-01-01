@@ -46,10 +46,49 @@ document.addEventListener('DOMContentLoaded', () => {
     return box;
   }
 
+  /** Une case par action ; vide : délai général. */
+  function delays(id, f, values) {
+    const box = el('div', { id, className: 'feature-delays' });
+    const all = [...new Set([...(lists.actions || []), ...Object.keys(values)])];
+    const inputs = all.map(name => {
+      const input = el('input', { type: 'number', min: 0, max: f.max, value: values[name] ?? '', placeholder: 'général' });
+      input.dataset.action = name;
+      box.append(el('label', {}, el('span', { textContent: `/${name}` }), input));
+      return input;
+    });
+    return { box, read: () => Object.fromEntries(inputs.filter(i => i.value !== '').map(i => [i.dataset.action, i.value])) };
+  }
+  /** Lignes « niveau ou rôle → réduction », à ajouter ou retirer. */
+  function reductions(id, values) {
+    const box = el('div', { id }), rows = el('div'), readers = new Map();
+    const add = (r = { type: 'level', level: 10, percent: 25 }) => {
+      const type = select('', [{ id: 'level', name: 'À partir du niveau' }, { id: 'role', name: 'Avec le rôle' }], r.type);
+      const level = el('input', { type: 'number', min: 1, max: 1000, value: r.level ?? 10 }), role = select('', lists.roles, r.role_id, 'Choisir un rôle'), percent = el('input', { type: 'number', min: 1, max: 100, value: r.percent });
+      type.ariaLabel = 'Condition'; level.ariaLabel = 'Niveau'; role.ariaLabel = 'Rôle'; percent.ariaLabel = 'Réduction en pourcentage';
+      const sync = () => { level.hidden = type.value !== 'level'; role.hidden = type.value !== 'role'; };
+      const remove = el('button', { type: 'button', className: 'btn btn-danger feature-button', ariaLabel: 'Retirer cette réduction' }, icon('fa-trash'));
+      const line = el('div', { className: 'feature-reduction' }, type, level, role, el('span', { textContent: '−' }), percent, el('span', { textContent: '%' }), remove);
+      remove.addEventListener('click', () => { readers.delete(line); line.remove(); });
+      type.addEventListener('change', sync); sync();
+      readers.set(line, () => (type.value === 'role' ? { type: 'role', role_id: role.value, percent: percent.value } : { type: 'level', level: level.value, percent: percent.value }));
+      rows.append(line);
+    };
+    values.forEach(add);
+    const plus = el('button', { type: 'button', className: 'btn btn-secondary feature-button' }, icon('fa-plus'), ' Ajouter une réduction');
+    plus.addEventListener('click', () => add());
+    box.append(rows, plus);
+    return { box, read: () => [...readers.values()].map(r => r()) };
+  }
+
   /** Renvoie { node, read } pour un champ du schéma. */
   function control(prefix, f, value) {
     if (f.type === 'heading') return { node: el('div', { className: 'feature-heading' }, el('h4', { textContent: f.label }), f.help ? el('p', { className: 'description-text', textContent: f.help }) : null), read: () => undefined };
     const id = `${prefix}-${f.key}`;
+    if (f.type === 'delays' || f.type === 'reductions') {
+      const { box, read } = f.type === 'delays' ? delays(id, f, value || {}) : reductions(id, value || []);
+      box.setAttribute('role', 'group'); box.ariaLabel = f.label;
+      return { node: el('div', { className: 'form-group' }, box), read };
+    }
     let input, read;
     if (f.type === 'bool') { input = el('input', { type: 'checkbox', id, checked: Boolean(value) }); read = () => input.checked; }
     else if (f.type === 'channel') { input = select(id, textChannels(), value, 'Aucun'); read = () => input.value; }
@@ -135,6 +174,8 @@ document.addEventListener('DOMContentLoaded', () => {
         card('Comment s\'en servir', ...help.map(([name, text]) => row(name, text))),
         card('Texte conseillé pour le règlement', el('p', { className: 'description-text', textContent: 'Prévenir les membres est plus clair pour tout le monde :' }), el('p', { textContent: rule }), button('Copier', 'fa-copy', async () => { await navigator.clipboard.writeText(rule); toast('Texte copié.'); }, { kind: 'btn-secondary' }))];
     },
+    cooldowns: () => [card('Attentes en cours', el('p', { className: 'description-text', textContent: 'Un changement de délai, de niveau ou de rôle compte tout de suite. Ce bouton permet à tout le monde de rejouer immédiatement.' }),
+      button('Effacer les attentes en cours', 'fa-rotate-left', async () => toast((await api('features/cooldowns/reset', {})).message), { kind: 'btn-secondary', ask: 'Effacer les attentes de tous les membres ?' }))],
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;
       return [card('Sauvegardes', el('p', { className: 'description-text', textContent: details.last_ok ? `Dernière sauvegarde réussie : ${date(details.last_ok)}` : 'Aucune sauvegarde pour le moment.' }),
@@ -153,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (feature !== 'backup') await loadLists();
       const data = await api(base);
       if (asked !== guildId()) return;
+      lists.actions = data.details?.actions || [];
       const made = data.schema.fields.map(f => [f.key, control(feature, f, data.config[f.key])]);
       const form = el('form', { className: 'glass-form' }, el('div', { className: 'card glass' }, el('h3', { textContent: 'Réglages' }), ...made.map(([, c]) => c.node), el('button', { type: 'submit', className: 'btn btn-save' }, icon('fa-floppy-disk'), ' Enregistrer')));
       form.addEventListener('submit', async event => {
@@ -163,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) { toast(error.message, true); }
   }
 
-  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
-  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
+  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
+  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
   ['.tab-btn[data-tab="tab-owner-admin"]', '#btn-open-owner-admin'].forEach(s => document.querySelector(s)?.addEventListener('click', () => show('backup')));
 });

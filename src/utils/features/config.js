@@ -62,6 +62,19 @@ const FEATURES = {
       { key: 'max_channels', type: 'int', label: 'Nombre maximum de vocaux ouverts en même temps', min: 1, max: 30, default: 10 }
     ]
   },
+  cooldowns: {
+    label: 'Délais des actions',
+    fields: [
+      { type: 'heading', label: '⏳ Délai', help: 'Temps d\'attente avant qu\'un membre puisse refaire une action (/calin, /gifle…). Rien ne change en message privé.' },
+      { key: 'enabled', type: 'bool', label: 'Activer les délais', default: false },
+      { key: 'seconds', type: 'int', label: 'Délai pour toutes les actions, en secondes', min: 0, max: 86400, default: 30, help: '60 = 1 minute, 3600 = 1 heure. 0 : pas d\'attente, sauf pour les actions réglées à part.' },
+      { key: 'shared', type: 'bool', label: 'Une seule attente pour toutes les actions', default: false, help: 'Oui : après une action, il faut attendre avant d\'en faire n\'importe quelle autre. Non : chaque action a sa propre attente.' },
+      { type: 'heading', label: '🎚️ Réglage par action', help: 'Case vide : l\'action suit le délai général. 0 : jamais d\'attente pour cette action.' },
+      { key: 'per_action', type: 'delays', label: 'Délai de chaque action, en secondes', max: 86400, default: {} },
+      { type: 'heading', label: '✨ Réductions', help: 'Un niveau ou un rôle peut réduire l\'attente. 100 % la supprime. Si un membre a droit à plusieurs réductions, la plus forte compte : elles ne s\'additionnent pas.' },
+      { key: 'reductions', type: 'reductions', label: 'Réductions', default: [] }
+    ]
+  },
   moderation: {
     label: 'Contrôle et sérénité',
     fields: [
@@ -146,6 +159,30 @@ function clean(field, value) {
     case 'emoji': {
       const text = String(value || '').trim();
       return /^<a?:\w{2,32}:\d{17,20}>$/.test(text) || (text.length <= 16 && /^\p{Extended_Pictographic}/u.test(text)) ? text : bad();
+    }
+    case 'delays': {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) bad();
+      const known = new Set(require('./cooldowns').actionNames()), out = {};
+      for (const [name, raw] of Object.entries(value)) {
+        if (raw === '' || raw === null) continue; // case vide : délai général
+        if (!known.has(name)) throw new Error(`Action inconnue : ${name}.`);
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 0 || n > field.max) throw new Error(`Délai de /${name} : entre 0 et ${field.max} secondes.`);
+        out[name] = n;
+      }
+      return out;
+    }
+    case 'reductions': {
+      if (!Array.isArray(value) || value.length > 30) bad();
+      const out = value.map(r => {
+        const percent = Number(r?.percent), level = Number(r?.level);
+        if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw new Error('Réduction : entre 1 et 100 %.');
+        if (r.type === 'role') { if (!ID.test(r.role_id || '')) throw new Error('Réduction : choisissez un rôle.'); return { type: 'role', role_id: r.role_id, percent }; }
+        if (r.type !== 'level' || !Number.isInteger(level) || level < 1 || level > 1000) throw new Error('Réduction : niveau entre 1 et 1000.');
+        return { type: 'level', level, percent };
+      });
+      if (new Set(out.map(r => r.role_id || r.level)).size !== out.length) throw new Error('Le même niveau ou le même rôle est présent deux fois dans les réductions.');
+      return out;
     }
     default: return bad();
   }
