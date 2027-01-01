@@ -48,8 +48,8 @@ async function openPrivateTicket(interaction, option) {
 
   const name = `**${escapeMarkdown(member.displayName || user.username)}**`;
   const photos = certified
-    ? '📸 Tu es certifié : les photos coquines sont les bienvenues ici, seulement si tu en as envie.'
-    : '📸 Les photos intimes sont réservées aux membres **certifiés** (majorité vérifiée). Merci de ne pas en envoyer ici pour l\'instant.';
+    ? '📸 **Remerciements :** les fleurs fanent, le chocolat fond… une jolie photo, elle, sera toujours appréciée à sa juste valeur 😏😘 (facultatif, évidemment : le fonda survivra. Difficilement, mais il survivra.)'
+    : '📸 **Remerciements :** les jolies photos sages font toujours plaisir au fonda 😇 Les photos coquines, elles, attendront que tu sois **certifié·e** (majorité vérifiée).';
   const embed = new EmbedBuilder().setTitle(`${option.emoji || '👑'} ${option.label}`).setColor('#D4AF37').setTimestamp()
     .setDescription(`${(option.description || 'Bienvenue {user} !').replace(/{user}/g, () => name)}\n\n${photos}`);
   await channel.send({
