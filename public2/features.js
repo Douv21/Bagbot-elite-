@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ]);
       return [card('Créer un salon qui ouvre des vocaux', el('p', { className: 'description-text', textContent: 'Un membre rejoint ce salon : le bot lui ouvre son propre vocal et l\'y déplace. Le vocal disparaît quand il est vide.' }), ...form.nodes,
         button('Créer le salon', 'fa-plus', async () => { await api('features/voice/action', { action: 'voice-create', data: form.read() }).then(r => toast(r.message)); lists.guild = null; await show('voice'); })),
-      card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut taper /vocal : des boutons permettent de le renommer, choisir les places, le verrouiller ou l\'ouvrir.' }))];
+      card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, la personne qui l\'a ouvert tape /vocal pour changer le nom, les places et la qualité du son, le verrouiller, le cacher, inviter, exclure, changer de responsable ou le fermer. Le staff peut régler n\'importe quel vocal avec /vocal salon.' }))];
     },
     moderation({ details }) {
       const help = [['/dossier', 'Le staff voit les sanctions d\'un membre. Chaque membre peut voir les siennes, sans le nom du modérateur.'], ['/calme', 'Met le salon en mode lent avec un rappel au respect, puis le remet comme avant.'], ['Signaler ce message, Signaler ce membre', 'Clic droit ou appui long, puis Applications. Le staff reçoit une fiche avec des boutons pour agir.'], ['/warn, /timeout, /kick, /ban, /quarantaine', 'S\'inscrivent tout seuls dans le dossier, comme les sanctions faites à la main dans Discord.']];

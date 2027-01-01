@@ -36,7 +36,7 @@ async function onComponent(interaction) {
     }
     return true;
   }
-  const isVoice = interaction.customId.startsWith('fx_voc:') && (interaction.isButton() || interaction.isModalSubmit());
+  const isVoice = interaction.customId.startsWith('fx_voc:') && (interaction.isButton() || interaction.isModalSubmit() || interaction.isUserSelectMenu?.());
   const handler = isVoice ? null : interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
   if (!isVoice && (!handler || !interaction.isButton())) return false;
   try { await (isVoice ? require('../../commands/animation/vocal').onComponent(interaction) : handler.onButton(interaction)); } catch (error) {
