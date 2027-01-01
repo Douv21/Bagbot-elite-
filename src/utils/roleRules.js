@@ -1,10 +1,13 @@
 // Règles des rôles : rôle d'âge, rôles prérequis et option « Aucun » des sélecteurs.
 const CLEAR_VALUE = 'autorole_clear';
 
+/** Séparateur de la liste des rôles : un trait, ou un nom entouré d'espaces larges. */
+const SEPARATOR = /▂|━|═|───|——|\u2003{2}/;
+
 /** Vrai uniquement pour un rôle d'âge (« 30 - 39 ans », « 50+ », « Majeur »), jamais pour « pansexuel » ou un rôle NSFW. */
 function isAgeRole(role) {
   const name = String(role?.name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (!name || /▂|━|═|───|——/.test(name)) return false;
+  if (!name || SEPARATOR.test(String(role?.name || ''))) return false;
   if (/\bnsfw\b|\bhot\b/.test(name)) return false;
   return /\b\d{2}\s*(?:-|–|—|a)\s*\d{2}\b/.test(name)
     || /\b\d{2}\s*\+/.test(name)
@@ -103,4 +106,4 @@ function applySavedMenuSettings(guildId, messageId, msgData) {
   return msgData;
 }
 
-module.exports = { CLEAR_VALUE, isAgeRole, findMissingRequirement, missingRequirementMessage, removeDependentRoles, checkRequiredRoles, applySavedMenuSettings };
+module.exports = { CLEAR_VALUE, SEPARATOR, isAgeRole, findMissingRequirement, missingRequirementMessage, removeDependentRoles, checkRequiredRoles, applySavedMenuSettings };

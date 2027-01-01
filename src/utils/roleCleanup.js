@@ -2,6 +2,7 @@
 const { PermissionFlagsBits, PermissionsBitField } = require('discord.js');
 const { db } = require('../database/db');
 const { loadMembers } = require('./gatedAccess');
+const { SEPARATOR } = require('./roleRules');
 
 db.prepare(`CREATE TABLE IF NOT EXISTS role_backups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, created_at INTEGER NOT NULL, restored_at INTEGER, roles_json TEXT NOT NULL)`).run();
@@ -66,7 +67,7 @@ async function roleUsage(guild) {
 }
 
 /** Séparateur sans aucun droit, qui ne sert qu'à sa propre règle automatique : la règle peut partir avec lui. */
-const isLooseSeparator = (role, usage) => /▂|━|═|───|——/.test(role.name) && role.permissions.bitfield === 0n && !usage.opens.length && usage.usedBy.every(use => use === LABELS.autoroles_on_role);
+const isLooseSeparator = (role, usage) => SEPARATOR.test(role.name) && role.permissions.bitfield === 0n && !usage.opens.length && usage.usedBy.every(use => use === LABELS.autoroles_on_role);
 
 async function validateRoleDeletion(guild, p) {
   const me = guild.members.me;
