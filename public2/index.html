@@ -4227,18 +4227,15 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
             <div class="card glass mb-4">
               <h3>⚙️ Préférences et Modèles d'IA</h3>
               <form id="form-ai-config" class="inner-form">
+                <h4>🔄 Ordre des IA, pour chaque usage</h4>
+                <p class="description-text">Si une IA ne répond pas, la suivante prend le relais. Ces choix valent pour tous les serveurs.</p>
+                <div id="ai-usages"></div>
+                <div class="form-group">
+                  <span class="feature-label">🔞 Actions 18+ :</span>
+                  <small class="form-help">Toujours Groq, puis les phrases du bot : Gemini et NVIDIA interdisent le contenu sexuel explicite.</small>
+                </div>
+                <h4>🧠 Modèles utilisés</h4>
                 <div class="form-row">
-                  <div class="form-group">
-                    <label for="ai_preferred_provider">Fournisseur Prioritaire :</label>
-                    <select id="ai_preferred_provider" class="custom-select">
-                      <option value="auto">🔄 Auto (Ollama ➔ Groq ➔ Gemini ➔ Fallback)</option>
-                      <option value="ollama">🏠 Ollama (LLM Local Freebox / Serveur - 0 Quota)</option>
-                      <option value="groq">⚡ Groq API (Ultra-rapide)</option>
-                      <option value="gemini">✨ Google AI Studio Gemini (Gemini Flash)</option>
-                      <option value="pollinations">🌐 Pollinations AI (Secours sans clé)</option>
-                    </select>
-                    <small class="form-help">En mode Auto, le système essaie vos modèles en priorité selon leur disponibilité sans aucune interruption.</small>
-                  </div>
                   <div class="form-group">
                     <label for="ai_gemini_model">Modèle Gemini (AI Studio) :</label>
                     <select id="ai_gemini_model" class="custom-select">
@@ -4320,7 +4317,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                   <button type="button" id="btn-ai-qotd-test" class="btn btn-secondary"><i class="fa-solid fa-vial" aria-hidden="true"></i> Essayer</button>
                 </div>
                 <p id="ai-qotd-result" class="description-text" role="status"></p>
-                <small class="form-help">NVIDIA sert seulement à la question du jour : son accès gratuit interdit le contenu adulte et les données personnelles, présents dans les phrases d'action et le chat.</small>
+                <small class="form-help">L'accès gratuit de NVIDIA est prévu pour des essais, sans contenu adulte ni données personnelles : le bot ne lui envoie que des demandes tout public, sans pseudos.</small>
               </form>
             </div>
             <div id="feature-backup"></div>
@@ -4336,7 +4333,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
                     <select id="ai_key_provider" required class="custom-select">
                       <option value="groq">⚡ Groq API (Console Groq)</option>
                       <option value="gemini">✨ Google AI Studio Gemini</option>
-                      <option value="nvidia">🟢 NVIDIA Nemotron (question du jour seulement)</option>
+                      <option value="nvidia">🟢 NVIDIA Nemotron (textes tout public)</option>
                       <option value="ollama">🏠 Ollama (LLM Local Freebox/Serveur)</option>
                     </select>
                   </div>
@@ -4671,7 +4668,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.10.0"></script>
+  <script src="script.js?v=10.11.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>

@@ -1,4 +1,5 @@
 const { db, getAiKeys, getAiConfig } = require('../database/db');
+const { CHAINS, modeOf } = require('../data/aiRoutes');
 const { GROQ_TEXT, GROQ_TEXT_FALLBACK, groqTextModel, groqVisionModel, geminiModel: currentGeminiModel, nvidiaModel, NVIDIA_SUPER, NVIDIA_ULTRA, currentModels } = require('./aiModels');
 
 // Index de rotation pour répartition équitable des clés
@@ -218,7 +219,7 @@ async function callGeminiApi(apiKey, model, systemPrompt, userPrompt, temperatur
 }
 
 /**
- * Appelle l'API NVIDIA (Nemotron, compatible OpenAI), pour la question du jour uniquement : les conditions de l'accès gratuit
+ * Appelle l'API NVIDIA (Nemotron, compatible OpenAI), pour la question du jour et les textes tout public sans pseudos : les conditions de l'accès gratuit
  * interdisent le contenu pornographique et l'envoi de données personnelles (pseudos, messages des membres). Si Ultra n'est pas ouvert à ce compte ou ne répond pas, Super prend le relais.
  */
 async function callNvidiaApi(apiKey, model, systemPrompt, userPrompt, temperature = 0.7, maxTokens = 1000, messagesHistory = null, { timeoutMs = 15000, reasoningEffort = 'none' } = {}) {
@@ -273,6 +274,35 @@ async function askProvider(provider, { systemPrompt, userPrompt, temperature = 0
     } catch (error) { lastError = error; }
   }
   throw lastError;
+}
+
+/** Ordre des IA choisi dans l'administration pour cet usage. */
+const chainFor = usage => CHAINS[modeOf((getAiConfig() || {}).routes, usage)];
+const MAX_WAIT = { groq: 1500, gemini: 2500, 'nvidia-super': 3500, 'nvidia-ultra': 4500 };
+
+/**
+ * Texte court : essaie les IA dans l'ordre choisi pour cet usage et garde la première réponse que « accept » valide.
+ * nvidia : demande propre à NVIDIA ({ systemPrompt, userPrompt }), ou false pour la passer. names : pseudos remplacés
+ * par des repères avant tout envoi à NVIDIA, puis remis dans la réponse.
+ */
+async function askChain({ usage, systemPrompt, userPrompt, nvidia = null, names = [], temperature = 0.9, maxTokens = 250, totalMs = 6000, accept = text => text }) {
+  const started = Date.now(), marks = [...new Set(names.filter(Boolean))].map((name, i) => [name, `PRENOM${i + 1}`]);
+  // Mot entier seulement : un pseudo d'une lettre ne doit pas toucher au reste du texte
+  const swap = (text, pairs) => pairs.reduce((out, [from, to]) => out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), () => to), String(text));
+  for (const provider of chainFor(usage)) {
+    const left = totalMs - (Date.now() - started), isNvidia = provider.startsWith('nvidia');
+    if (left < 400) break;
+    if (isNvidia && nvidia === false) continue;
+    const ask = isNvidia ? { systemPrompt: swap(nvidia?.systemPrompt || systemPrompt, marks), userPrompt: swap(nvidia?.userPrompt || userPrompt, marks) } : { systemPrompt, userPrompt };
+    try {
+      const raw = await askProvider(provider, { ...ask, temperature, maxTokens, timeoutMs: Math.min(left, MAX_WAIT[provider] || 2500) });
+      if (!raw || isRefusalResponse(raw)) continue;
+      const text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
+      const ready = accept(isNvidia ? swap(text, marks.map(([name, mark]) => [mark, name]).reverse()) : text);
+      if (ready && !/PRENOM\d/.test(ready)) return { text: ready, provider };
+    } catch (error) { console.warn(`[IA ${usage}] ${provider} : ${error.message}`); }
+  }
+  return null;
 }
 
 /**
@@ -472,7 +502,7 @@ async function callPollinationsFallback(systemPrompt, userPrompt, messagesHistor
 /**
  * Moteur principal de génération d'IA avec Pool Multi-Clés et Basculement Automatique (Ollama Freebox -> Groq -> Gemini -> Fallback)
  */
-async function generateAiCompletion({ guildId = null, category = 'text', systemPrompt = '', userPrompt = '', imageUrl = null, temperature = 0.7, maxTokens = 1000, messagesHistory = null, skipGroqForNsfw = false, cloudOnly = false }) {
+async function generateAiCompletion({ guildId = null, category = 'text', systemPrompt = '', userPrompt = '', imageUrl = null, temperature = 0.7, maxTokens = 1000, messagesHistory = null, skipGroqForNsfw = false, cloudOnly = false, usage = null }) {
   const config = currentModels(getAiConfig() || {});
 
   const activeKeys = getAiKeys(null, category).filter(k => k.is_active === 1);
@@ -552,13 +582,16 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     return null;
   };
 
-  // Pour la catégorie vision : Gemini → Groq → Ollama local (moondream/llava)
-  if (category === 'vision') {
-    const resGemini = await tryGeminiPool();
-    if (resGemini) return resGemini;
+  // Ordre choisi dans l'administration ; NVIDIA n'est jamais utilisée ici (contenu sensuel, photos ou données du serveur)
+  const pools = { groq: tryGroqPool, gemini: tryGeminiPool, ollama: tryOllamaPool };
+  const order = chainFor(usage || (category === 'vision' ? 'vision' : category === 'server' ? 'serveur' : 'messages')).filter(name => pools[name] && !(name === 'ollama' && cloudOnly));
 
-    const resGroq = await tryGroqPool();
-    if (resGroq) return resGroq;
+  // Images : Gemini et Groq dans l'ordre choisi, puis Ollama local (moondream/llava)
+  if (category === 'vision') {
+    for (const name of order) {
+      const res = await pools[name]();
+      if (res) return res;
+    }
 
     // Fallback local : Ollama avec moondream ou llava (fonctionne sans internet)
     if (imageUrl) {
@@ -574,31 +607,17 @@ async function generateAiCompletion({ guildId = null, category = 'text', systemP
     throw new Error("Aucune API Vision disponible (Groq, Gemini, Ollama local tous échoués).");
   }
 
-  // Chaîne de fallback :
-  // SFW  : Groq (rapide) → Gemini → Ollama → Pollinations
-  // NSFW : Gemini (permissif) → Groq (fallback si Gemini indispo) → Ollama → Pollinations
-  if (!skipGroqForNsfw) {
-    // SFW : Groq en priorité
-    const resGroq = await tryGroqPool();
-    if (resGroq) return resGroq;
-  }
-
-  // Gemini (pour NSFW en priorité, ou SFW en fallback)
-  const resGemini = await tryGeminiPool();
-  if (resGemini) return resGemini;
-
-  // Si NSFW et Gemini indisponible → tenter Groq quand même (mieux que rien)
-  if (skipGroqForNsfw) {
-    console.log('[AI Manager] Gemini indisponible (NSFW) → tentative Groq en fallback...');
-    const resGroqFallback = await tryGroqPool();
-    if (resGroqFallback) return resGroqFallback;
+  // Contenu adulte demandé explicitement : Gemini d'abord, quel que soit le réglage
+  for (const name of skipGroqForNsfw ? ['gemini', 'groq'] : order) {
+    const res = await pools[name]();
+    if (res) return res;
   }
 
   // Réponse rapide demandée : ne pas enchaîner sur les secours lents
   if (cloudOnly) throw new Error('Groq et Gemini indisponibles.');
 
   // Ollama Freebox (Qwen 0.5b RAM-safe)
-  const resOllama = await tryOllamaPool();
+  const resOllama = order.includes('ollama') ? null : await tryOllamaPool();
   if (resOllama) return resOllama;
 
   // Ultime secours : Pollinations AI (accepte le contenu adulte)
@@ -891,6 +910,8 @@ module.exports = {
   callGroqVisionApi,
   callGeminiApi,
   callNvidiaApi,
+  askChain,
+  chainFor,
   askProvider,
   callOllamaApi,
   callPollinationsFallback,

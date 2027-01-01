@@ -6591,7 +6591,15 @@ document.addEventListener('DOMContentLoaded', () => {
       .then(res => { if (!res.ok) throw new Error('Accès propriétaire requis'); return res.json(); })
       .then(data => {
         const config = data.config || {};
-        safeSetVal('ai_preferred_provider', config.preferred_provider || 'auto');
+        document.getElementById('ai-usages')?.replaceChildren(...(data.usages || []).map(u => {
+          const group = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select'), help = document.createElement('small');
+          group.className = 'form-group'; help.className = 'form-help';
+          select.id = `ai_usage_${u.key}`; select.dataset.usage = u.key; label.htmlFor = select.id; label.textContent = `${u.label} :`; help.textContent = u.help;
+          u.modes.forEach(([key, text]) => select.add(new Option(text, key)));
+          select.value = u.value;
+          group.append(label, select, help);
+          return group;
+        }));
         safeSetVal('ai_groq_text_model', config.groq_text_model || 'openai/gpt-oss-120b');
         safeSetVal('ai_groq_vision_model', config.groq_vision_model || 'qwen/qwen3.8-27b');
         safeSetVal('ai_groq_server_model', config.groq_server_model || 'openai/gpt-oss-120b');
@@ -6823,7 +6831,7 @@ document.addEventListener('DOMContentLoaded', () => {
     formAiConfig.addEventListener('submit', (e) => {
       e.preventDefault();
       const body = {
-        preferred_provider: document.getElementById('ai_preferred_provider').value,
+        routes: Object.fromEntries([...document.querySelectorAll('#ai-usages select')].map(s => [s.dataset.usage, s.value])),
         groq_text_model: document.getElementById('ai_groq_text_model').value,
         groq_vision_model: document.getElementById('ai_groq_vision_model').value,
         groq_server_model: document.getElementById('ai_groq_server_model').value,

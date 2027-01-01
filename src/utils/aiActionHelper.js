@@ -1,5 +1,6 @@
 const { getMemberGender, getGenderInstruction, formatGenderMessage } = require('./genderHelper');
-const { generateAiCompletion, generateNsfwCompletion, hasNsfwProvider } = require('./aiManager');
+const { generateAiCompletion, generateNsfwCompletion, hasNsfwProvider, askChain } = require('./aiManager');
+const { CLEAN_ACTIONS } = require('../data/aiRoutes');
 const { ACTIONS } = require('../data/actionPhrases');
 const { getCustomActionMessage } = require('../database/db');
 const { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
@@ -76,18 +77,27 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     'Utilise les deux prénoms, sans indiquer le genre, avec des accords corrects. Réponds uniquement avec la phrase.'
   ].filter(Boolean).join('\n');
 
+  // Une phrase trop longue, déjà vue ou sans les deux prénoms est refusée
+  const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
+  const keep = text => (!isRefusalText(text) && text.length <= 400 && !isTooSimilar(text, recent) && names.every(n => text.includes(n)) ? text : null);
+  if (isSfw) {
+    // NVIDIA : actions tout public seulement, avec une demande neutre et sans pseudos
+    const nvidia = CLEAN_ACTIONS.has(ingredients.action) && {
+      systemPrompt: 'Tu écris en français de courtes phrases d\'action tendres ou drôles pour un jeu Discord, tout public. Jamais de contenu sexuel ni de sous-entendu.',
+      userPrompt: `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.\nAction : ${ingredients.theme}.\nUtilise les deux prénoms tels quels, sans indiquer le genre, avec des accords corrects. Réponds uniquement avec la phrase.`
+    };
+    const res = await askChain({ usage: 'actions', systemPrompt, userPrompt, nvidia, names, temperature: 1, maxTokens: 220, totalMs: Math.max(timeoutMs, 5000), accept: keep });
+    if (res) console.log(`[Phrase] écrite par ${res.provider}`);
+    return res?.text || null;
+  }
+
   try {
-    const res = isSfw
-      ? await generateAiCompletionWithTimeout(
-        { guildId, category: 'text', systemPrompt, userPrompt, temperature: 1, maxTokens: 220, cloudOnly: true }, timeoutMs
-      )
-      : await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 1800) });
+    const res = await generateNsfwCompletion({ systemPrompt, userPrompt, timeoutMs: Math.max(timeoutMs, 1800) });
     if (!res) { console.log('[Phrase] IA : aucune réponse'); return null; }
     if (isRefusalText(res)) { console.log('[Phrase] IA : refus →', res.slice(0, 120)); return null; }
     const phrase = res.replace(/<think>[\s\S]*?<\/think>/gi, '').trim().replace(/^["']|["']$/g, '');
     if (!phrase || phrase.length > 400 || isTooSimilar(phrase, recent)) return null;
     // Les deux prénoms doivent y être : sinon la phrase est partie ailleurs
-    const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
     if (names.some(n => !phrase.includes(n))) { console.log('[Phrase] IA : prénoms absents →', phrase.slice(0, 120)); return null; }
     // +18 : la phrase doit parler de l'acte demandé, sinon l'IA a dérivé (« poignée de porte »…)
     if (!isSfw && /samu|ambulance|h[ôo]pital|urgences|[ée]vanou|pompiers|police|d[ée]c[èe]d|\bmort\b|cadavre/i.test(phrase)) { console.log('[Phrase] IA : chute absurde →', phrase.slice(0, 120)); return null; }
@@ -257,15 +267,8 @@ async function generateAiBoostPhrase(member, guildId = null) {
   const userPrompt = `Rédige un message de remerciement épique, festif et chaleureux (max 250 caractères) pour ${userName} qui vient de booster le serveur avec Nitro. Mets en valeur son geste héroïque pour la communauté avec des emojis festifs (🚀, 💖, 💎, ✨, 🔥). Ne mets pas de guillemets autour de la phrase.`;
 
   try {
-    const res = await generateAiCompletionWithTimeout({
-      guildId: gId,
-      category: 'text',
-      systemPrompt,
-      userPrompt,
-      temperature: 0.9,
-      maxTokens: 250
-    }, 2500);
-    if (res) return res.replace(/^["']|["']$/g, '');
+    const res = await askChain({ usage: 'annonces', systemPrompt, userPrompt, names: [userName], maxTokens: 250 });
+    if (res) return res.text;
   } catch (err) {
     console.warn('[AI Boost Helper] Error:', err.message);
   }
@@ -281,15 +284,8 @@ async function generateAiDropPhrase(dropType, amount, authorMember, guildId = nu
   const userPrompt = `Rédige un court message d'annonce d'événement largage / drop de ${amount} ${unit} offert par ${authorName} (max 180 caractères). Sois motivant, festif et incitatif pour inciter les membres à cliquer rapidement sur le bouton de réclamation. Ne mets pas de guillemets.`;
 
   try {
-    const res = await generateAiCompletionWithTimeout({
-      guildId: gId,
-      category: 'text',
-      systemPrompt,
-      userPrompt,
-      temperature: 0.9,
-      maxTokens: 200
-    }, 2500);
-    if (res) return res.replace(/^["']|["']$/g, '');
+    const res = await askChain({ usage: 'annonces', systemPrompt, userPrompt, names: [authorName], maxTokens: 200, totalMs: 2300 });
+    if (res) return res.text;
   } catch (err) {
     console.warn('[AI Drop Helper] Error:', err.message);
   }
@@ -301,15 +297,8 @@ async function generateAiBumpPhrase(botName, guildId = null) {
   const userPrompt = `Rédige un message de rappel de bump original et incitatif (max 220 caractères) pour informer que le délai de bump avec **${(botName || 'Disboard').toUpperCase()}** est écoulé et que le serveur peut être bumpé à nouveau ! Sois motivant avec des emojis (🔔, 🚀, ✨, 🔥). Ne mets pas de guillemets autour du texte.`;
 
   try {
-    const res = await generateAiCompletionWithTimeout({
-      guildId,
-      category: 'text',
-      systemPrompt,
-      userPrompt,
-      temperature: 0.9,
-      maxTokens: 250
-    }, 2500);
-    if (res) return res.replace(/^["']|["']$/g, '');
+    const res = await askChain({ usage: 'annonces', systemPrompt, userPrompt, names: [], maxTokens: 250 });
+    if (res) return res.text;
   } catch (err) {
     console.warn('[AI Bump Helper] Error:', err.message);
   }

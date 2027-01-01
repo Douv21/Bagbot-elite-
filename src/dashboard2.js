@@ -3694,8 +3694,8 @@ app.post('/api/config/tickets/panel/delete', async (req, res) => {
 
 app.get('/api/config/ai', (req, res) => {
   try {
-    const { currentModels } = require('./utils/aiModels');
-    res.json({ config: currentModels(getAiConfig()), qotdModes: require('./data/qotd').LABELS, activeKeys: [...new Set(getAiKeys().filter(k => k.is_active === 1 && k.category !== 'vision' && k.category !== 'server').map(k => k.provider))] });
+    const { currentModels } = require('./utils/aiModels'), aiRoutes = require('./data/aiRoutes');
+    res.json({ config: currentModels(getAiConfig()), qotdModes: require('./data/qotd').LABELS, usages: Object.entries(aiRoutes.USAGES).map(([key, u]) => ({ key, label: u.label, help: u.help, modes: u.modes, value: aiRoutes.modeOf(getAiConfig().routes, key) })), activeKeys: [...new Set(getAiKeys().filter(k => k.is_active === 1 && k.category !== 'vision' && k.category !== 'server').map(k => k.provider))] });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
@@ -3884,9 +3884,11 @@ app.post('/api/config/ai/qotd/test', async (req, res) => {
 
 app.post('/api/config/ai/config/update', (req, res) => {
   try {
-    const { preferred_provider, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
+    const { routes, groq_text_model, groq_vision_model, groq_server_model, gemini_model } = req.body || {};
+    let cleaned;
+    try { cleaned = routes && require('./data/aiRoutes').cleanRoutes(routes); } catch (error) { return res.status(400).json({ error: error.message }); }
     updateAiConfig(null, {
-      preferred_provider: preferred_provider || 'auto',
+      ...(cleaned ? { routes: JSON.stringify(cleaned) } : {}),
       groq_text_model: groq_text_model || 'openai/gpt-oss-120b',
       groq_vision_model: groq_vision_model || 'qwen/qwen3.8-27b',
       groq_server_model: groq_server_model || 'openai/gpt-oss-120b',
