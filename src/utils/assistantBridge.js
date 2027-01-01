@@ -19,6 +19,7 @@ const { summarizeLogSetup, applyLogSetup } = require('./logSetup');
 const { logAssistantChange } = require('./configLog');
 const { summarizeStyle, applyStyle, listStyleBackups, summarizeStyleRestore, restoreStyle } = require('./roleStyle');
 const { summarizeTopics, applyTopics } = require('./channelTopics');
+const { summarizeAutoRoles, applyAutoRoles } = require('./autoRoleRules');
 const { summarizeReminder, publishReminder } = require('./rolesReminder');
 const { summarizeRoleRights, applyRoleRights, listRightsBackups, summarizeRightsRestore, restoreRights } = require('./roleRights');
 const { summarizeOptIn, setupOptIn } = require('./optInChannels');
@@ -368,6 +369,9 @@ function createAssistantBridge(client) {
       } else if (change.action === 'restore_role_style') {
         await guild.roles.fetch();
         result = await restoreStyle(guild, p, 'Retour à l\'ancienne présentation approuvé');
+      } else if (change.action === 'set_auto_separators') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        result = await applyAutoRoles(guild, p, 'Séparateurs automatiques approuvés');
       } else if (change.action === 'set_channel_topics') {
         await guild.channels.fetch();
         result = await applyTopics(guild, p, 'Descriptions des salons approuvées');
@@ -514,6 +518,9 @@ function createAssistantBridge(client) {
       } else if (action === 'restore_role_style') {
         await guild.roles.fetch();
         summary = summarizeStyleRestore(guild, p);
+      } else if (action === 'set_auto_separators') {
+        await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
+        summary = await summarizeAutoRoles(guild, p);
       } else if (action === 'set_channel_topics') {
         await guild.channels.fetch();
         summary = summarizeTopics(guild, p);
