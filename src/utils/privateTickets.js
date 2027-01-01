@@ -49,7 +49,7 @@ async function openPrivateTicket(interaction, option) {
   const name = `**${escapeMarkdown(member.displayName || user.username)}**`;
   const photos = certified
     ? '📸 **Remerciements :** les fleurs fanent, le chocolat fond… une jolie photo, elle, sera toujours appréciée à sa juste valeur 😏😘 (facultatif, évidemment : le fonda survivra. Difficilement, mais il survivra.)'
-    : '📸 **Remerciements :** les jolies photos sages font toujours plaisir au fonda 😇 Les photos coquines, elles, attendront que tu sois **certifié·e** (majorité vérifiée).';
+    : '🎁 **Remerciements :** les fleurs fanent, le chocolat fond… un gentil mot, un mème ou la photo de ton chat, eux, seront toujours appréciés à leur juste valeur 😄 (facultatif, évidemment : le fonda survivra. Difficilement, mais il survivra.)';
   const embed = new EmbedBuilder().setTitle(`${option.emoji || '👑'} ${option.label}`).setColor('#D4AF37').setTimestamp()
     .setDescription(`${(option.description || 'Bienvenue {user} !').replace(/{user}/g, () => name)}\n\n${photos}`);
   await channel.send({
