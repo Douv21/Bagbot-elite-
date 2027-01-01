@@ -2705,12 +2705,15 @@ apiApp.post('/bot/age-verification-completed', async (req, res) => {
     const targetChannel = logChannel || ticketChannel;
     if (!targetChannel) return res.status(404).json({ error: 'Target channel not found' });
 
+    // Pseudo écrit en clair : dans un embed, la mention d'un nouveau s'affiche souvent comme un identifiant
+    const verified = await guild.members.fetch(userId).catch(() => null);
+    const verifiedName = verified ? `**${require('discord.js').escapeMarkdown(verified.displayName)}**` : `<@${userId}>`;
     const methodLabel = method === 'facial' ? '📸 Reconnaissance Faciale' : '📄 Carte d\'Identité / Document';
     const embed = new EmbedBuilder()
       .setTitle('🛡️ VÉRIFICATION D\'ÂGE VALIDÉE')
       .setDescription(
-        `La majorité de <@${userId}> a été vérifiée avec succès !\n\n` +
-        `• **Membre** : <@${userId}>\n` +
+        `La majorité de ${verifiedName} a été vérifiée avec succès !\n\n` +
+        `• **Membre** : ${verifiedName}${verified ? ` (${require('discord.js').escapeMarkdown(verified.user.username)})` : ''}\n` +
         `• **Statut** : ✅ **Majeur (Âge validé : ${estimatedAge} ans)**\n` +
         `• **Méthode utilisée** : ${methodLabel}\n` +
         `• **Salon Ticket** : <#${channelId}>\n` +

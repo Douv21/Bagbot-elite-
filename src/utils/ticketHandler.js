@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, StringSelectMenuBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits, StringSelectMenuBuilder, escapeMarkdown } = require('discord.js');
 const { db, getActiveTicket, addActiveTicket, deleteActiveTicket } = require('../database/db');
 
 async function handleTicketInteraction(interaction, client) {
@@ -248,13 +248,16 @@ async function handleTicketInteraction(interaction, client) {
     // Enregistrer le ticket en base de données
     addActiveTicket(ticketChannel.id, guildId, member.id, option.id);
 
+    // Dans un embed, Discord affiche souvent l'identifiant brut d'un nouveau : on écrit son pseudo, et la mention part dans le message
+    const openerName = `**${escapeMarkdown(member.displayName || interaction.user.username)}**`;
+
     // Embed de bienvenue dans le ticket
     const welcomeEmbed = new EmbedBuilder()
       .setTitle(`🎫 ✨ TICKET D'ASSISTANCE — ${option.label}`)
       .setDescription(
         option.description 
-          ? option.description.replace(/{user}/g, `<@${interaction.user.id}>`) 
-          : `Bonjour <@${interaction.user.id}> !\nLe personnel a été notifié et prendra en charge votre demande rapidement. N'hésitez pas à décrire votre demande en détail.\n\nPour fermer ce ticket, cliquez sur le bouton 🔒 ci-dessous.`
+          ? option.description.replace(/{user}/g, () => openerName) 
+          : `Bonjour ${openerName} !\nLe personnel a été notifié et prendra en charge votre demande rapidement. N'hésitez pas à décrire votre demande en détail.\n\nPour fermer ce ticket, cliquez sur le bouton 🔒 ci-dessous.`
       )
       .setColor('#5865F2')
       .setTimestamp();
@@ -281,7 +284,7 @@ async function handleTicketInteraction(interaction, client) {
       const ageVerifyEmbed = new EmbedBuilder()
         .setTitle('🔞 Vérification d\'Âge Requise')
         .setDescription(
-          `Bonjour <@${interaction.user.id}> !\n\nPour faire valider votre accès (**${minAge} ans et +**), veuillez effectuer votre vérification en ligne.\n\n` +
+          `Bonjour ${openerName} !\n\nPour faire valider votre accès (**${minAge} ans et +**), veuillez effectuer votre vérification en ligne.\n\n` +
           `• **Méthodes disponibles** : 📸 Reconnaissance Faciale (Caméra) ou 📄 Pièce d'Identité\n` +
           `• **Confidentialité RGPD** : Aucune photo n'est conservée ni stockée sur nos serveurs.\n\n` +
           `👉 [**Cliquer ici pour accéder à la vérification**](${verifyUrl})`
@@ -350,7 +353,8 @@ async function handleTicketInteraction(interaction, client) {
       pingRoles = JSON.parse(option.ping_users || '[]');
     } catch (e) {}
 
-    let pingContent = '';
+    // La personne qui ouvre le ticket est mentionnée en premier, puis le staff
+    let pingContent = `<@${interaction.user.id}> `;
     const allPings = new Set();
     supportRoles.forEach(roleId => allPings.add(roleId));
     pingRoles.forEach(roleId => allPings.add(roleId));
