@@ -46,7 +46,7 @@ async function allMembers(guild) {
 
 async function summarizeAutoRoles(guild, p) {
   const rules = readRules(guild, p), members = await allMembers(guild);
-  const text = [`Serveur : ${guild.name}`, ...rules.map(r => `• « ${r.gives.name.replace(/▂+/g, '').trim()} » se met tout seul avec : ${r.triggers.map(t => t.name).join(', ')}. À ajouter maintenant à ${missing(r, members).length} membre(s).`),
+  const text = [`Serveur : ${guild.name}`, ...rules.map(r => `• « ${r.gives.name.replace(/[▂━—╭╮]+/g, '').trim()} » se met tout seul avec : ${r.triggers.map(t => t.name).join(', ')}. À ajouter maintenant à ${missing(r, members).length} membre(s).`),
     '• Les séparateurs ne donnent aucun droit. Aucun rôle retiré, les règles existantes sont gardées.'].join('\n');
   if (text.length > 1700) throw new Error('Demande trop longue pour être affichée en entier : fais-la en plusieurs fois.');
   return text;

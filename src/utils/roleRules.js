@@ -4,7 +4,7 @@ const CLEAR_VALUE = 'autorole_clear';
 /** Vrai uniquement pour un rôle d'âge (« 30 - 39 ans », « 50+ », « Majeur »), jamais pour « pansexuel » ou un rôle NSFW. */
 function isAgeRole(role) {
   const name = String(role?.name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (!name || /▂|━|═|───/.test(name)) return false;
+  if (!name || /▂|━|═|───|——/.test(name)) return false;
   if (/\bnsfw\b|\bhot\b/.test(name)) return false;
   return /\b\d{2}\s*(?:-|–|—|a)\s*\d{2}\b/.test(name)
     || /\b\d{2}\s*\+/.test(name)
