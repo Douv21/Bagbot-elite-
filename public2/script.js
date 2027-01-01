@@ -3398,6 +3398,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- ACTION GIFS MANAGER ---
 
+  // Groupe « Échecs » : une entrée commune, puis une par action (les listes des phrases copient celle-ci)
+  ['select-action-view', 'gif_action_name'].forEach(id => {
+    const list = document.getElementById(id);
+    if (!list) return;
+    const group = document.createElement('optgroup');
+    group.label = '💥 Échecs des actions';
+    group.append(new Option('Échec : toutes les actions', 'echec'));
+    list.querySelectorAll('optgroup').forEach(g => {
+      if (!/Économiques/i.test(g.label)) g.querySelectorAll('option').forEach(o => group.append(new Option(`Échec : ${o.textContent}`, `echec-${o.value}`)));
+    });
+    list.append(group);
+  });
+
   function fetchAndRenderGifs() {
     const selectedAction = document.getElementById('select-action-view').value;
     const container = document.getElementById('gifs-grid-container');

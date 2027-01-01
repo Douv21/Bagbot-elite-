@@ -84,7 +84,7 @@ function shown(guild, field, value) {
   if (field.type === 'channels' || field.type === 'voices') return value.map(channel).join(', ') || 'aucun';
   if (field.type === 'roles') return value.map(role).join(', ') || 'aucun';
   if (field.type === 'select') return field.options.find(([k]) => k === value)[1];
-  if (field.type === 'delays') return Object.entries(value).map(([name, s]) => `/${name} ${s} s`).join(', ') || 'aucun délai particulier';
+  if (field.type === 'delays') return Object.entries(value).map(([name, s]) => `/${name} ${s} ${field.unit}`).join(', ') || 'aucun réglage particulier';
   if (field.type === 'reductions') return value.map(r => `${r.type === 'role' ? role(r.role_id) : `niveau ${r.level}`} −${r.percent} %`).join(', ') || 'aucune';
   return String(value) || 'vide';
 }

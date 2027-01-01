@@ -8,6 +8,7 @@ db.prepare(`CREATE TABLE IF NOT EXISTS action_cooldowns (
   guild_id TEXT NOT NULL, user_id TEXT NOT NULL, action TEXT NOT NULL, used_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id, action))`).run();
 
 const DAY = 86400000;
+const NSFW = new Set(require('../../data/nsfwActions'));
 /** Noms des actions : un fichier par commande. */
 const actionNames = () => fs.readdirSync(path.join(__dirname, '../../commands/actions')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
 
@@ -16,7 +17,7 @@ function reductionOf(config, level, roleIds) {
   return config.reductions.filter(r => (r.type === 'role' ? roleIds.includes(r.role_id) : level >= r.level))
     .reduce((best, r) => (r.percent > (best?.percent || 0) ? r : best), null);
 }
-const secondsFor = (config, action) => (Object.hasOwn(config.per_action, action) ? config.per_action[action] : config.seconds);
+const secondsFor = (config, action) => (Object.hasOwn(config.per_action, action) ? config.per_action[action] : NSFW.has(action) ? config.nsfw_seconds : config.seconds);
 
 function member(guildId, userId, roleIds) {
   const config = getFeature(guildId, 'cooldowns');

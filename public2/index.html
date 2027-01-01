@@ -132,6 +132,7 @@
             <div class="nav-group-items" id="nav-jeux"><div>
               <button type="button" class="tab-btn" data-tab="tab-gifs" data-desc="GIFs, phrases et gains des actions" data-keywords="action karma nsfw"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>Actions et GIFs</span></button>
               <button type="button" class="tab-btn" data-tab="tab-cooldowns" data-desc="Attente entre deux actions, réduite selon le niveau ou un rôle" data-keywords="cooldown delai attente action niveau role reduction"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span>Délais des actions</span></button>
+              <button type="button" class="tab-btn" data-tab="tab-failures" data-desc="Chance de rater, GIFs et phrases d'échec" data-keywords="echec rate chance action gif phrase"><i class="fa-solid fa-burst" aria-hidden="true"></i><span>Échecs des actions</span></button>
               <button type="button" class="tab-btn" data-tab="tab-action-verite" data-desc="Défis et questions, SFW et NSFW" data-keywords="truth dare"><i class="fa-solid fa-fire" aria-hidden="true"></i><span>Action ou vérité</span></button>
               <button type="button" class="tab-btn" data-tab="tab-casino" data-desc="Mises, gains et mini-jeux" data-keywords="coq"><i class="fa-solid fa-coins" aria-hidden="true"></i><span>Casino</span></button>
               <button type="button" class="tab-btn" data-tab="tab-game" data-desc="Lettres à trouver dans les messages" data-keywords="mot cache"><i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span>Mot caché</span></button>
@@ -241,6 +242,7 @@
               <ul>
                 <li><button type="button" data-open-tab="tab-gifs"><i class="fa-solid fa-heart" aria-hidden="true"></i><span><b>Actions et GIFs</b><small>GIFs, phrases et gains des actions</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-cooldowns"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span><b>Délais des actions</b><small>Attente entre deux actions, réduite selon le niveau ou un rôle</small></span></button></li>
+                <li><button type="button" data-open-tab="tab-failures"><i class="fa-solid fa-burst" aria-hidden="true"></i><span><b>Échecs des actions</b><small>Chance de rater, GIFs et phrases d'échec</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-action-verite"><i class="fa-solid fa-fire" aria-hidden="true"></i><span><b>Action ou vérité</b><small>Défis et questions, SFW et NSFW</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-casino"><i class="fa-solid fa-coins" aria-hidden="true"></i><span><b>Casino</b><small>Mises, gains et mini-jeux</small></span></button></li>
                 <li><button type="button" data-open-tab="tab-game"><i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i><span><b>Mot caché</b><small>Lettres à trouver dans les messages</small></span></button></li>
@@ -3942,6 +3944,12 @@
             <div id="feature-cooldowns"></div>
           </div>
 
+          <!-- Tab: Échecs des actions -->
+          <div id="tab-failures" class="tab-content">
+            <h2 class="section-title"><i class="fa-solid fa-burst"></i> Échecs des actions</h2>
+            <div id="feature-failures"></div>
+          </div>
+
           <!-- Tab: Contrôle et sérénité -->
           <div id="tab-moderation" class="tab-content">
             <h2 class="section-title"><i class="fa-solid fa-scale-balanced"></i> Contrôle et sérénité</h2>
@@ -4646,13 +4654,13 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.7.0"></script>
+  <script src="script.js?v=10.8.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
   <script src="birthdays.js?v=1.0.0.1"></script>
   <script src="action-ping.js?v=1.0.0"></script>
-  <script src="features.js?v=1.4.0"></script>
+  <script src="features.js?v=1.5.0"></script>
   <script src="embed-builder.js?v=1.0.1"></script>
 </body>
 </html>

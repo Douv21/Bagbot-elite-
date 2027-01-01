@@ -1584,11 +1584,7 @@ client.on('interactionCreate', async interaction => {
     }
 
     // Vérification de sécurité NSFW pour les 23 commandes d'action restreintes et commandes adultes (+18)
-    const NSFW_ACTIONS_LIST = [
-      '69', 'attrape', 'batailleoreiller', 'branler', 'collier', 'deshabiller', 'doigter',
-      'fuck', 'lecher', 'mordre', 'mouiller', 'ordonner', 'orgasme', 'orgie', 'punir',
-      'sodo', 'sucer', 'tirercheveux', 'touche', 'tromper', 'biffle', 'spank', 'vin'
-    ];
+    const NSFW_ACTIONS_LIST = require('./data/nsfwActions');
     const isCmdNsfw = command.data?.nsfw || (command.category === 'actions' && NSFW_ACTIONS_LIST.includes(interaction.commandName.toLowerCase()));
 
     if (isCmdNsfw && interaction.guild && !(interaction.channel?.nsfw || interaction.channel?.parent?.nsfw)) {
@@ -1768,7 +1764,9 @@ client.on('interactionCreate', async interaction => {
 
   try {
     const startedAt = Date.now();
-    await command.execute(interaction);
+    const failed = command.category === 'actions' ? await require('./utils/features/failures').attempt(interaction) : null;
+    if (!failed) await command.execute(interaction);
+    else if (failed.retry) cooldown?.release();
     const tookMs = Date.now() - startedAt;
     if (tookMs > 2500) console.log(`[Perf] /${interaction.commandName} a mis ${(tookMs / 1000).toFixed(1)} s`);
 

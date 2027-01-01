@@ -1,0 +1,52 @@
+/**
+ * Échecs des actions. Pour chacune : deux émojis et une légende (GIF fourni, voir scripts/generer-gifs-echec.py), puis ses phrases.
+ * Mêmes balises que actionPhrases.js : {A} = auteur, {T} = cible, {a:masculin|féminin} et {t:masculin|féminin} = accords.
+ */
+const FAILURES = {
+  '69': ['🙃', '🤕', 'Mauvais sens', ['{A} et {T} cherchent le bon sens pendant dix minutes… et finissent avec une crampe.', '{A} s\'emmêle les jambes avec {T} : la figure ressemble plus à un nœud marin qu\'à un 69.', '{T} éclate de rire au pire moment, et {A} tombe du lit.']],
+  agenouiller: ['🧎', '🦵', 'Aïe, le genou', ['{A} s\'agenouille devant {T}… et n\'arrive plus à se relever.', 'Le genou de {A} craque si fort que {T} appelle un kiné.', '{A} s\'agenouille avec élégance, mais devant la mauvaise personne. {T} attend toujours.']],
+  attrape: ['🏃', '💨', 'Trop lent', ['{A} se jette sur {T}, qui fait un pas de côté. Le canapé a tout pris.', '{T} court plus vite que prévu : {A} abandonne, essoufflé{a:|e}.', '{A} attrape… le manteau de {T}. {T} est déjà loin.']],
+  batailleoreiller: ['🛌', '🪶', 'Oreiller explosé', ['L\'oreiller de {A} explose avant d\'atteindre {T}. Il pleut des plumes.', '{A} prend son élan, rate {T} et décroche le lustre.', '{T} esquive, contre-attaque, et {A} finit sous la couette.']],
+  biffle: ['🍆', '🌬️', 'Dans le vide', ['{A} prend son élan… et ne touche que de l\'air. {T} applaudit l\'effort.', '{T} se baisse pile au bon moment. {A} perd l\'équilibre, et sa dignité.', '{A} se coince dans sa fermeture éclair. {T} va chercher de la glace.']],
+  branler: ['✋', '🥱', 'Crampe', ['{A} attrape une crampe au poignet au bout de dix secondes. {T} patiente.', '{T} regarde l\'heure. {A} comprend le message.', 'Le téléphone de {T} sonne : c\'est son patron. {A} range sa main.']],
+  calin: ['🤗', '🙅', 'Câlin refusé', ['{A} ouvre grand les bras… {T} lui serre la main.', '{A} se trompe de personne et fait un câlin au portemanteau. {T} n\'a rien raté.', '{T} se baisse pour refaire son lacet : {A} enlace le vide.']],
+  caresser: ['🫳', '⚡', 'Électricité statique', ['{A} approche sa main de {T}… et prend une décharge d\'électricité statique.', 'Les mains de {A} sont glacées : {T} bondit au plafond.', '{T} est bien trop chatouilleu{t:x|se} : la caresse de {A} tourne au fou rire.']],
+  chatouiller: ['🪶', '😐', 'Même pas drôle', ['{A} chatouille {T} avec application. {T} ne bouge pas un cil.', '{T} n\'est pas chatouilleu{t:x|se}. {A}, en revanche, regrette déjà.', '{T} contre-attaque aussitôt : c\'est {A} qui pleure de rire par terre.']],
+  collier: ['📿', '🔓', 'Fermoir cassé', ['Le fermoir casse dans les doigts de {A}. {T} reste libre comme l\'air.', '{A} a pris la mauvaise taille : le collier irait mieux au chat de {T}.', '{A} perd la clé avant même d\'avoir fermé le collier de {T}.']],
+  cuisiner: ['🍳', '🔥', 'C\'est cramé', ['{A} voulait épater {T} : le détecteur de fumée a adoré.', '{A} confond le sucre et le sel. {T} avale avec courage.', 'Le plat de {A} est noir, fumant, et bouge encore. {T} commande une pizza.']],
+  danser: ['💃', '🦶', 'Pied écrasé', ['{A} invite {T} à danser… et lui écrase les deux pieds.', '{A} tente un porté avec {T}. Le sol s\'en souvient.', 'La musique s\'arrête. {A} continue seul{a:|e}, {T} filme.']],
+  deshabiller: ['👕', '🪢', 'Bouton coincé', ['{A} se bat avec un bouton pendant cinq minutes. {T} s\'est rhabillé{t:|e} entre-temps.', '{T} porte six couches de vêtements. {A} abandonne à la troisième.', 'La fermeture éclair se coince : {A} tire, {T} soupire, rien ne bouge.']],
+  doigter: ['👉', '🧭', 'Perdu en route', ['{A} cherche encore le bon endroit. {T} propose un plan.', '{T} retire la main de {A} : elle est glacée.', '{A} s\'applique… sur la cuisse de {T}. Presque.']],
+  dormir: ['😴', '⏰', 'Réveil en sursaut', ['{A} s\'endort contre {T} et ronfle aussitôt. {T} part sur le canapé.', '{T} prend toute la couette. {A} grelotte jusqu\'au matin.', 'Le réveil sonne au moment où {A} et {T} ferment les yeux.']],
+  douche: ['🚿', '🥶', 'Eau glacée', ['Plus d\'eau chaude : {A} et {T} sortent en hurlant.', '{A} glisse sur le savon et entraîne le rideau. {T} rit encore.', '{A} se met du shampoing dans les yeux. {T} se douche tranquille.']],
+  embrasser: ['💋', '🧱', 'Râteau', ['{A} ferme les yeux, avance les lèvres… {T} a tourné la tête.', '{A} et {T} se cognent le front. Le baiser attendra.', '{A} a mangé de l\'ail. {T} recule de trois pas.']],
+  flirter: ['😉', '🦗', 'Silence gênant', ['{A} sort sa meilleure phrase. {T} répond : « Hein ? »', '{A} fait un clin d\'œil à {T}, qui lui tend des gouttes pour les yeux.', '{A} flirte avec assurance… dans la mauvaise conversation. {T} n\'a rien reçu.']],
+  fuck: ['🛏️', '💥', 'Lit cassé', ['Le lit s\'effondre avant même le début. {A} et {T} contemplent les lattes.', '{A} est un peu trop pressé{a:|e}. {T} demande si c\'était tout.', 'Les voisins tapent au mur. {T} a perdu l\'envie, {A} aussi.']],
+  gifle: ['👋', '🌬️', 'Dans le vent', ['{A} arme sa gifle, {T} se baisse : trois tours sur place pour {A}.', '{T} bloque la main de {A} et lui fait un check.', '{A} gifle un moustique. {T} dit merci.']],
+  laisse: ['🐕', '💨', 'Échappée belle', ['{A} tend la laisse… {T} la lui passe autour du cou.', 'Le mousqueton lâche : {T} s\'enfuit en riant, {A} court derrière.', '{A} s\'emmêle dans la laisse et tombe aux pieds de {T}.']],
+  lecher: ['👅', '🤢', 'Mauvais goût', ['{A} se lance… {T} venait de mettre de la crème solaire.', '{T} est bien trop chatouilleu{t:x|se} : {A} prend un coup de genou.', '{A} a un cheveu sur la langue. {T} rit trop pour continuer.']],
+  lit: ['🛏️', '🛋️', 'Canapé ce soir', ['{A} propose le lit, {T} choisit le canapé.', '{T} dort déjà. {A} éteint la lumière.', 'Le chat occupe tout le lit. {A} et {T} négocient, le chat gagne.']],
+  masser: ['💆', '🤕', 'Mauvais nerf', ['{A} appuie au mauvais endroit : {T} est bloqué{t:|e} jusqu\'à lundi.', '{A} vide la bouteille d\'huile. {T} glisse de la table.', '{T} s\'endort au bout de trente secondes et ronfle. {A} masse dans le vide.']],
+  mordre: ['🦷', '😬', 'Ça fait mal', ['{A} mord… sa propre langue. {T} compatit.', '{T} porte un blouson en cuir. Les dents de {A} n\'ont pas aimé.', '{A} visait le cou de {T} et attrape l\'écharpe.']],
+  mouiller: ['💦', '🏜️', 'Le désert', ['{A} fait de son mieux. Pour {T}, c\'est toujours le désert.', '{A} renverse son verre sur {T}. Techniquement, ça compte.', '{T} sort un parapluie. {A} n\'insiste pas.']],
+  ordonner: ['👑', '🙄', 'Ordre ignoré', ['{A} donne un ordre à {T}, qui répond : « Non. »', '{A} prend sa voix la plus grave… et elle déraille. {T} pouffe.', '{T} obéit, mais à l\'envers. {A} perd le fil.']],
+  orgasme: ['🎆', '🧨', 'Pétard mouillé', ['{A} y était presque… {T} a éternué.', '{T} fait semblant. {A} le voit très bien.', 'Coupure de courant au pire moment : {A} et {T} cherchent une bougie.']],
+  orgie: ['🎉', '🪑', 'Personne n\'est venu', ['{A} a tout préparé. {t:Seul|Seule} {T} est venu{t:|e}, et pour le buffet.', '{A} a envoyé l\'invitation à ses collègues par erreur. {T} annule tout.', '{A} et {T} passent la soirée à chercher les clés.']],
+  patpat: ['🫳', '🦔', 'Ça pique', ['{A} tapote la tête de {T}… et reste collé{a:|e} au gel.', '{T} se redresse d\'un coup : {A} se prend un coup de tête.', '{A} vise la tête de {T} et tapote son café. Il est renversé.']],
+  punir: ['📏', '😏', 'Même pas peur', ['{A} veut punir {T}, qui trouve ça beaucoup trop amusant.', '{A} a oublié la raison de la punition. {T} ne dit rien.', '{T} négocie si bien que c\'est {A} qui s\'excuse.']],
+  reanimer: ['🩺', '👻', 'Trop tard', ['{A} commence le massage cardiaque. {T} faisait juste la sieste.', '{A} se trompe de côté et réanime le coussin. {T} observe.', '{T} ouvre un œil, voit {A}, et le referme.']],
+  reconforter: ['🧸', '😭', 'C\'est pire', ['{A} veut consoler {T}… et se met à pleurer aussi.', '« Ça pourrait être pire », dit {A}. {T} pleure deux fois plus.', '{A} offre un mouchoir à {T}. Il était déjà utilisé.']],
+  reveiller: ['⏰', '💤', 'Cinq minutes de plus', ['{A} secoue {T}, qui grogne et se rendort.', '{T} attrape {A} pour {a:un coussin|une peluche} et continue sa nuit.', '{A} met la musique à fond. Tout l\'immeuble est debout, sauf {T}.']],
+  rose: ['🌹', '🥀', 'Rose fanée', ['{A} offre une rose à {T}. Les pétales tombent un par un.', '{T} est allergique au pollen : douze éternuements plus tard, {A} reprend la rose.', '{A} se pique le doigt et lâche la rose avant d\'atteindre {T}.']],
+  seduire: ['😏', '🧊', 'Glacial', ['{A} s\'appuie contre le mur d\'un air charmeur. Il n\'y avait pas de mur. {T} a tout vu.', '{T} lui répond : « Tu es comme {a:un frère|une sœur} pour moi. » {A} s\'éteint.', '{A} a de la salade entre les dents. {T} ne regarde que ça.']],
+  sodo: ['🍑', '⛔', 'Entrée interdite', ['{T} dit non, et c\'est non. {A} range ses affaires.', '{A} a oublié le lubrifiant. {T} préfère un film.', '{T} a mangé épicé. {A} remet ça à plus tard.']],
+  spank: ['🍑', '🤚', 'Main en feu', ['{A} frappe… le coin de la table. {T} va chercher de la glace.', 'La main de {A} fait plus mal à {A} qu\'à {T}.', '{T} avait glissé un livre dans son pantalon. Bien joué.']],
+  sucer: ['🍭', '😖', 'Mâchoire bloquée', ['{A} se bloque la mâchoire. {T} cherche le numéro du dentiste.', '{A} éternue au pire moment. {T} a vu sa vie défiler.', '{A} a mangé du piment juste avant. {T} court sous la douche.']],
+  tirercheveux: ['💇', '🎭', 'C\'était une perruque', ['{A} tire… et se retrouve avec la perruque de {T} dans la main.', 'Les doigts de {A} restent coincés dans les nœuds de {T}. Il faut des ciseaux.', '{T} s\'est rasé la tête ce matin. {A} glisse.']],
+  touche: ['👆', '🚧', 'Zone fermée', ['{A} tend la main, {T} lui tape sur les doigts.', '{A} touche… l\'épaule de quelqu\'un d\'autre. {T} hausse un sourcil.', '{T} recule, {A} avance, {T} recule : fin du couloir, fin de l\'histoire.']],
+  tromper: ['💔', '📱', 'Pris sur le fait', ['{A} envoie le message secret… directement à {T}.', '{A} se trompe de prénom. {T} ferme la porte.', '{A} et {T} ont le même alibi, et il ne tient pas.']],
+  vin: ['🍷', '💦', 'Verre renversé', ['{A} trinque trop fort : tout le vin finit sur {T}.', 'Le vin de {A} a tourné au vinaigre. {T} recrache avec élégance.', '{A} casse le bouchon dans la bouteille. {T} boira de l\'eau.']]
+};
+const SOLO = ['{A} essaie {a:tout seul|toute seule}… et réussit quand même à rater.', '{A} se lance sans personne en face. Même l\'échec est gênant.', '{A} trébuche sur son propre élan.'];
+
+module.exports = { FAILURES, SOLO };

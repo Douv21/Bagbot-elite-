@@ -67,12 +67,24 @@ const FEATURES = {
     fields: [
       { type: 'heading', label: '⏳ Délai', help: 'Temps d\'attente avant qu\'un membre puisse refaire une action (/calin, /gifle…). Rien ne change en message privé.' },
       { key: 'enabled', type: 'bool', label: 'Activer les délais', default: false },
-      { key: 'seconds', type: 'int', label: 'Délai pour toutes les actions, en secondes', min: 0, max: 86400, default: 30, help: '60 = 1 minute, 3600 = 1 heure. 0 : pas d\'attente, sauf pour les actions réglées à part.' },
+      { key: 'seconds', type: 'int', label: 'Actions normales : délai en secondes', min: 0, max: 86400, default: 0, help: '60 = 1 minute, 3600 = 1 heure. 0 : pas d\'attente.' },
+      { key: 'nsfw_seconds', type: 'int', label: 'Actions 18+ : délai en secondes', min: 0, max: 86400, default: 180, help: `180 = 3 minutes. Actions concernées : ${require('../../data/nsfwActions').map(a => '/' + a).join(', ')}.` },
       { key: 'shared', type: 'bool', label: 'Une seule attente pour toutes les actions', default: false, help: 'Oui : après une action, il faut attendre avant d\'en faire n\'importe quelle autre. Non : chaque action a sa propre attente.' },
-      { type: 'heading', label: '🎚️ Réglage par action', help: 'Case vide : l\'action suit le délai général. 0 : jamais d\'attente pour cette action.' },
-      { key: 'per_action', type: 'delays', label: 'Délai de chaque action, en secondes', max: 86400, default: {} },
+      { type: 'heading', label: '🎚️ Réglage par action', help: 'Case vide : l\'action suit le délai ci-dessus. 0 : jamais d\'attente pour cette action.' },
+      { key: 'per_action', type: 'delays', label: 'Délai de chaque action, en secondes', max: 86400, unit: 'secondes', default: {} },
       { type: 'heading', label: '✨ Réductions', help: 'Un niveau ou un rôle peut réduire l\'attente. 100 % la supprime. Si un membre a droit à plusieurs réductions, la plus forte compte : elles ne s\'additionnent pas.' },
       { key: 'reductions', type: 'reductions', label: 'Réductions', default: [] }
+    ]
+  },
+  failures: {
+    label: 'Échecs des actions',
+    fields: [
+      { type: 'heading', label: '💥 Échecs', help: 'Une action peut rater : le bot publie une phrase drôle et un GIF d\'échec, sans pièces ni karma. Rien ne change en message privé.' },
+      { key: 'enabled', type: 'bool', label: 'Activer les échecs', default: false },
+      { key: 'rate', type: 'int', label: 'Chance de rater, en %', min: 0, max: 100, default: 15, help: '15 : environ une action sur sept échoue.' },
+      { key: 'wait_after', type: 'bool', label: 'Attendre aussi après un échec', default: true, help: 'Si les délais sont actifs. Non : après un échec, le membre peut réessayer tout de suite.' },
+      { type: 'heading', label: '🎚️ Réglage par action', help: 'Case vide : l\'action suit la chance générale. 0 : elle ne rate jamais.' },
+      { key: 'per_action', type: 'delays', label: 'Chance de rater de chaque action, en %', max: 100, unit: '%', default: {} }
     ]
   },
   moderation: {
@@ -167,7 +179,7 @@ function clean(field, value) {
         if (raw === '' || raw === null) continue; // case vide : délai général
         if (!known.has(name)) throw new Error(`Action inconnue : ${name}.`);
         const n = Number(raw);
-        if (!Number.isInteger(n) || n < 0 || n > field.max) throw new Error(`Délai de /${name} : entre 0 et ${field.max} secondes.`);
+        if (!Number.isInteger(n) || n < 0 || n > field.max) throw new Error(`« ${field.label} », /${name} : entre 0 et ${field.max} ${field.unit}.`);
         out[name] = n;
       }
       return out;

@@ -4335,7 +4335,7 @@ const featureDetails = (guildId, feature) => {
   if (feature === 'giveaways') return require('./utils/features/giveaways').list(guildId);
   if (feature === 'polls') return require('./utils/features/polls').list(guildId);
   if (feature === 'moderation') return require('./utils/features/moderation').list(guildId);
-  if (feature === 'cooldowns') return { actions: require('./utils/features/cooldowns').actionNames() };
+  if (feature === 'cooldowns' || feature === 'failures') return { actions: require('./utils/features/cooldowns').actionNames() };
   return null;
 };
 const guildFeature = name => {

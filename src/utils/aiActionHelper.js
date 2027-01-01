@@ -11,11 +11,7 @@ function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
   ]);
 }
 
-const NSFW_ACTIONS = [
-  '69', 'attrape', 'batailleoreiller', 'branler', 'collier', 'deshabiller', 'doigter',
-  'fuck', 'lecher', 'mordre', 'mouiller', 'ordonner', 'orgasme', 'orgie', 'punir',
-  'sodo', 'sucer', 'tirercheveux', 'touche', 'tromper', 'biffle', 'spank', 'vin'
-];
+const NSFW_ACTIONS = require('../data/nsfwActions');
 
 // Mots attendus dans une phrase +18 générée par l'IA, par action
 const ACT_WORDS = {

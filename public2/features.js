@@ -176,6 +176,8 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     cooldowns: () => [card('Attentes en cours', el('p', { className: 'description-text', textContent: 'Un changement de délai, de niveau ou de rôle compte tout de suite. Ce bouton permet à tout le monde de rejouer immédiatement.' }),
       button('Effacer les attentes en cours', 'fa-rotate-left', async () => toast((await api('features/cooldowns/reset', {})).message), { kind: 'btn-secondary', ask: 'Effacer les attentes de tous les membres ?' }))],
+    failures: () => [card('GIFs et phrases d\'échec', el('p', { className: 'description-text', textContent: 'Chaque action a déjà son GIF et trois phrases d\'échec. Pour mettre les vôtres : onglet « Actions et GIFs », puis choisissez l\'action dans le groupe « Échecs ». Vos GIFs et phrases remplacent alors ceux du bot. « Toutes les actions » sert quand une action n\'a rien à elle.' }),
+      button('Ouvrir Actions et GIFs', 'fa-heart', async () => document.querySelector('.tab-btn[data-tab="tab-gifs"]')?.click(), { kind: 'btn-secondary' }))],
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;
       return [card('Sauvegardes', el('p', { className: 'description-text', textContent: details.last_ok ? `Dernière sauvegarde réussie : ${date(details.last_ok)}` : 'Aucune sauvegarde pour le moment.' }),
@@ -205,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) { toast(error.message, true); }
   }
 
-  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
-  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
+  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns', 'failures'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
+  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns', 'failures'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
   ['.tab-btn[data-tab="tab-owner-admin"]', '#btn-open-owner-admin'].forEach(s => document.querySelector(s)?.addEventListener('click', () => show('backup')));
 });
