@@ -1923,6 +1923,8 @@ client.once('ready', async () => {
     // Scan et réouverture des forums illimités au démarrage
     const { scanAndReopenAllUnlimitedForums } = require('./utils/forums');
     scanAndReopenAllUnlimitedForums(client).catch(console.error);
+    // Discord n'annonce pas toujours la fermeture d'un post : on repasse toutes les heures
+    setInterval(() => scanAndReopenAllUnlimitedForums(client).catch(console.error), 3600000);
 
     client.syncExistingChannels = (guildId = null) => syncExistingChannels(client, guildId);
   } catch (error) {

@@ -1,26 +1,8 @@
-const { getUnlimitedForums } = require('../database/db');
+const { onThreadUpdate } = require('../utils/forums');
 
 module.exports = {
   name: 'threadUpdate',
   async execute(oldThread, newThread) {
-    // Si le thread est archivé (fermé)
-    if (newThread.archived) {
-      const guildId = newThread.guild.id;
-      const parentId = newThread.parentId; // ID du salon Forum parent
-      if (!parentId) return;
-
-      // Récupérer la liste des forums à garder ouverts en illimité
-      const unlimitedChannels = getUnlimitedForums(guildId);
-      
-      if (unlimitedChannels.includes(parentId)) {
-        try {
-          // Désarchiver le thread immédiatement
-          await newThread.setArchived(false, 'Garder le forum ouvert en illimité');
-          console.log(`[Forums Illimités] Fil désarchivé via threadUpdate: #${newThread.name}`);
-        } catch (error) {
-          console.error(`Impossible de désarchiver le thread ${newThread.id} (${newThread.name}) :`, error);
-        }
-      }
-    }
+    await onThreadUpdate(newThread).catch(error => console.error(`[Forums] Réouverture de « ${newThread.name} » :`, error.message));
   }
 };

@@ -2227,6 +2227,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Vérification des forums : état de chacun, puis réouverture de ce qui est fermé
+  document.getElementById('btn-forums-check')?.addEventListener('click', async (e) => {
+    const button = e.currentTarget, list = document.getElementById('forums-check-result');
+    button.disabled = true;
+    list.textContent = 'Vérification en cours…';
+    try {
+      const res = await fetch('/api/features/forums/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'forums-check' }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Vérification impossible.');
+      list.replaceChildren(...data.message.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+    } catch (error) { list.textContent = `❌ ${error.message}`; }
+    button.disabled = false;
+  });
+
   // Forums Illimités
   formForums.addEventListener('submit', (e) => {
     e.preventDefault();

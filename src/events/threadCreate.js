@@ -4,6 +4,7 @@ const { sendLog } = require('../utils/helpers');
 module.exports = {
   name: 'threadCreate',
   async execute(thread, newlyCreated) {
+    if (newlyCreated && thread.guild) require('../utils/forums').onThreadCreate(thread).catch(error => console.error('[Forums] Nouveau post :', error.message));
     // Le bot ouvre lui-même beaucoup de fils (fils automatiques) : seuls ceux des membres sont notés
     if (!newlyCreated || !thread.guild || thread.ownerId === thread.client.user.id) return;
     sendLog(thread.guild, 'threads', new EmbedBuilder().setTitle('🧵 Fil Créé')

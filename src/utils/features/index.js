@@ -57,6 +57,12 @@ async function runAction(guild, action, data = {}, userId = null) {
     case 'poll-create': return `Sondage publié dans #${(await polls.create(guild, { ...data, authorId: userId })).channel.name}.`;
     case 'poll-end': await polls.finish(guild, data.id); return 'Sondage terminé.';
     case 'voice-create': return `Salon « ${(await voice.createHub(guild, data)).name} » créé et activé. Rejoignez-le pour essayer.`;
+    case 'forums-check': {
+      const { report, scanAndReopenAllUnlimitedForums } = require('../forums');
+      const lines = await report(guild);
+      scanAndReopenAllUnlimitedForums(guild.client).catch(error => console.error('[Forums]', error.message));
+      return lines;
+    }
     case 'member-names': {
       const ids = [...new Set((data.ids || []).filter(id => /^\d{17,20}$/.test(id)))].slice(0, 60);
       return Object.fromEntries(await Promise.all(ids.map(async id => [id, (guild.client.users.cache.get(id) || await guild.client.users.fetch(id).catch(() => null))?.username || null])));

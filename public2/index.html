@@ -2976,7 +2976,8 @@
             <h2 class="section-title"><i class="fa-solid fa-comments"></i> Forums Illimités</h2>
             <form id="form-forums" class="glass-form">
               <div class="card glass">
-                <p>Sélectionnez les salons de type Forum qui doivent rester ouverts en illimité (les fils de discussion archivés seront automatiquement réouverts).</p>
+                <p>Discord ferme un post quand plus personne n'y écrit. Dans les forums cochés, le bot le rouvre tout de suite, et repasse toutes les heures.</p>
+                <p>Pour fermer un post pour de bon, le staff le <b>verrouille</b> puis le ferme : le bot n'y touche plus.</p>
                 
                 <div class="form-row">
                   <div class="form-group">
@@ -2985,12 +2986,14 @@
                       <!-- Rempli en JS avec des cases à cocher pour chaque forum -->
                     </div>
                     <small style="color: #b9bbbe; display: block; margin-top: 5px;">Seuls les salons de type Forum (Forum Channels) s'affichent ici.</small>
+                    <ul id="forums-check-result" role="status" style="list-style: none; margin: 15px 0 0; padding: 0; line-height: 1.6;"></ul>
                   </div>
                 </div>
               </div>
 
               <div class="actions-bar">
                 <button type="submit" class="btn btn-save"><i class="fa-solid fa-floppy-disk"></i> Enregistrer les Forums</button>
+                <button type="button" id="btn-forums-check" class="btn btn-secondary"><i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Vérifier maintenant</button>
               </div>
             </form>
           </div>
@@ -4635,7 +4638,7 @@ Il/Elle remporte le rôle {role} et brille sur le serveur !</textarea>
   </dialog>
 
   <script src="ui-core.js?v=1.0.1"></script>
-  <script src="script.js?v=10.6.0"></script>
+  <script src="script.js?v=10.7.0"></script>
   <script src="navigation.js?v=1.1.0"></script>
   <script src="reorg.js?v=2.1.0"></script>
   <script src="access.js?v=1.0.0"></script>
