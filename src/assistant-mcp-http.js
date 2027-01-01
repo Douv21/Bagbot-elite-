@@ -14,7 +14,7 @@ const express = require('express');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const { createAssistantMcpServer } = require('./utils/assistantMcpServer');
 const { runWithClient } = require('./utils/assistantMcpContext');
-const { ageVerifyProxy } = require('./utils/ageVerifyAccess');
+const { ageVerifyProxy, fixedUrl } = require('./utils/ageVerifyAccess');
 
 const HOST = process.env.BAGBOT_MCP_HTTP_HOST || '192.168.1.133';
 const PORT = Number(process.env.BAGBOT_MCP_HTTP_PORT || 49602);
@@ -55,7 +55,7 @@ function safeTokenEqual(expected, supplied) {
 async function main() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(ageVerifyProxy());
+  if (fixedUrl()) app.use(ageVerifyProxy()); // page de vérification d'âge, seulement si son adresse passe par ici
   app.use(express.json({ limit: '256kb', strict: true }));
 
   const rateWindows = new Map();

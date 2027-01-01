@@ -1,10 +1,9 @@
 /**
- * Accès HTTPS à la page de vérification d'âge. Les navigateurs n'ouvrent la caméra en direct que sur une page sécurisée,
+ * Accès HTTPS facultatif (AGE_VERIFY_URL dans .env) à la page de vérification d'âge. Les navigateurs n'ouvrent la caméra en direct que sur une page sécurisée,
  * et une pièce d'identité ne doit pas voyager en clair : la passerelle MCP, qui a déjà le certificat du domaine,
  * transmet cette page (et rien d'autre du dashboard) au dashboard local.
  */
 const http = require('http');
-const https = require('https');
 
 const MAX_BODY = 15 * 1024 * 1024;
 const PAGES = { '/verify-age.html': 'GET', '/verify-age': 'GET', '/face/pico.js': 'GET', '/face/verify.js': 'GET', '/face/facefinder.bin': 'GET', '/api/verify-age/session': 'GET', '/api/verify-age/process': 'POST' };
@@ -46,30 +45,10 @@ function ageVerifyProxy() {
   };
 }
 
-/** Domaine du certificat de la passerelle, par exemple /etc/letsencrypt/live/mon.domaine.fr/fullchain.pem. */
-const certDomain = () => (String(process.env.BAGBOT_MCP_TLS_CERT || '').match(/\/live\/((?:[a-z0-9-]+\.)+[a-z]{2,})\//i) || [])[1] || null;
+/** Adresse HTTPS choisie à la main dans .env, ou null. */
+const fixedUrl = () => { const url = String(process.env.AGE_VERIFY_URL || '').trim().replace(/\/+$/, ''); return /^https:\/\//.test(url) ? url : null; };
 
-/** La passerelle locale sert-elle bien la page, avec un certificat valable pour ce domaine ? */
-function gatewayReady(domain) {
-  return new Promise(resolve => {
-    const request = https.get({ host: process.env.BAGBOT_MCP_HTTP_HOST || '192.168.1.133', port: Number(process.env.BAGBOT_MCP_HTTP_PORT || 49602), servername: domain, headers: { host: domain }, path: '/verify-age.html', timeout: 2000 }, res => {
-      res.resume();
-      resolve(res.statusCode === 200);
-    });
-    request.on('timeout', () => request.destroy());
-    request.on('error', error => { console.warn('[Vérification d\'âge] Passerelle HTTPS indisponible :', error.message); resolve(false); });
-  });
-}
+/** Adresse de base du lien envoyé au membre : celle du dashboard, sauf si AGE_VERIFY_URL est réglée. */
+const ageVerifyBaseUrl = async () => fixedUrl() || require('./helpers').getActivePublicUrl();
 
-/** Adresse de base du lien envoyé au membre : réglage AGE_VERIFY_URL, sinon domaine HTTPS, sinon adresse habituelle du dashboard. */
-async function ageVerifyBaseUrl() {
-  const fixed = String(process.env.AGE_VERIFY_URL || '').trim().replace(/\/+$/, '');
-  if (/^https:\/\//.test(fixed)) return fixed;
-  const domain = certDomain();
-  if (domain && await gatewayReady(domain)) return `https://${domain}`;
-  const url = await require('./helpers').getActivePublicUrl();
-  if (!/^https:/.test(url)) console.warn('[Vérification d\'âge] Lien non sécurisé : la caméra en direct ne pourra pas s\'ouvrir.');
-  return url;
-}
-
-module.exports = { ageVerifyProxy, ageVerifyBaseUrl, dashboardPort };
+module.exports = { ageVerifyProxy, ageVerifyBaseUrl, fixedUrl };
