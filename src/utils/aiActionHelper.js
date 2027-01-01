@@ -3,7 +3,7 @@ const { generateAiCompletion, generateNsfwCompletion, hasNsfwProvider, askChain 
 const { CLEAN_ACTIONS } = require('../data/aiRoutes');
 const { ACTIONS } = require('../data/actionPhrases');
 const { getCustomActionMessage } = require('../database/db');
-const { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar } = require('./phraseEngine');
+const { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, ANATOMY } = require('./phraseEngine');
 
 function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
   return Promise.race([
@@ -14,19 +14,19 @@ function generateAiCompletionWithTimeout(params, timeoutMs = 2500) {
 
 const NSFW_ACTIONS = require('../data/nsfwActions');
 
-// Mots attendus dans une phrase +18 générée par l'IA, par action
-const ACT_WORDS = {
-  branler: /branl|bite|queue|chatte|clito|masturb|sexe/i,
-  sucer: /suc|bite|queue|chatte|clito|gland|lèch|lech|bouche|gorge|fellation|cunni/i,
-  doigter: /doigt|chatte|cul|clito|prostate/i,
-  lecher: /lèch|lech|langue|chatte|bite|queue|clito|cul/i,
-  fuck: /bais|pénètr|penetr|bite|queue|chatte|levrette|chevauch|pilonn|défonc|enfonc/i,
-  sodo: /cul|sodom|encul|anal|fesses/i,
-  '69': /69|tête-bêche|tête bêche|bite|queue|chatte/i,
-  biffle: /bite|queue|gode|joue|visage/i,
-  mouiller: /mouill|band|trempé|humide|chatte|bite|queue/i,
-  orgasme: /jouir|jouit|orgasme|gicl/i,
-  touche: /bite|queue|chatte|fesses|seins|entrejambe|couilles|pelot/i
+// Acte tel qu'il est décrit à l'IA, sans mot du corps, et mots attendus dans sa phrase
+const ACTS = {
+  branler: ['donner du plaisir à l\'autre avec la main', /main|paume|doigts|masturb|caress|branl|poing/i],
+  sucer: ['donner du plaisir à l\'autre avec la bouche, à genoux ou penché sur son corps', /suc|bouche|l[èe]vres|langue|gorge|fellation|genoux/i],
+  doigter: ['donner du plaisir à l\'autre avec les doigts', /doigt|main/i],
+  lecher: ['donner du plaisir à l\'autre avec la langue', /l[èe]ch|langue|bouche|l[èe]vres/i],
+  fuck: ['faire l\'amour avec fougue', /bais|pén[èe]tr|levrette|chevauch|amour|corps|reins|hanches|prend|poss[èe]d|va-et-vient/i],
+  sodo: ['prendre l\'autre par derrière, avec son accord', /derri[èe]re|sodom|anal|fesses|croupe|cul|dos/i],
+  69: ['se donner du plaisir avec la bouche en même temps, tête-bêche', /69|t[êe]te[- ]b[êe]che|bouche|l[èe]vres|langue|en m[êe]me temps/i],
+  biffle: ['provoquer l\'autre d\'une petite claque coquine sur la joue', /joue|visage|l[èe]vres|claque/i],
+  mouiller: ['exciter l\'autre jusqu\'à le rendre fou de désir', /désir|envie|excit|chaleur|trouble|trembl|frisson|brûl|humid|tremp/i],
+  orgasme: ['mener l\'autre jusqu\'à l\'orgasme', /jouir|jouit|orgasme|extase|plaisir/i],
+  touche: ['caresser l\'autre de façon très osée', /fesses|cuisse|entrejambe|pelot|caress|main|doigts|hanche/i]
 };
 
 function isActionNsfw(actionName) {
@@ -65,10 +65,10 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
 
   const systemPrompt = isSfw
     ? 'Tu écris en français des phrases d\'action suggestives, sensuelles, charmeuses et chargées de désir pour un jeu Discord de séduction. Privilégie la tension sensuelle, les frissons, les regards et les sous-entendus érotiques élégants. Jamais de chute comique ni d\'élément absurde.'
-    : 'Tu écris en français des phrases d\'action érotiques et explicites pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. Tu décris l\'acte demandé sans détour, avec les mots crus du français courant (sexe, bite, queue, chatte, jouir…), jamais par métaphore ni euphémisme. Aucun mineur, aucune violence non consentie. Reste sensuel et réaliste : pas de chute comique, pas d\'accident, pas de malaise, pas de secours.';
+    : 'Tu écris en français des phrases d\'action érotiques et torrides pour un jeu de rôle Discord réservé aux adultes vérifiés. Les deux personnages sont des adultes consentants. L\'acte demandé doit être clair et intense, décrit par les gestes, les mains, la bouche, le souffle, les hanches et le plaisir. Ne nomme JAMAIS un organe sexuel ni les seins, ni leur état : aucun mot du genre bite, queue, sexe, chatte. Aucun mineur, aucune violence non consentie. Reste sensuel et réaliste : pas de chute comique, pas d\'accident, pas de malaise, pas de secours.';
   const userPrompt = [
     `Écris UNE phrase originale (200 caractères maximum) où ${author} agit envers ${target}.`,
-    `Action, à respecter : ${ingredients.theme}.`,
+    `Action, à respecter : ${(!isSfw && ACTS[ingredients.action]?.[0]) || ingredients.theme}. C'est ${safeName(authorMember, 'Quelqu\'un')} qui agit.`,
     `Idée de départ, à réinventer sans la recopier : ${say(ingredients.geste)}`,
     `Ambiance : ${say(ingredients.ambiance)} Style : ${NARRATION[Math.floor(Math.random() * NARRATION.length)]}.`,
     isPrivate ? 'La scène est privée, à deux : aucun public, aucun salon, aucun témoin.' : '',
@@ -79,7 +79,7 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
 
   // Une phrase trop longue, déjà vue ou sans les deux prénoms est refusée
   const names = [safeName(authorMember, ''), safeName(targetMember, '')].filter(Boolean);
-  const keep = text => (!isRefusalText(text) && text.length <= 400 && !isTooSimilar(text, recent) && names.every(n => text.includes(n)) ? text : null);
+  const keep = text => (!isRefusalText(text) && !ANATOMY.test(text) && text.length <= 400 && !isTooSimilar(text, recent) && names.every(n => text.includes(n)) ? text : null);
   if (isSfw) {
     // NVIDIA : actions tout public seulement, avec une demande neutre et sans pseudos
     const nvidia = CLEAN_ACTIONS.has(ingredients.action) && {
@@ -100,8 +100,10 @@ async function askAiForPhrase(guildId, ingredients, authorMember, targetMember, 
     // Les deux prénoms doivent y être : sinon la phrase est partie ailleurs
     if (names.some(n => !phrase.includes(n))) { console.log('[Phrase] IA : prénoms absents →', phrase.slice(0, 120)); return null; }
     // +18 : la phrase doit parler de l'acte demandé, sinon l'IA a dérivé (« poignée de porte »…)
+    // L'IA donne parfois à une femme le corps d'un homme, ou l'inverse : aucune phrase qui nomme le corps
+    if (ANATOMY.test(phrase)) { console.log('[Phrase] IA : anatomie nommée, phrase écartée'); return null; }
     if (!isSfw && /samu|ambulance|h[ôo]pital|urgences|[ée]vanou|pompiers|police|d[ée]c[èe]d|\bmort\b|cadavre/i.test(phrase)) { console.log('[Phrase] IA : chute absurde →', phrase.slice(0, 120)); return null; }
-    const mustHave = ACT_WORDS[ingredients.action];
+    const mustHave = ACTS[ingredients.action]?.[1];
     if (!isSfw && mustHave && !mustHave.test(phrase)) { console.log('[Phrase] IA : hors sujet →', phrase.slice(0, 120)); return null; }
     return phrase;
   } catch (err) {
@@ -153,7 +155,7 @@ async function generateAiActionPhrase(actionName, actionDescription, authorMembe
     if (isSolo) {
       phrase = composeSolo(action, author, recent);
     } else {
-      const ingredients = pickIngredients(action, isSfw, isPrivate);
+      const ingredients = pickIngredients(action, isSfw, isPrivate, { forAi: true });
       if (!ingredients) return null;
       // +18 : modèles Groq qui acceptent le contenu adulte (Llama, Qwen, MiniMax), jamais GPT-OSS ni Gemini qui refusent ou s'égarent.
       // Si le modèle refuse ou dérive, la banque de phrases prend le relais.

@@ -67,8 +67,18 @@ function isTooSimilar(phrase, recent) {
   return recent.some(old => similarity(phrase, old) >= TOO_SIMILAR);
 }
 
+/** Mots du corps : l'IA les attribue parfois à la mauvaise personne, seules les phrases du bot (accordées) en contiennent. */
+const ANATOMY = /(?<![\p{L}])(?:bites?|queues?|verges?|p[ée]nis|glands?|couilles?|bourses|testicules?|prostate|[ée]rections?|phallus|chattes?|vulves?|vagins?|clito\p{L}*|sexes?|godes?|gode-ceinture|seins?|t[ée]tons?|boxer|culottes?|semence|sperme|[ée]jacul\p{L}*|gicl\p{L}*|bander|mouill(?:er|e|ée?|ait))(?![\p{L}])/iu;
+const MALE_ONLY = /(?<![\p{L}])(?:bites?|queues?|glands?|couilles?|boxer)(?![\p{L}])/iu;
+const FEMALE_ONLY = /(?<![\p{L}])(?:chattes?|vulves?|clito\p{L}*)(?![\p{L}])/iu;
+/** Un geste écrit pour le corps d'un homme (ou d'une femme) ne sert que si la cible en est un (ou une). Les mots accordés {a:…|…} conviennent à tous. */
+function fitsTarget(text, targetMember) {
+  const bare = text.replace(/\{[at]:[^{}]*\}/g, ''), gender = getMemberGender(targetMember).gender;
+  return !(MALE_ONLY.test(bare) && gender !== 'homme') && !(FEMALE_ONLY.test(bare) && gender !== 'femme');
+}
+
 /** Tire les ingrédients d'une phrase : ambiance, geste propre à l'action, réaction. */
-function pickIngredients(actionName, isSfw, isPrivate = false) {
+function pickIngredients(actionName, isSfw, isPrivate = false, { target = null, forAi = false } = {}) {
   const action = ACTIONS[actionName];
   if (!action) return null;
   const hot = !isSfw && action.hot;
@@ -79,7 +89,7 @@ function pickIngredients(actionName, isSfw, isPrivate = false) {
     theme: action.theme,
     ton,
     ambiance: pick(usable(AMBIANCES[ton])),
-    geste: pick(usable(hot ? action.hot : action.base)),
+    geste: pick(usable(hot ? action.hot : action.base).filter(text => (forAi ? !ANATOMY.test(text) : !target || fitsTarget(text, target)))),
     reaction: pick(usable(REACTIONS[ton]))
   };
 }
@@ -88,7 +98,7 @@ function composePhrase(actionName, authorMember, targetMember, isSfw, recent = [
   let best = null;
   let bestScore = Infinity;
   for (let i = 0; i < 40; i++) {
-    const ing = pickIngredients(actionName, isSfw, isPrivate);
+    const ing = pickIngredients(actionName, isSfw, isPrivate, { target: targetMember });
     if (!ing) return null;
     const phrase = render([ing.ambiance, ing.geste, ing.reaction].filter(Boolean).join(' '), authorMember, targetMember);
     if (recent.includes(phrase)) continue;
@@ -136,4 +146,4 @@ function areAdultsOn(shared) {
 /** Phrases saisies dans le dashboard : une par ligne (l'ancien séparateur « || » marche aussi). */
 const splitPhrases = text => String(text || '').split(/\r?\n|\|\|/).map(t => t.trim()).filter(t => t.length >= 3).slice(0, 100);
 
-module.exports = { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity };
+module.exports = { splitPhrases, pick, composeSolo, findSharedMembers, areAdultsOn, composePhrase, pickIngredients, render, safeName, getRecentPhrases, rememberPhrase, isTooSimilar, similarity, ANATOMY, fitsTarget };
