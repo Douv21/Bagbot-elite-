@@ -277,8 +277,8 @@ async function handleTicketInteraction(interaction, client) {
       const { createAgeVerificationSession } = require('../database/db');
       createAgeVerificationSession(token, interaction.guildId, interaction.user.id, ticketChannel.id, minAge);
 
-      const { getActivePublicUrl } = require('./helpers');
-      const baseVerifyUrl = await getActivePublicUrl();
+      const { ageVerifyBaseUrl } = require('./ageVerifyAccess');
+      const baseVerifyUrl = await ageVerifyBaseUrl();
       const verifyUrl = `${baseVerifyUrl}/verify-age.html?token=${token}`;
 
       const ageVerifyEmbed = new EmbedBuilder()
@@ -388,8 +388,8 @@ async function handleTicketInteraction(interaction, client) {
     const { createAgeVerificationSession } = require('../database/db');
     createAgeVerificationSession(token, interaction.guildId, interaction.user.id, interaction.channelId, minAge);
 
-    const { getActivePublicUrl } = require('./helpers');
-    const baseVerifyUrl = await getActivePublicUrl();
+    const { ageVerifyBaseUrl } = require('./ageVerifyAccess');
+    const baseVerifyUrl = await ageVerifyBaseUrl();
     const verifyUrl = `${baseVerifyUrl}/verify-age.html?token=${token}`;
 
     const embed = new EmbedBuilder()
