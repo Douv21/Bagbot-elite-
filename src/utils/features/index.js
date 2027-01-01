@@ -44,6 +44,7 @@ async function runAction(guild, action, data = {}, userId = null) {
     case 'giveaway-cancel': await giveaways.cancel(guild, data.id); return 'Concours annulé.';
     case 'poll-create': return `Sondage publié dans #${(await polls.create(guild, { ...data, authorId: userId })).channel.name}.`;
     case 'poll-end': await polls.finish(guild, data.id); return 'Sondage terminé.';
+    case 'voice-create': return `Salon « ${(await voice.createHub(guild, data)).name} » créé et activé. Rejoignez-le pour essayer.`;
     default: throw new Error('Action inconnue.');
   }
 }

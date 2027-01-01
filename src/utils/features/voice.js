@@ -1,7 +1,7 @@
 /** Vocal à la demande : rejoindre un salon « créateur » ouvre un vocal personnel, supprimé quand il est vide. */
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const { db } = require('../../database/db');
-const { getFeature } = require('./config');
+const { getFeature, saveFeature } = require('./config');
 
 db.prepare('CREATE TABLE IF NOT EXISTS temp_voices (channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, owner_id TEXT NOT NULL, hub_id TEXT NOT NULL)').run();
 
@@ -37,6 +37,26 @@ async function onVoice(before, after) {
   if (!after.channel || after.member?.user.bot) return;
   const config = getFeature(after.guild.id, 'voice');
   if (config.enabled && config.hub_ids.includes(after.channelId)) await openFor(after, config);
+}
+
+/** Crée le salon à rejoindre, avec les accès d'un vocal existant, et active la fonction. */
+async function createHub(guild, { name, parentId = null, likeChannelId }) {
+  name = String(name || '').trim();
+  if (!name || name.length > 90) throw new Error('Donnez un nom au salon (90 caractères maximum).');
+  const model = guild.channels.cache.get(String(likeChannelId || ''));
+  if (model?.type !== ChannelType.GuildVoice) throw new Error('Choisissez le salon vocal dont il faut copier les accès.');
+  const parent = parentId ? guild.channels.cache.get(String(parentId)) : model.parent;
+  if (parentId && parent?.type !== ChannelType.GuildCategory) throw new Error('Catégorie introuvable.');
+  const config = getFeature(guild.id, 'voice');
+  if (config.hub_ids.length >= 10) throw new Error('10 salons créateurs maximum.');
+  const channel = await guild.channels.create({
+    name, type: ChannelType.GuildVoice, parent: parent?.id || null, nsfw: model.nsfw,
+    permissionOverwrites: [...model.permissionOverwrites.cache.values()].map(o => ({ id: o.id, type: o.type, allow: o.allow, deny: o.deny })),
+    reason: 'Salon créateur de vocaux, demandé depuis le dashboard'
+  });
+  // Les salons supprimés sur Discord sont oubliés au passage
+  saveFeature(guild.id, 'voice', { enabled: true, hub_ids: [...config.hub_ids.filter(id => guild.channels.cache.has(id)), channel.id] });
+  return channel;
 }
 
 /** Au démarrage : oublie les salons disparus et supprime ceux restés vides. */
@@ -88,4 +108,4 @@ async function control(member, action, value) {
   return '🔓 Vocal ouvert.';
 }
 
-module.exports = { onVoice, sweep, control, get, removeIfEmpty };
+module.exports = { createHub, onVoice, sweep, control, get, removeIfEmpty };

@@ -52,6 +52,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let input, read;
     if (f.type === 'bool') { input = el('input', { type: 'checkbox', id, checked: Boolean(value) }); read = () => input.checked; }
     else if (f.type === 'channel') { input = select(id, textChannels(), value, 'Aucun'); read = () => input.value; }
+    else if (f.type === 'category') { input = select(id, lists.channels.filter(c => c.type === 4), value, f.empty || 'Aucune'); read = () => input.value; }
+    else if (f.type === 'voice') { input = select(id, lists.channels.filter(c => c.type === 2), value, 'Choisir un salon'); read = () => input.value; }
     else if (f.type === 'role') { input = select(id, lists.roles, value, 'Aucun'); read = () => input.value; }
     else if (f.type === 'select') { input = select(id, f.options.map(([k, name]) => ({ id: k, name })), value); read = () => input.value; }
     else if (['roles', 'channels', 'voices'].includes(f.type)) {
@@ -113,7 +115,16 @@ document.addEventListener('DOMContentLoaded', () => {
       card('Sondages', ...(details.length ? details.map(p => row(`n° ${p.id} · ${p.question}`, `${p.status === 'open' ? 'En cours' : 'Terminé'} · ${p.voters} votant(s) · ${p.options.map((o, i) => `${o} : ${p.counts[i]}`).join(', ')}`,
         ...(p.status === 'open' ? [button('Terminer', 'fa-flag-checkered', () => act('polls', 'poll-end', { id: p.id }), { ask: 'Terminer ce sondage ?' })] : []))) : [el('p', { textContent: 'Aucun sondage pour le moment.' })]))];
     },
-    voice: () => [card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut utiliser /vocal nom, limite, verrouiller, ouvrir et reprendre.' }))],
+    voice: () => {
+      const form = fields('voice-new', [
+        { key: 'name', type: 'text', label: 'Nom du salon', max: 90, default: '➕┆Créer un vocal' },
+        { key: 'likeChannelId', type: 'voice', label: 'Mêmes accès que', help: 'Les vocaux créés auront aussi ces accès.' },
+        { key: 'parentId', type: 'category', label: 'Catégorie', empty: 'Celle du salon copié' }
+      ]);
+      return [card('Créer un salon qui ouvre des vocaux', el('p', { className: 'description-text', textContent: 'Un membre rejoint ce salon : le bot lui ouvre son propre vocal et l\'y déplace. Le vocal disparaît quand il est vide.' }), ...form.nodes,
+        button('Créer le salon', 'fa-plus', async () => { await api('features/voice/action', { action: 'voice-create', data: form.read() }).then(r => toast(r.message)); lists.guild = null; await show('voice'); })),
+      card('Commandes pour les membres', el('p', { className: 'description-text', textContent: 'Dans son vocal, chacun peut utiliser /vocal nom, limite, verrouiller, ouvrir et reprendre.' }))];
+    },
     backup({ details }) {
       const mb = size => `${(size / 1048576).toFixed(1).replace('.', ',')} Mo`;
       return [card('Sauvegardes', el('p', { className: 'description-text', textContent: details.last_ok ? `Dernière sauvegarde réussie : ${date(details.last_ok)}` : 'Aucune sauvegarde pour le moment.' }),
