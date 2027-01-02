@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) { toast(error.message, true); }
   }
 
-  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns', 'failures'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
-  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'cooldowns', 'failures'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
+  ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'photos', 'cooldowns', 'failures'].forEach(feature => document.querySelector(`.tab-btn[data-tab="tab-${feature}"]`)?.addEventListener('click', () => show(feature)));
+  $('guild-select')?.addEventListener('change', () => ['starboard', 'qotd', 'giveaways', 'polls', 'voice', 'moderation', 'photos', 'cooldowns', 'failures'].forEach(f => { if ($(`tab-${f}`)?.classList.contains('active')) show(f); }));
   ['.tab-btn[data-tab="tab-owner-admin"]', '#btn-open-owner-admin'].forEach(s => document.querySelector(s)?.addEventListener('click', () => show('backup')));
 });

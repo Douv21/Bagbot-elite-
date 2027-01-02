@@ -62,6 +62,17 @@ const FEATURES = {
       { key: 'max_channels', type: 'int', label: 'Nombre maximum de vocaux ouverts en même temps', min: 1, max: 30, default: 10 }
     ]
   },
+  photos: {
+    label: 'Photos protégées',
+    fields: [
+      { key: 'enabled', type: 'bool', label: 'Activer les photos protégées', default: false, help: 'La photo n\'apparaît pas dans le salon : chacun l\'ouvre pour lui seul, avec son pseudo et la date en filigrane. Une capture d\'écran reste possible.' },
+      { key: 'channel_ids', type: 'channels', label: 'Salons où c\'est au choix du membre', help: 'Avec /photo. Une photo postée normalement reste comme avant.' },
+      { key: 'required_channels', type: 'channels', label: 'Salons où c\'est obligatoire', help: 'Une photo postée normalement est retirée, puis republiée protégée par le bot. Les vidéos et les GIF ne sont pas protégés.' },
+      { key: 'seconds', type: 'int', label: 'Durée d\'affichage, en secondes', min: 10, max: 600, default: 60 },
+      { key: 'keep_days', type: 'int', label: 'Photo effacée après… jours', min: 1, max: 90, default: 30 },
+      { key: 'manager_roles', type: 'roles', label: 'Rôles qui peuvent voir qui a ouvert une photo', help: STAFF_HELP + ' Appui long sur la photo, puis Applications, « Qui a vu cette photo ».' }
+    ]
+  },
   cooldowns: {
     label: 'Délais des actions',
     fields: [

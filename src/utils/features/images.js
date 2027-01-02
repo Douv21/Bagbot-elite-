@@ -32,6 +32,16 @@ function hasMedia(message, video) {
     (m.embeds || []).some(e => e.image || e.data?.type === 'image' || e.data?.type === 'gifv' || (video && (e.video || e.data?.type === 'video'))));
 }
 
+/** Fil sous une publication, si le salon le prévoit. */
+async function openThread(message, pseudo) {
+  if (message.channel.isThread()) return;
+  const row = db.prepare('SELECT * FROM autothread_channels WHERE guild_id = ? AND channel_id = ?').get(message.guild.id, message.channel.id);
+  if (!row || row.create_thread === 0) return;
+  await message.startThread({ name: (row.thread_name || DEFAULT_NAME).replace(/{pseudo}/g, pseudo).slice(0, 100), autoArchiveDuration: row.archive_minutes || 1440, reason: 'Fil automatique' })
+    .then(thread => thread.send({ content: `👋 N'hésite pas à réagir ou à discuter ici de la publication de ${pseudo} !`, allowedMentions: { parse: [] } }))
+    .catch(error => console.error('[Fils automatiques]', error.message));
+}
+
 /** true si le message a été retiré (aucun autre traitement à faire). */
 async function handleMessage(message, { wait = 2500 } = {}) {
   if (message.channel.isThread()) return false;
@@ -56,13 +66,9 @@ async function handleMessage(message, { wait = 2500 } = {}) {
       return true;
     }
   }
-  if (row.create_thread !== 0) {
-    const pseudo = message.member?.displayName || message.author.username;
-    await message.startThread({ name: (row.thread_name || DEFAULT_NAME).replace(/{pseudo}/g, pseudo).slice(0, 100), autoArchiveDuration: row.archive_minutes || 1440, reason: 'Fil automatique' })
-      .then(thread => thread.send({ content: `👋 N'hésite pas à réagir ou à discuter ici de la publication de ${pseudo} !`, allowedMentions: { parse: [] } }))
-      .catch(error => console.error('[Fils automatiques]', error.message));
-  }
+  // Photo protégée : le fil s'ouvre sous la publication du bot, pas sous l'original qui va disparaître
+  if (!require('./photos').willProtect(message)) await openThread(message, message.member?.displayName || message.author.username);
   return false;
 }
 
-module.exports = { cleanChannels, handleMessage, hasMedia, ARCHIVE };
+module.exports = { cleanChannels, handleMessage, openThread, hasMedia, ARCHIVE };

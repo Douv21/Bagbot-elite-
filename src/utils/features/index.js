@@ -7,20 +7,21 @@ const voice = require('./voice');
 const backup = require('./backup');
 const moderation = require('./moderation');
 const cooldowns = require('./cooldowns');
+const photos = require('./photos');
 
 const safe = (label, task) => Promise.resolve().then(task).catch(error => console.error(`[${label}]`, error.message));
 
 /** À appeler une seule fois, quand le bot est prêt. */
 function startFeatures(client) {
   for (const event of ['messageReactionAdd', 'messageReactionRemove']) client.on(event, (reaction, user) => { if (!user.bot) safe('Pépites', () => starboard.onReaction(reaction)); });
-  client.on('messageDelete', message => safe('Pépites', () => starboard.onDelete(message)));
-  client.on('messageDeleteBulk', messages => messages.forEach(message => safe('Pépites', () => starboard.onDelete(message))));
+  client.on('messageDelete', message => { safe('Pépites', () => starboard.onDelete(message)); safe('Photos', () => photos.onDelete(message)); });
+  client.on('messageDeleteBulk', messages => messages.forEach(message => { safe('Pépites', () => starboard.onDelete(message)); safe('Photos', () => photos.onDelete(message)); }));
   client.on('voiceStateUpdate', (before, after) => safe('Vocal', () => voice.onVoice(before, after)));
   setInterval(() => { safe('Concours', () => giveaways.tick(client)); safe('Sondages', () => polls.tick(client)); safe('Calme', () => moderation.tick(client)); }, 15000);
   setInterval(() => { safe('Dossiers', () => moderation.purge()); safe('Délais', () => cooldowns.purge()); }, 6 * 3600000);
   safe('Dossiers', () => moderation.purge());
   let busy = false;
-  const slow = async () => { if (busy) return; busy = true; await safe('Question du jour', () => qotd.tick(client)); await safe('Sauvegarde', () => backup.tick()); busy = false; };
+  const slow = async () => { if (busy) return; busy = true; await safe('Question du jour', () => qotd.tick(client)); await safe('Sauvegarde', () => backup.tick()); await safe('Photos', () => photos.tick(client)); busy = false; };
   setInterval(slow, 60000);
   safe('Vocal', () => voice.sweep(client));
   slow();
@@ -37,7 +38,7 @@ async function onComponent(interaction) {
     return true;
   }
   const isVoice = interaction.customId.startsWith('fx_voc:') && (interaction.isButton() || interaction.isModalSubmit() || interaction.isUserSelectMenu?.());
-  const handler = isVoice ? null : interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : null;
+  const handler = isVoice ? null : interaction.customId.startsWith('fx_gw:') ? giveaways : interaction.customId.startsWith('fx_poll:') ? polls : interaction.customId.startsWith('fx_photo:') ? photos : null;
   if (!isVoice && (!handler || !interaction.isButton())) return false;
   try { await (isVoice ? require('../../commands/animation/vocal').onComponent(interaction) : handler.onButton(interaction)); } catch (error) {
     console.error('[Animation] Bouton :', error.message);

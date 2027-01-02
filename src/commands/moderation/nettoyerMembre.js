@@ -212,6 +212,10 @@ module.exports = {
       }
     }
 
+    // Ses photos protégées sont publiées par le bot : elles ne sont pas dans la liste de ses messages
+    const protectedCount = await require('../../utils/features/photos').removeOf(interaction.client, interaction.guildId, targetId, [...rootIds, ...channels.map(c => c.id)], cutoffMs)
+      .catch(error => { console.error('[Nettoyage] Photos protégées :', error.message); return 0; });
+
     const channelsList = rootIds.map(id => `<#${id}>`).join(', ');
     const embed = new EmbedBuilder()
       .setTitle('🧹 Nettoyage des photos d\'un membre')
@@ -220,6 +224,7 @@ module.exports = {
         `**Salons ciblés (Dashboard) :** ${channelsList}\n` +
         `**Période :** ${days ? `${days} derniers jours` : 'tout l\'historique'}\n` +
         `**Messages avec photo supprimés :** **${deletedCount}**\n` +
+        `**Photos protégées retirées :** **${protectedCount}**\n` +
         `**Salons/fils analysés :** ${scannedChannels} (${skippedChannels} ignorés faute de permissions)\n` +
         `**Modérateur :** <@${interaction.user.id}>`
       )

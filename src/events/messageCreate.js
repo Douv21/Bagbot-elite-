@@ -560,6 +560,13 @@ module.exports = {
       }
     }
 
+    // --- PHOTOS PROTÉGÉES (après l'automod ; la suite compte toujours les points et l'XP) ---
+    try {
+      await require('../utils/features/photos').handleMessage(message);
+    } catch (e) {
+      console.error('Erreur photos protégées:', e);
+    }
+
     // Assurer l'existence des enregistrements en base de données
     getLeveling(guildId, userId);
     
